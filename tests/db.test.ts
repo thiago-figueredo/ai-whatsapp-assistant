@@ -28,7 +28,8 @@ async function seedContact(suffix: string) {
     .values({
       name: `Business ${suffix}`,
       email: `${suffix}@example.com`,
-      profile: { summary: "We sell things.", services: ["A"] },
+      summary: "We sell things.",
+      services: ["A"],
       assistant: { language: "en", guardrails: [] },
     })
     .returning();

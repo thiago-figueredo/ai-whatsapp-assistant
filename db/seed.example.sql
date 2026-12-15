@@ -1,10 +1,11 @@
 -- Run: psql "$DATABASE_URL" -v key="$CREDENTIALS_ENCRYPTION_KEY" -v token="$DATAFY_TOKEN" -f db/seed.example.sql
 WITH b AS (
-  INSERT INTO businesses (name, email, profile, assistant)
+  INSERT INTO businesses (name, email, summary, services, assistant)
   VALUES (
     'Example Solar',
     'team@example.com',
-    '{"summary": "We install solar panels.", "services": ["Install", "Maintenance"]}',
+    'We install solar panels.',
+    ARRAY['Install', 'Maintenance'],
     '{"language": "pt-BR", "guardrails": ["Never promise a price."]}'
   )
   RETURNING id

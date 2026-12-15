@@ -23,7 +23,7 @@ Status: decisions confirmed on 2026-12-15. The build plan is in `implementation-
 
 ## Tables
 ```
-businesses:    id, name, email, profile {summary, services[]}, assistant {language, guardrails[]}
+businesses:    id, name, email, summary, services (text[]), assistant {language, guardrails[]}
 channels:      id, businessId, provider, externalId (phone_number_id), phoneNumber, credentials (bytea, encrypted)
 workflows:     id, businessId, key, whenToUse, intakeFields[], completionMessage
                unique (businessId, key)
@@ -36,7 +36,7 @@ messages:      id, conversationId, externalId, sender (customer|bot|team), fromP
                body, createdAt, answeredAt, failedAt, attempts
                unique (conversationId, externalId)
 ```
-Notes: `customerId` is the provider user id (BSUID). Phone can be missing, so it is not the key. `from` and `to` are SQL reserved words, so use `fromPhone` and `toPhone`. `processAt` lives on the conversation. The worker answers only `sender = customer` rows with empty `answeredAt`. A new conversation of a contact with `humanSince` set starts in the human stage. If no workflow fits, the bot answers from `profile` and `workflowId` stays empty. If the customer changes subject, switch workflow and keep data with the same key.
+Notes: `customerId` is the provider user id (BSUID). Phone can be missing, so it is not the key. `from` and `to` are SQL reserved words, so use `fromPhone` and `toPhone`. `processAt` lives on the conversation. The worker answers only `sender = customer` rows with empty `answeredAt`. A new conversation of a contact with `humanSince` set starts in the human stage. If no workflow fits, the bot answers from the business `summary` and `services` and `workflowId` stays empty. If the customer changes subject, switch workflow and keep data with the same key.
 
 ## Diagrams
 `mvp-system-design.png`, `mvp-design-system-v2.png`. The v2 diagram says 30 s. The decision above (10 s) wins.

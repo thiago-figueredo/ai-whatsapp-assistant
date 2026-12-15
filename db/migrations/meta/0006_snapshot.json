@@ -1,6 +1,6 @@
 {
-  "id": "f1678e51-f891-45b5-8019-69f9c0190d74",
-  "prevId": "5e86736d-0209-48bc-bf48-991b56c0559a",
+  "id": "9232977f-9060-4473-a90b-3eb6e2b547fb",
+  "prevId": "2aeca258-5805-41db-9bc8-2a321b74fc1b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -27,9 +27,15 @@
           "primaryKey": false,
           "notNull": true
         },
-        "profile": {
-          "name": "profile",
-          "type": "jsonb",
+        "summary": {
+          "name": "summary",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "services": {
+          "name": "services",
+          "type": "text[]",
           "primaryKey": false,
           "notNull": true
         },

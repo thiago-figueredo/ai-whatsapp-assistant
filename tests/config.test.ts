@@ -2,21 +2,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ASSISTANT_SCHEMA,
   INTAKE_FIELDS_SCHEMA,
-  PROFILE_SCHEMA,
 } from "../schemas/business-config.schema";
 import { parseConfig } from "../utils/config.utils";
 
 afterEach(() => vi.restoreAllMocks());
 
 describe("parseConfig", () => {
-  it("return the value for a valid profile", () => {
-    const profile = { summary: "We sell.", services: ["A"] };
-    expect(parseConfig(PROFILE_SCHEMA, profile, "business 1")).toEqual({ ok: true, value: profile });
+  it("return the value for a valid assistant config", () => {
+    const assistant = { language: "en", guardrails: ["Never promise a price."] };
+    expect(parseConfig(ASSISTANT_SCHEMA, assistant, "business 1")).toEqual({ ok: true, value: assistant });
   });
 
-  it("log and return ok false for an invalid profile", () => {
+  it("log and return ok false for an invalid assistant config", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(parseConfig(PROFILE_SCHEMA, { summary: "" }, "business 1").ok).toBe(false);
+    expect(parseConfig(ASSISTANT_SCHEMA, { language: "" }, "business 1").ok).toBe(false);
     expect(error).toHaveBeenCalledWith(expect.stringContaining("business 1"), expect.anything());
   });
 

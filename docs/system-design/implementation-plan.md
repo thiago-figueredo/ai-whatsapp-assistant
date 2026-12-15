@@ -15,7 +15,7 @@ Source: handoff of 2026-12-15 (decisions 1-15). Each step ends with a review gat
 - Unique keys: `(businessId, key)`, `(channelId, customerId)`, `(conversationId, externalId)`.
 - `channels.credentials` is `bytea` (encrypted with `pgcrypto`). Migration creates the `pgcrypto` extension.
 - `src/db.ts`: postgres.js client, built from `DATABASE_URL`.
-- Zod schemas that validate the JSON columns on read (`profile`, `assistant`, `intakeFields`).
+- Zod schemas that validate the JSON columns on read (`assistant`, `intakeFields`).
 - Seed script with one business, one channel, one workflow (SQL, by hand).
 - Tests: migrations run on an empty database; unique keys reject duplicates.
 - **Review gate**: read the generated SQL migration.
@@ -65,10 +65,10 @@ Source: handoff of 2026-12-15 (decisions 1-15). Each step ends with a review gat
 
 ## Step 7: Generic prompt and English schema
 - New output schema: `primary_intent`, `intents`, `collected_data`, `needs_human`, `reply`, `confidence`.
-- Rewrite the prompt to be business-agnostic. It reads from `profile`, `assistant`, and the `workflows`.
+- Rewrite the prompt to be business-agnostic. It reads from the business `summary` and `services`, `assistant`, and the `workflows`.
 - Remove: photo requests, "Já avisei nossa equipe", the price rule that forces a human.
 - Code (not the LLM) computes "all intake fields filled" and sets `humanSince`. It also sends `completionMessage`.
-- Workflow choice: set `workflowId`; if the subject changes, switch and keep data with the same key. No fit: answer from `profile`.
+- Workflow choice: set `workflowId`; if the subject changes, switch and keep data with the same key. No fit: answer from the business `summary` and `services`.
 - Tests: fake Gemini outputs drive the state changes; invalid config logs and makes no LLM call.
 - **Review gate**: read the final prompt in full.
 
