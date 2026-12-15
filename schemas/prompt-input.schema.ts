@@ -1,0 +1,20 @@
+import { z } from "zod";
+import { deduplicateIntakeFields } from "../utils/intake.utils";
+import { ASSISTANT_SCHEMA, INTAKE_FIELD_SCHEMA } from "./business-config.schema";
+
+export const PROMPT_BUSINESS_SCHEMA = z.object({
+  name: z.string().min(1),
+  summary: z.string().min(1),
+  services: z.array(z.string().min(1)),
+  assistant: ASSISTANT_SCHEMA,
+});
+
+export const PROMPT_WORKFLOW_SCHEMA = z.object({
+  slug: z.string().min(1),
+  whenToUse: z.string().min(1),
+  intakeFields: z.array(INTAKE_FIELD_SCHEMA).transform(deduplicateIntakeFields),
+  completionMessage: z.string().min(1),
+});
+
+export type PromptBusiness = z.infer<typeof PROMPT_BUSINESS_SCHEMA>;
+export type PromptWorkflow = z.infer<typeof PROMPT_WORKFLOW_SCHEMA>;
