@@ -3,9 +3,21 @@ import {
   allIntakeFieldsFilled,
   carryOverCollectedData,
   collectedDataToRecord,
+  deduplicateIntakeFields,
 } from "../utils/intake.utils";
+import { field } from "./intake.utils";
 
-const field = (key: string) => ({ key, label: key, type: "text", example: "" });
+describe("deduplicateIntakeFields", () => {
+  it("keep the first field of each key and the original order", () => {
+    const fields = [field("name"), field("city"), field("name", "Other name"), field("age")];
+    expect(deduplicateIntakeFields(fields)).toEqual([field("name"), field("city"), field("age")]);
+  });
+
+  it("return the same fields when no key repeats", () => {
+    const fields = [field("name"), field("city")];
+    expect(deduplicateIntakeFields(fields)).toEqual(fields);
+  });
+});
 
 describe("allIntakeFieldsFilled", () => {
   it("return true when every field has a value", () => {

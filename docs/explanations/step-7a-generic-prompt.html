@@ -151,6 +151,7 @@
 <tr><td><code>allIntakeFieldsFilled</code></td><td>utils/intake.utils.ts</td><td>True when every field has a non-blank value. False for a workflow with no fields.</td></tr>
 <tr><td><code>collectedDataToRecord</code></td><td>utils/intake.utils.ts</td><td>Pairs to record. Trims values. Drops blank ones.</td></tr>
 <tr><td><code>carryOverCollectedData</code></td><td>utils/intake.utils.ts</td><td>Keeps only keys that the new workflow also has.</td></tr>
+<tr><td><code>deduplicateIntakeFields</code></td><td>utils/intake.utils.ts</td><td>Keeps the first field of each key. The workflow schema runs it before the prompt is built, so a repeated key does not stop the model call.</td></tr>
 <tr><td>PROMPT_BUSINESS_SCHEMA, PROMPT_WORKFLOW_SCHEMA</td><td>schemas/prompt-input.schema.ts</td><td>Zod shapes of the plain inputs. They reuse the existing assistant and intake schemas.</td></tr>
 </table>
 
@@ -265,9 +266,9 @@ The values above only show the format. Fill them from the conversation. &quot;co
 <table>
 <tr><th>Test file</th><th>Tests</th><th>Why they exist</th></tr>
 <tr><td>assistant-output.schema.test.ts (7)</td><td>typical output; null workflow and empty data; unknown intent; empty reply; Portuguese confidence; missing needs_human; repeated keys</td><td>The reply goes to a customer. A bad output must never pass.</td></tr>
-<tr><td>intake.utils.test.ts (8)</td><td>all filled; one missing; blank value; no fields; extra keys; pairs to record; carry-over keeps matching keys; carry-over with no match</td><td>Code decides the human stage. Errors here send customers to humans too early or never.</td></tr>
+<tr><td>intake.utils.test.ts (10)</td><td>all filled; one missing; blank value; no fields; extra keys; pairs to record; carry-over keeps matching keys; carry-over with no match; remove repeated keys; keep unique fields</td><td>Code decides the human stage. Errors here send customers to humans too early or never.</td></tr>
 <tr><td>generic-prompt.test.ts (16)</td><td>business data present; workflow and fields present; 7 removed-text patterns; no forced human on price; no-workflow rule; same-key rule; state shown; first-message intro; no workflows; snapshot</td><td>The prompt is the product. The snapshot shows every change in review.</td></tr>
-<tr><td>assistant-reply.service.test.ts (5)</td><td>one call and parsed output; invalid assistant config; repeated intake key; invalid model output; unknown workflow slug</td><td>Decision 11: invalid config logs and makes no LLM call.</td></tr>
+<tr><td>assistant-reply.service.test.ts (5)</td><td>one call and parsed output; invalid assistant config; a repeated intake key is removed, then the model is called, and the prompt equals the builder output; invalid model output; unknown workflow slug</td><td>Decision 11: invalid config logs and makes no LLM call.</td></tr>
 </table>
 <div class="comment"><p><b>How built</b> Pure unit tests. A <code>vi.fn()</code> replaces the model. No database, no network.</p><p><b>Cannot catch</b> The real Gemini behaviour. Whether the model follows the prompt needs a manual check.</p></div>
 <h3>Gaps</h3>

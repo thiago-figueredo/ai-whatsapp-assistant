@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { ASSISTANT_SCHEMA, INTAKE_FIELDS_SCHEMA } from "./business-config.schema";
+import { deduplicateIntakeFields } from "../utils/intake.utils";
+import { ASSISTANT_SCHEMA, INTAKE_FIELD_SCHEMA } from "./business-config.schema";
 
 export const PROMPT_BUSINESS_SCHEMA = z.object({
   name: z.string().min(1),
@@ -11,7 +12,7 @@ export const PROMPT_BUSINESS_SCHEMA = z.object({
 export const PROMPT_WORKFLOW_SCHEMA = z.object({
   slug: z.string().min(1),
   whenToUse: z.string().min(1),
-  intakeFields: INTAKE_FIELDS_SCHEMA,
+  intakeFields: z.array(INTAKE_FIELD_SCHEMA).transform(deduplicateIntakeFields),
   completionMessage: z.string().min(1),
 });
 

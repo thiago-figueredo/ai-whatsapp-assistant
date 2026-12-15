@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildSystemPrompt } from "../prompts/generic-assistant.prompt";
 import { generateAssistantReply, type ReplyInput } from "../services/assistant-reply.service";
 
 afterEach(() => vi.restoreAllMocks());
@@ -37,8 +38,10 @@ describe("generateAssistantReply", () => {
     const generate = vi.fn().mockResolvedValue(output);
     const result = await generateAssistantReply(base, generate);
     expect(generate).toHaveBeenCalledTimes(1);
-    expect(generate.mock.calls[0][0].system).toContain("Sol Clinic");
-    expect(generate.mock.calls[0][0].prompt).toContain("hi, I am Ana");
+    expect(generate).toHaveBeenCalledWith({
+      system: buildSystemPrompt(base),
+      prompt: base.history,
+    });
     expect(result).toEqual({ ok: true, value: output });
   });
 
@@ -51,13 +54,30 @@ describe("generateAssistantReply", () => {
     expect(error).toHaveBeenCalledWith(expect.stringContaining("Sol Clinic"), expect.anything());
   });
 
-  it("not call the model when intake fields repeat a key", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const generate = vi.fn();
-    const field = base.workflows[0].intakeFields[0];
-    const bad = { ...base, workflows: [{ ...base.workflows[0], intakeFields: [field, field] }] };
-    expect(await generateAssistantReply(bad, generate)).toEqual({ ok: false });
-    expect(generate).not.toHaveBeenCalled();
+  it("remove a repeated intake key and then call the model", async () => {
+    const generate = vi.fn().mockResolvedValue(output);
+    const [workflow] = base.workflows;
+    const [name] = workflow.intakeFields;
+    const date = { key: "date", label: "Day", type: "text", example: "Tuesday" };
+    const repeated = {
+      ...base,
+      workflows: [
+        { ...workflow, intakeFields: [name, date, { ...name, label: "Full name" }] },
+      ],
+    };
+    const deduplicated = {
+      ...base,
+      workflows: [{ ...workflow, intakeFields: [name, date] }],
+    };
+
+    const result = await generateAssistantReply(repeated, generate);
+
+    expect(result).toEqual({ ok: true, value: output });
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate).toHaveBeenCalledWith({
+      system: buildSystemPrompt(deduplicated),
+      prompt: base.history,
+    });
   });
 
   it("log and return ok false when the model output is invalid", async () => {

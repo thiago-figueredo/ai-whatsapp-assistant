@@ -26,3 +26,8 @@ export function carryOverCollectedData(
   const keys = new Set(newFields.map((f) => f.key));
   return Object.fromEntries(Object.entries(collectedData).filter(([key]) => keys.has(key)));
 }
+
+export function deduplicateIntakeFields(fields: IntakeField[]): IntakeField[] {
+  const seen = new Set<string>();
+  return fields.filter(({ key }) => !seen.has(key) && seen.add(key));
+}
