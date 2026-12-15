@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step 1: Schema and migrations</title>
+<style>
+  :root {
+    --bg: #fafaf7; --ink: #1d2327; --muted: #5d6a72; --line: #d9ddd8;
+    --card: #ffffff; --accent: #1f6f5c; --accent-soft: #e3f1ed;
+    --warn: #8a5a00; --warn-soft: #fbf1dc; --code: #f1f2ee; --head2: #5b6f8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181a; --ink: #e6e9e7; --muted: #9aa7ad; --line: #2c3438;
+      --card: #1b2023; --accent: #5fc2a8; --accent-soft: #19332c;
+      --warn: #e5b659; --warn-soft: #33290f; --code: #23292c; --head2: #7a8fae;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); padding-bottom: 72px;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .page { display: none; max-width: 920px; margin: 0 auto; padding: 40px 24px 32px; }
+  .page.active { display: block; }
+  .kicker { color: var(--accent); font-size: 0.8rem; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; margin: 0 0 6px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px;
+    font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre code { background: none; padding: 0; }
+  .goal { background: var(--accent-soft); border-left: 4px solid var(--accent);
+    padding: 14px 18px; border-radius: 6px; }
+  .goal b { color: var(--accent); }
+  .note { background: var(--warn-soft); border-left: 4px solid var(--warn);
+    padding: 12px 16px; border-radius: 6px; margin-top: 16px; }
+  .note b { color: var(--warn); }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--code); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  svg { width: 100%; height: auto; display: block; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  svg text { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink); }
+  svg .title { font-weight: 700; font-size: 13.5px; fill: #fff; }
+  svg .dim, svg .legend { fill: var(--muted); }
+  svg .legend { font-size: 12px; }
+  svg .type { fill: var(--muted); text-anchor: end; }
+  svg .key { fill: var(--accent); font-weight: 700; }
+  svg .rel { fill: var(--accent); font-weight: 700; font-size: 12px; }
+  svg .group { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .edge-soft { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .head { fill: var(--accent); }
+  svg .head2 { fill: var(--head2); }
+  svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .comment { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 12px 0 0; }
+  .comment p { margin: 6px 0; }
+  .comment b { color: var(--accent); }
+  .ok::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+  ul.checks { list-style: none; padding-left: 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem; }
+  .arrow { color: var(--muted); }
+  ul { padding-left: 22px; } li { margin: 5px 0; }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--warn-soft); color: var(--warn); vertical-align: middle; margin-left: 8px; }
+  .two { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .next-page { display: block; margin-top: 48px; padding: 16px 20px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer; }
+  .next-page small { display: block; color: var(--muted); }
+  .next-page strong { color: var(--accent); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: var(--card); border-top: 1px solid var(--line); }
+  nav button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); cursor: pointer; }
+  nav button:disabled { opacity: 0.4; cursor: default; }
+  .bar { flex: 1; height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  #menu { position: fixed; left: 0; top: 0; bottom: 56px; width: min(380px, 90%); overflow-y: auto;
+    background: var(--card); border-right: 1px solid var(--line); padding: 16px 0; display: none; z-index: 5; }
+  #menu.open { display: block; }
+  #menu h3 { margin: 14px 20px 4px; font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+  #menu a { display: block; padding: 4px 20px; color: var(--ink); text-decoration: none; font-size: 0.92rem; cursor: pointer; }
+  #menu a:hover, #menu a.current { background: var(--accent-soft); }
+  #count { color: var(--muted); min-width: 64px; text-align: right; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<!-- One article with class page for each explanation. -->
+<article class="page" data-title="Step 1: Schema and migrations">
+<h1>Step 1: Schema and migrations</h1>
+<p class="sub">Branch <code>step/1-schema</code> · PR #2 · compared with <code>feat/datafy-whatsapp-webhook</code> · status: ready for review</p>
+<div class="goal"><b>Goal.</b> Give the app a database. Six tables hold businesses, channels, conversations and messages. Migrations build them. Zod checks the JSON columns when the code reads them. No webhook or worker code changes in this step.</div>
+
+<h2>How it works, in words</h2>
+<div class="grid">
+<div class="card"><h3>Tables</h3><p>Six tables. Each has its own file in <code>db/schema/</code>, written with Drizzle. A business owns channels and workflows. A channel owns contacts. A contact owns conversations. A conversation owns messages.</p></div>
+<div class="card"><h3>Migrations</h3><p>Eight SQL files in <code>db/migrations/</code>. The first enables <code>pgcrypto</code>. The second adds the function that sets <code>updated_at</code>. Then one file creates each table and its trigger. <code>db/migrate.ts</code> runs them with one connection.</p></div>
+<div class="card"><h3>Config checks</h3><p>The two JSON columns (<code>assistant</code>, <code>intake_fields</code>) have no shape in Postgres. <code>schemas/business-config.schema.ts</code> defines the shape. <code>parseConfig</code> logs a bad value and returns <code>ok: false</code>.</p></div>
+<div class="card"><h3>Seed example</h3><p><code>db/seed.example.sql</code> shows how to add a business by SQL. It is an example. Nothing runs it.</p></div>
+</div>
+
+<h2>The six tables</h2>
+<p>One diagram shows every column, type and key (53 columns). Arrows point from child to parent.</p>
+<svg viewBox="0 0 1040 610" role="img" aria-label="Table diagram of the six tables"><defs><marker id="fk1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a949a"/></marker></defs><rect class="box" x="20" y="30" width="300" height="184" rx="8"/><rect class="head" x="20" y="30" width="300" height="28" rx="8"/><text class="title" x="32" y="49">businesses</text><text x="32" y="72">id</text><text class="key" x="170" y="72">PK</text><text class="type" x="310" y="72">uuid</text><text x="32" y="90">name</text><text class="type" x="310" y="90">text</text><text x="32" y="108">email</text><text class="type" x="310" y="108">text</text><text x="32" y="126">summary</text><text class="type" x="310" y="126">text</text><text x="32" y="144">services</text><text class="type" x="310" y="144">text[]</text><text x="32" y="162">assistant</text><text class="type" x="310" y="162">jsonb</text><text x="32" y="180">created_at</text><text class="type" x="310" y="180">timestamptz</text><text x="32" y="198">updated_at</text><text class="type" x="310" y="198">timestamptz</text><rect class="box" x="370" y="30" width="300" height="200" rx="8"/><rect class="head" x="370" y="30" width="300" height="28" rx="8"/><text class="title" x="382" y="49">channels</text><text x="382" y="72">id</text><text class="key" x="520" y="72">PK</text><text class="type" x="660" y="72">uuid</text><text x="382" y="90">business_id</text><text class="key" x="520" y="90">FK</text><text class="type" x="660" y="90">uuid</text><text x="382" y="108">provider</text><text class="type" x="660" y="108">text</text><text x="382" y="126">external_id</text><text class="type" x="660" y="126">text</text><text x="382" y="144">phone_number</text><text class="type" x="660" y="144">text</text><text x="382" y="162">provider_token</text><text class="type" x="660" y="162">bytea</text><text x="382" y="180">created_at</text><text class="type" x="660" y="180">timestamptz</text><text x="382" y="198">updated_at</text><text class="type" x="660" y="198">timestamptz</text><text class="dim" x="382" y="220">UNIQUE (provider, external_id)</text><rect class="box" x="720" y="30" width="300" height="200" rx="8"/><rect class="head" x="720" y="30" width="300" height="28" rx="8"/><text class="title" x="732" y="49">contacts</text><text x="732" y="72">id</text><text class="key" x="870" y="72">PK</text><text class="type" x="1010" y="72">uuid</text><text x="732" y="90">channel_id</text><text class="key" x="870" y="90">FK</text><text class="type" x="1010" y="90">uuid</text><text x="732" y="108">customer_id</text><text class="type" x="1010" y="108">text</text><text x="732" y="126">name</text><text class="type" x="1010" y="126">text?</text><text x="732" y="144">phone</text><text class="type" x="1010" y="144">text?</text><text x="732" y="162">human_takeover_at</text><text class="type" x="1010" y="162">timestamptz?</text><text x="732" y="180">created_at</text><text class="type" x="1010" y="180">timestamptz</text><text x="732" y="198">updated_at</text><text class="type" x="1010" y="198">timestamptz</text><text class="dim" x="732" y="220">UNIQUE (channel_id, customer_id)</text><rect class="box" x="20" y="250" width="300" height="200" rx="8"/><rect class="head" x="20" y="250" width="300" height="28" rx="8"/><text class="title" x="32" y="269">workflows</text><text x="32" y="292">id</text><text class="key" x="170" y="292">PK</text><text class="type" x="310" y="292">uuid</text><text x="32" y="310">business_id</text><text class="key" x="170" y="310">FK</text><text class="type" x="310" y="310">uuid</text><text x="32" y="328">slug</text><text class="type" x="310" y="328">text</text><text x="32" y="346">when_to_use</text><text class="type" x="310" y="346">text</text><text x="32" y="364">intake_fields</text><text class="type" x="310" y="364">jsonb</text><text x="32" y="382">completion_message</text><text class="type" x="310" y="382">text</text><text x="32" y="400">created_at</text><text class="type" x="310" y="400">timestamptz</text><text x="32" y="418">updated_at</text><text class="type" x="310" y="418">timestamptz</text><text class="dim" x="32" y="440">UNIQUE (business_id, slug)</text><rect class="box" x="370" y="250" width="300" height="234" rx="8"/><rect class="head" x="370" y="250" width="300" height="28" rx="8"/><text class="title" x="382" y="269">conversations</text><text x="382" y="292">id</text><text class="key" x="520" y="292">PK</text><text class="type" x="660" y="292">uuid</text><text x="382" y="310">contact_id</text><text class="key" x="520" y="310">FK</text><text class="type" x="660" y="310">uuid</text><text x="382" y="328">workflow_id</text><text class="key" x="520" y="328">FK</text><text class="type" x="660" y="328">uuid?</text><text x="382" y="346">collected_data</text><text class="type" x="660" y="346">jsonb</text><text x="382" y="364">process_at</text><text class="type" x="660" y="364">timestamptz?</text><text x="382" y="382">last_message_at</text><text class="type" x="660" y="382">timestamptz</text><text x="382" y="400">ended_at</text><text class="type" x="660" y="400">timestamptz?</text><text x="382" y="418">created_at</text><text class="type" x="660" y="418">timestamptz</text><text x="382" y="436">updated_at</text><text class="type" x="660" y="436">timestamptz</text><text class="dim" x="382" y="458">UNIQUE (contact_id) WHERE ended_at IS NULL</text><text class="dim" x="382" y="474">INDEX (process_at) WHERE process_at IS NOT NULL</text><rect class="box" x="720" y="250" width="300" height="272" rx="8"/><rect class="head" x="720" y="250" width="300" height="28" rx="8"/><text class="title" x="732" y="269">messages</text><text x="732" y="292">id</text><text class="key" x="870" y="292">PK</text><text class="type" x="1010" y="292">uuid</text><text x="732" y="310">conversation_id</text><text class="key" x="870" y="310">FK</text><text class="type" x="1010" y="310">uuid</text><text x="732" y="328">external_id</text><text class="type" x="1010" y="328">text</text><text x="732" y="346">sender</text><text class="type" x="1010" y="346">message_sender</text><text x="732" y="364">from_phone</text><text class="type" x="1010" y="364">text?</text><text x="732" y="382">to_phone</text><text class="type" x="1010" y="382">text?</text><text x="732" y="400">body</text><text class="type" x="1010" y="400">text</text><text x="732" y="418">created_at</text><text class="type" x="1010" y="418">timestamptz</text><text x="732" y="436">answered_at</text><text class="type" x="1010" y="436">timestamptz?</text><text x="732" y="454">failed_at</text><text class="type" x="1010" y="454">timestamptz?</text><text x="732" y="472">attempts</text><text class="type" x="1010" y="472">integer</text><text x="732" y="490">updated_at</text><text class="type" x="1010" y="490">timestamptz</text><text class="dim" x="732" y="512">UNIQUE (conversation_id, external_id)</text><path class="edge" d="M370 95 H320" marker-end="url(#fk1)"/><text class="rel" x="350" y="88">N</text><text class="rel" x="322" y="88">1</text><path class="edge" d="M720 95 H670" marker-end="url(#fk1)"/><text class="rel" x="700" y="88">N</text><text class="rel" x="672" y="88">1</text><path class="edge" d="M170 250 V218" marker-end="url(#fk1)"/><text class="rel" x="176" y="246">N</text><text class="rel" x="176" y="234">1</text><path class="edge" d="M670 290 H695 V150 H720" marker-end="url(#fk1)"/><text class="rel" x="674" y="284">N</text><text class="rel" x="700" y="144">1</text><path class="edge-soft" d="M370 330 H320" marker-end="url(#fk1)"/><text class="rel" x="350" y="324">N</text><text class="rel" x="322" y="324">0..1</text><path class="edge" d="M720 330 H670" marker-end="url(#fk1)"/><text class="rel" x="700" y="324">N</text><text class="rel" x="672" y="324">1</text><text class="legend" x="20" y="580">Arrow: child table to parent table. Dashed arrow: optional link. Labels: N = many, 1 = one, 0..1 = none or one.</text><text class="legend" x="20" y="598">Green header: table. PK = primary key. FK = foreign key. "?" after a type = the column can be empty.</text></svg>
+<div class="comment">
+<p><b>Read it</b> from the top left. A business has channels and workflows. A channel has contacts. A contact has conversations. A conversation has messages.</p>
+<p><b>Optional link</b> <code>conversations.workflow_id</code> stays empty until the bot picks a workflow. This is the dashed arrow.</p>
+<p><b>Watch</b> the two lines under <code>conversations</code>. The first rule allows one open conversation for each contact. The second is a speed index for the worker.</p>
+</div>
+
+<h2>Field meaning</h2>
+<p>Only fields where the name is not enough.</p>
+<table>
+<tr><th>Field</th><th>Meaning</th></tr>
+<tr><td><code>businesses.summary</code>, <code>services</code></td><td>Plain text and a list of text. The prompt uses them to describe the business.</td></tr>
+<tr><td><code>channels.provider</code></td><td>A value such as <code>datafy</code>. It is not a column name.</td></tr>
+<tr><td><code>channels.external_id</code></td><td>The provider id of the number (<code>phone_number_id</code>). The webhook uses it to find the channel.</td></tr>
+<tr><td><code>channels.provider_token</code></td><td>The one provider token of the channel, encrypted with <code>pgcrypto</code>. Step 2 writes it.</td></tr>
+<tr><td><code>contacts.name</code></td><td>Name of the customer, if known. Can be empty.</td></tr>
+<tr><td><code>contacts.customer_id</code></td><td>The provider user id. It is the key, because the phone can be missing.</td></tr>
+<tr><td><code>contacts.human_takeover_at</code></td><td>Time when a person took over from the bot. It stays set until someone clears it by SQL.</td></tr>
+<tr><td><code>workflows.slug</code></td><td>Short stable name of the workflow in one business, such as <code>sales</code>. The LLM returns it to pick a workflow.</td></tr>
+<tr><td><code>workflows.intake_fields</code></td><td>List of fields to collect. Each has <code>key</code>, <code>label</code>, <code>type</code>, <code>example</code>.</td></tr>
+<tr><td><code>conversations.process_at</code></td><td>The worker answers when this time has passed. Empty means nothing to answer.</td></tr>
+<tr><td><code>conversations.collected_data</code></td><td>Answers of the customer, by field key. Default <code>{}</code>.</td></tr>
+<tr><td><code>messages.external_id</code></td><td>The provider message id (<code>wamid</code>).</td></tr>
+<tr><td><code>messages.sender</code></td><td><code>customer</code>, <code>bot</code> or <code>team</code>.</td></tr>
+<tr><td><code>messages.from_phone</code>, <code>to_phone</code></td><td>Not <code>from</code> and <code>to</code>: those are SQL reserved words. Both can be empty.</td></tr>
+<tr><td><code>messages.answered_at</code>, <code>failed_at</code>, <code>attempts</code></td><td>The worker sets them. Reply sent, reply failed for good, and the retry count.</td></tr>
+</table>
+
+<h2>Relations</h2>
+<table>
+<tr><th>Child</th><th>Column</th><th>Parent</th><th>Cardinality</th><th>On delete</th></tr>
+<tr><td>channels</td><td><code>business_id</code></td><td>businesses</td><td>N : 1</td><td>no action</td></tr>
+<tr><td>workflows</td><td><code>business_id</code></td><td>businesses</td><td>N : 1</td><td>no action</td></tr>
+<tr><td>contacts</td><td><code>channel_id</code></td><td>channels</td><td>N : 1</td><td>no action</td></tr>
+<tr><td>conversations</td><td><code>contact_id</code></td><td>contacts</td><td>N : 1</td><td>no action</td></tr>
+<tr><td>conversations</td><td><code>workflow_id</code></td><td>workflows</td><td>N : 0..1</td><td>no action</td></tr>
+<tr><td>messages</td><td><code>conversation_id</code></td><td>conversations</td><td>N : 1</td><td>no action</td></tr>
+</table>
+<p>6 relations. No table of another step links to these tables.</p>
+
+<h2>Choices worth knowing</h2>
+<table>
+<tr><th>Choice</th><th>Why</th></tr>
+<tr><td>UUID keys with <code>gen_random_uuid()</code></td><td>Built into Postgres. No extra extension. Ids do not leak counts.</td></tr>
+<tr><td>Partial unique index on open conversations</td><td>The database enforces "one open conversation for each contact". A bug in the code cannot break it.</td></tr>
+<tr><td><code>message_sender</code> is a Postgres enum</td><td>Only three senders exist. The database rejects any other value.</td></tr>
+<tr><td><code>summary</code> and <code>services</code> are normal columns</td><td>Plain SQL can read and edit them. Only <code>assistant</code> stays JSON, because its shape can change.</td></tr>
+<tr><td>Phones are not keys</td><td>Some customers have no phone. The provider user id is stable.</td></tr>
+<tr><td><code>created_at</code> and <code>updated_at</code> on every table</td><td>A project rule (see <code>AGENTS.md</code>). Conversations use <code>created_at</code> instead of <code>started_at</code>: same meaning, one name. A database trigger sets <code>updated_at</code>, so manual SQL edits also change it.</td></tr>
+<tr><td>Zod checks on read, not in the database</td><td>JSON shape can change without a migration. A bad row is logged and skipped. It does not crash the worker.</td></tr>
+<tr><td>One migration for each table</td><td>A reviewer reads one table at a time. The order is parent first: businesses, channels, workflows, contacts, conversations, messages. Each file also holds the trigger of its table.</td></tr>
+<tr><td>One schema file for each table</td><td>Each entity is easy to find. Shared helpers (<code>bytea</code>, <code>created_at</code>) sit in <code>columns.ts</code>.</td></tr>
+</table>
+
+<h2>Test cases</h2>
+<h3>Acceptance criteria</h3>
+<table>
+<tr><th>Criterion (from the plan)</th><th>Proved by</th></tr>
+<tr><td>Migrations run on an empty database <b>(Done when)</b></td><td>create all tables, enable pgcrypto</td></tr>
+<tr><td>Unique keys reject duplicates <b>(Done when)</b></td><td>the five tests in "unique rules"</td></tr>
+<tr><td>Invalid JSON config is logged and returns no value</td><td>the four tests in <code>config.test.ts</code></td></tr>
+<tr><td>Provider token is a byte column</td><td>store the provider token as bytea</td></tr>
+<tr><td>Every table has <code>created_at</code> and <code>updated_at</code>, and <code>updated_at</code> follows every change</td><td>move forward on every table when a row changes</td></tr>
+</table>
+<h3>The 15 new tests</h3>
+<table>
+<tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr>
+<tr><td><code>tests/db.test.ts › migrations › create all tables</code></td><td>Run migrations on an empty database. Read the table list.</td><td>Proves the migration files build the full schema from nothing.</td></tr><tr><td><code>tests/db.test.ts › migrations › enable pgcrypto</code></td><td>Encrypt then decrypt a text with <code>pgp_sym_*</code>.</td><td>Step 2 stores the provider token with pgcrypto. The extension must exist.</td></tr><tr><td><code>tests/db.test.ts › migrations › store the provider token as bytea</code></td><td>Insert a channel. Read <code>provider_token</code> back.</td><td>Guards the column type. The token must come back as bytes, not text.</td></tr><tr><td><code>tests/db.test.ts › unique rules › reject a second workflow with the same slug</code></td><td>Insert the same <code>(business_id, slug)</code> twice.</td><td>The LLM picks a workflow by slug. A repeated slug makes the choice unclear.</td></tr><tr><td><code>tests/db.test.ts › unique rules › reject a second contact with the same customer id</code></td><td>Insert the same <code>(channel_id, customer_id)</code> twice.</td><td>One customer must map to one contact. Two contacts would split the history.</td></tr><tr><td><code>tests/db.test.ts › unique rules › reject a second channel with the same provider and external id</code></td><td>Insert the same <code>(provider, external_id)</code> twice.</td><td>The webhook finds the channel by number id. A duplicate would route messages wrongly.</td></tr><tr><td><code>tests/db.test.ts › unique rules › reject a duplicate message id in one conversation, but not in another</code></td><td>Insert one message id twice. Then insert it in a new conversation.</td><td>Datafy can send an event twice. The rule makes saving safe to repeat. The second part checks the rule is not too wide.</td></tr><tr><td><code>tests/db.test.ts › unique rules › allow only one open conversation for a contact</code></td><td>Open two conversations for one contact.</td><td>The worker answers one conversation for each contact. Two open ones would send two replies.</td></tr><tr><td><code>tests/db.test.ts › unique rules › allow a new conversation after the old one ended</code></td><td>Insert a closed conversation, then an open one.</td><td>Proves the partial index only blocks open conversations. The 24 h rule needs this.</td></tr><tr><td><code>tests/db.test.ts › updated_at › move forward on every table when a row changes</code></td><td>Insert one row in each of the six tables. Update each row. Compare <code>updated_at</code> with <code>created_at</code>.</td><td>Proves the trigger exists on every table. A plain SQL edit, such as clearing <code>human_takeover_at</code>, must also move <code>updated_at</code>.</td></tr><tr><td><code>tests/db.test.ts › defaults › start a message with 0 attempts and no answeredAt</code></td><td>Insert a minimal message and conversation. Read the defaults.</td><td>The worker selects rows with empty <code>answered_at</code>. The retry count must start at 0.</td></tr><tr><td><code>tests/config.test.ts › return the value for a valid assistant config</code></td><td>Parse a valid assistant config.</td><td>Proves the helper returns <code>ok: true</code> and the data.</td></tr><tr><td><code>tests/config.test.ts › log and return ok false for an invalid assistant config</code></td><td>Parse an assistant config with an empty language. Spy on <code>console.error</code>.</td><td>An invalid config must be logged and must stop the LLM call.</td></tr><tr><td><code>tests/config.test.ts › reject intake fields with a repeated key</code></td><td>Parse two fields with the same key.</td><td><code>collected_data</code> uses the field key. A repeated key would overwrite data.</td></tr><tr><td><code>tests/config.test.ts › reject an assistant config without a language</code></td><td>Parse an assistant object with no language.</td><td>The prompt needs a language. A missing one must fail early.</td></tr>
+</table>
+<div class="comment">
+<p><b>How built</b> Each database test file creates its own empty database, runs the real migrations, and drops the database at the end. Seed rows are made by a helper in the test file. No fake clock.</p>
+<p><b>Cannot catch</b> A real Railway Postgres can differ: extension rights, version, connection limits.</p>
+<p><b>Unchanged</b> The 13 webhook tests from before still pass. They do not use the database.</p>
+</div>
+<h3>Gaps</h3>
+<ul>
+<li>No test that a child row without a parent is rejected (foreign keys).</li>
+<li>No test that the migration runner is safe to run twice.</li>
+<li>No test that the database rejects a bad <code>sender</code> value.</li>
+<li>The bytea test checks the type only. A real encrypt and decrypt round trip comes in Step 2.</li>
+<li><code>seed.example.sql</code> has no test. It needs a token and a key, so it runs by hand.</li>
+</ul>
+<h3>Result</h3>
+<p>I ran <code>bun run test</code> with Postgres up (<code>bun run db:up</code>). 3 test files, 28 tests, all passed. 15 are new. 13 are the old webhook tests.</p>
+
+<h2>Open points</h2>
+<div class="note"><b>Delete rules</b><span class="tag">OPEN DECISION</span> All foreign keys use "no action". You cannot delete a business with channels. Do you want cascade deletes for some tables?</div>
+<div class="note"><b>Railway rights</b> Checked in the docs, not on a live Railway database. Railway ships the standard PostgreSQL modules, and <code>pgcrypto</code> is one of them. Postgres marks it "trusted", so the database owner can install it. The first deploy runs the migration. If Railway refuses, that run fails at once, before any table exists.</div>
+</article>
+
+<div id="menu" role="dialog" aria-label="Contents"></div>
+<nav>
+  <button type="button" id="toc">☰ Contents</button>
+  <button type="button" id="prev">← Back</button>
+  <button type="button" id="next">Next →</button>
+  <div class="bar"><i id="fill"></i></div>
+  <span id="count"></span>
+</nav>
+
+<script>
+  const pages = [...document.querySelectorAll('.page')]
+  const fill = document.getElementById('fill')
+  const count = document.getElementById('count')
+  const prev = document.getElementById('prev')
+  const next = document.getElementById('next')
+  const menu = document.getElementById('menu')
+  const links = []
+  let index = 0
+  let lastGroup = null
+
+  for (const [i, page] of pages.entries()) {
+    const group = page.dataset.group || ''
+    if (group && group !== lastGroup) {
+      const heading = document.createElement('h3')
+      heading.textContent = group
+      menu.append(heading)
+      lastGroup = group
+    }
+    if (group) {
+      const kicker = document.createElement('p')
+      kicker.className = 'kicker'
+      kicker.textContent = group
+      page.prepend(kicker)
+    }
+    const title = page.dataset.title || page.querySelector('h1, h2')?.textContent || `Page ${i + 1}`
+    const link = document.createElement('a')
+    link.textContent = title
+    link.onclick = () => { menu.classList.remove('open'); show(i) }
+    menu.append(link)
+    links.push(link)
+    const following = pages[i + 1]
+    if (following) {
+      const more = document.createElement('a')
+      more.className = 'next-page'
+      const label = document.createElement('small')
+      label.textContent = 'Next explanation'
+      const name = document.createElement('strong')
+      name.textContent = `${following.dataset.title || following.querySelector('h1, h2')?.textContent} →`
+      more.append(label, name)
+      more.onclick = () => show(i + 1)
+      page.append(more)
+    }
+  }
+
+  const groupStarts = pages.flatMap((page, i) =>
+    i === 0 || page.dataset.group !== pages[i - 1].dataset.group ? [i] : [])
+
+  function jumpGroup(direction) {
+    const current = groupStarts.filter((start) => start <= index).length - 1
+    const target = direction > 0 ? current + 1 : (index > groupStarts[current] ? current : current - 1)
+    show(groupStarts[Math.max(0, Math.min(groupStarts.length - 1, target))])
+  }
+
+  function show(n) {
+    index = Math.max(0, Math.min(pages.length - 1, n))
+    for (const [i, page] of pages.entries()) page.classList.toggle('active', i === index)
+    window.scrollTo(0, 0)
+    fill.style.width = `${((index + 1) / pages.length) * 100}%`
+    count.textContent = `${index + 1} / ${pages.length}`
+    for (const [i, link] of links.entries()) link.classList.toggle('current', i === index)
+    prev.disabled = index === 0
+    next.disabled = index === pages.length - 1
+    history.replaceState(null, '', `#${index + 1}`)
+  }
+
+  document.getElementById('toc').onclick = () => menu.classList.toggle('open')
+  prev.onclick = () => show(index - 1)
+  next.onclick = () => show(index + 1)
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key === 'ArrowRight') { event.preventDefault(); event.shiftKey ? jumpGroup(1) : show(index + 1) }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); event.shiftKey ? jumpGroup(-1) : show(index - 1) }
+    if (event.key === 'm') menu.classList.toggle('open')
+    if (event.key === 'Escape') menu.classList.remove('open')
+  })
+  show((Number.parseInt(location.hash.slice(1), 10) || 1) - 1)
+</script>
+</body>
+</html>

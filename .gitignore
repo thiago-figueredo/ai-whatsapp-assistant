@@ -25,7 +25,7 @@ yarn-debug.log*
 yarn-error.log*
 
 # local env files
-.env*
+.env
 .env.local
 .env.development.local
 .env.test.local
@@ -41,3 +41,9 @@ yarn-error.log*
 **/*.log
 package-lock.json
 **/*.bun
+
+docs/**
+!docs/system-design/
+!docs/system-design/**
+!docs/explanations/
+!docs/explanations/**
