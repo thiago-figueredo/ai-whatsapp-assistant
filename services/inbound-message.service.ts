@@ -5,7 +5,7 @@ const PROVIDER = "datafy";
 const CONVERSATION_IDLE_LIMIT_MS = 24 * 60 * 60 * 1000;
 const REPLY_DELAY_MS = 10_000;
 
-export type SaveResult = "saved" | "duplicate" | "unknown_channel" | "ignored";
+export type SaveResult = "saved" | "duplicate" | "unknown_channel";
 
 export class InboundMessageService {
   constructor(private readonly unitOfWork: UnitOfWork) {}
@@ -23,7 +23,7 @@ export class InboundMessageService {
   }
 
   saveEvent(event: WhatsappEvent, now = new Date()): Promise<SaveResult> {
-    if (event.sender !== "customer") return Promise.resolve("ignored");
+    const isTeam = event.sender === "team";
 
     return this.unitOfWork.run(async ({ channels, contacts, conversations, messages }) => {
       const channelId = await channels.findId({
@@ -33,10 +33,11 @@ export class InboundMessageService {
       if (!channelId) return "unknown_channel";
 
       const key = { channelId, customerId: event.customerId };
-      await contacts.createIfMissing({ ...key, phone: event.fromPhone });
+      await contacts.createIfMissing({ ...key, phone: isTeam ? event.toPhone : event.fromPhone });
       // The row lock makes two messages of one customer run one after the other.
       const contact = await contacts.findForUpdate(key);
 
+      // The bot saves its own messages first, so its echo ends here.
       if (await messages.existsForContact(contact!.id, event.externalId)) return "duplicate";
 
       const latest = await conversations.findLatest(contact!.id);
@@ -47,11 +48,17 @@ export class InboundMessageService {
       await messages.insert({
         conversationId,
         externalId: event.externalId,
-        sender: "customer",
+        sender: event.sender,
         fromPhone: event.fromPhone,
         toPhone: event.toPhone,
         body: event.body,
       });
+
+      if (isTeam) {
+        await contacts.startHumanTakeover(contact!.id, now);
+        return "saved";
+      }
+
       await conversations.scheduleReply(conversationId, {
         lastMessageAt: now,
         processAt: new Date(now.getTime() + REPLY_DELAY_MS),

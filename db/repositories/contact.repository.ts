@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { Executor } from "../client";
 import { contacts } from "../schema";
 
@@ -18,5 +18,12 @@ export class ContactRepository {
       .where(and(eq(contacts.channelId, channelId), eq(contacts.customerId, customerId)))
       .for("update");
     return contact;
+  }
+
+  async startHumanTakeover(id: string, at: Date) {
+    await this.db
+      .update(contacts)
+      .set({ humanTakeoverAt: at })
+      .where(and(eq(contacts.id, id), isNull(contacts.humanTakeoverAt)));
   }
 }
