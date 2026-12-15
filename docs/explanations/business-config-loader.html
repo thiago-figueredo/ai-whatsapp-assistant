@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business config loader</title>
+<style>
+  :root {
+    --bg: #fafaf7; --ink: #1d2327; --muted: #5d6a72; --line: #d9ddd8;
+    --card: #ffffff; --accent: #1f6f5c; --accent-soft: #e3f1ed;
+    --warn: #8a5a00; --warn-soft: #fbf1dc; --code: #f1f2ee; --head2: #5b6f8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181a; --ink: #e6e9e7; --muted: #9aa7ad; --line: #2c3438;
+      --card: #1b2023; --accent: #5fc2a8; --accent-soft: #19332c;
+      --warn: #e5b659; --warn-soft: #33290f; --code: #23292c; --head2: #7a8fae;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); padding-bottom: 72px;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .page { display: none; max-width: 920px; margin: 0 auto; padding: 40px 24px 32px; }
+  .page.active { display: block; }
+  .kicker { color: var(--accent); font-size: 0.8rem; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; margin: 0 0 6px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px;
+    font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre code { background: none; padding: 0; }
+  .goal { background: var(--accent-soft); border-left: 4px solid var(--accent);
+    padding: 14px 18px; border-radius: 6px; }
+  .goal b { color: var(--accent); }
+  .note { background: var(--warn-soft); border-left: 4px solid var(--warn);
+    padding: 12px 16px; border-radius: 6px; margin-top: 16px; }
+  .note b { color: var(--warn); }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--code); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  svg { width: 100%; height: auto; display: block; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  svg text { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink); }
+  svg .title { font-weight: 700; font-size: 13.5px; fill: #fff; }
+  svg .dim, svg .legend { fill: var(--muted); }
+  svg .legend { font-size: 12px; }
+  svg .type { fill: var(--muted); text-anchor: end; }
+  svg .key { fill: var(--accent); font-weight: 700; }
+  svg .rel { fill: var(--accent); font-weight: 700; font-size: 12px; }
+  svg .group { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .edge-soft { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .head { fill: var(--accent); }
+  svg .head2 { fill: var(--head2); }
+  svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .comment { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 12px 0 0; }
+  .comment p { margin: 6px 0; }
+  .comment b { color: var(--accent); }
+  .ok::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+  ul.checks { list-style: none; padding-left: 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem; }
+  .arrow { color: var(--muted); }
+  ul { padding-left: 22px; } li { margin: 5px 0; }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--warn-soft); color: var(--warn); vertical-align: middle; margin-left: 8px; }
+  .two { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .next-page { display: block; margin-top: 48px; padding: 16px 20px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer; }
+  .next-page small { display: block; color: var(--muted); }
+  .next-page strong { color: var(--accent); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: var(--card); border-top: 1px solid var(--line); }
+  nav button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); cursor: pointer; }
+  nav button:disabled { opacity: 0.4; cursor: default; }
+  .bar { flex: 1; height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  #menu { position: fixed; left: 0; top: 0; bottom: 56px; width: min(380px, 90%); overflow-y: auto;
+    background: var(--card); border-right: 1px solid var(--line); padding: 16px 0; display: none; z-index: 5; }
+  #menu.open { display: block; }
+  #menu h3 { margin: 14px 20px 4px; font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+  #menu a { display: block; padding: 4px 20px; color: var(--ink); text-decoration: none; font-size: 0.92rem; cursor: pointer; }
+  #menu a:hover, #menu a.current { background: var(--accent-soft); }
+  #count { color: var(--muted); min-width: 64px; text-align: right; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<!-- One article with class page for each explanation. -->
+<article class="page active" data-title="Business config loader">
+<h1>Business config loader</h1>
+<p class="sub">Branch <code>feature/business-config-loader</code> · ready for review · 2026-12-15</p>
+<div class="goal"><b>Goal.</b> Step 7a builds the prompt from plain objects. This step loads those objects from the database for one channel and checks them. Step 7b uses it in the worker.</div>
+
+<h2>How it works</h2>
+<div class="flow">
+<div class="step">channel id</div><span class="arrow">→</span>
+<div class="step">load business</div><span class="arrow">→</span>
+<div class="step">validate</div><span class="arrow">→</span>
+<div class="step">load workflows</div><span class="arrow">→</span>
+<div class="step">validate</div><span class="arrow">→</span>
+<div class="step">business + workflows</div>
+</div>
+<div class="grid">
+<div class="card"><h3>Service</h3><p><code>BusinessConfigService.loadForChannel(channelId)</code> returns <code>ConfigResult&lt;BusinessConfig&gt;</code>. It runs no query. It validates with <code>PROMPT_BUSINESS_SCHEMA</code> and <code>PROMPT_WORKFLOW_SCHEMA</code>.</p></div>
+<div class="card"><h3>Repository</h3><p><code>BusinessConfigRepository</code> has two queries: the business of a channel and the workflows of a business. It is a new file, so no shared file changes.</p></div>
+<div class="card"><h3>Result</h3><p><code>{ ok: true, value: { business, workflows } }</code> or <code>{ ok: false }</code>. On <code>ok: false</code> the caller must skip the LLM call. The error is already logged.</p></div>
+<div class="card"><h3>State</h3><p>The result has no <code>state</code>. The worker adds <code>workflowSlug</code>, <code>collectedData</code> and <code>isFirstMessage</code> from the conversation.</p></div>
+</div>
+
+<h2>Flow, step by step</h2>
+<p>This is the full path of one call. Steps 2 and 5 touch the database. Steps 3, 4, 6 and 7 run in the service.</p>
+<svg viewBox="0 0 900 562" role="img" aria-label="Flow of the config loader"><defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5d6a72"/></marker></defs><rect class="box" x="110" y="20" width="380" height="50" rx="8"/><text x="122" y="41" style="font-weight:700">1. Caller: loadForChannel(channelId)</text><text class="dim" x="122" y="59">the worker (Step 7b) has the channel id of the conversation</text><path class="edge" d="M300 70V96" marker-end="url(#fl)"/><rect class="box" x="110" y="96" width="380" height="50" rx="8"/><text x="122" y="117" style="font-weight:700">2. Repository: findBusinessByChannelId</text><text class="dim" x="122" y="135">channels JOIN businesses, one row</text><text class="rel" x="498" y="116">not found</text><path class="edge-soft" d="M490 121H560" marker-end="url(#fl)"/><rect class="box" x="560" y="96" width="320" height="50" rx="8"/><rect class="head2" x="560" y="96" width="6" height="50" rx="3"/><text x="576" y="117" style="font-weight:700">Log error, result: ok false</text><text class="dim" x="576" y="135">the LLM is not called</text><path class="edge" d="M300 146V172" marker-end="url(#fl)"/><text class="rel" x="308" y="164">found</text><rect class="box" x="110" y="172" width="380" height="50" rx="8"/><text x="122" y="193" style="font-weight:700">3. Service: split off the business id</text><text class="dim" x="122" y="211">keep name, summary, services, assistant</text><path class="edge" d="M300 222V248" marker-end="url(#fl)"/><rect class="box" x="110" y="248" width="380" height="50" rx="8"/><text x="122" y="269" style="font-weight:700">4. parseConfig(PROMPT_BUSINESS_SCHEMA)</text><text class="dim" x="122" y="287">Zod check of the business</text><text class="rel" x="498" y="268">invalid</text><path class="edge-soft" d="M490 273H560" marker-end="url(#fl)"/><rect class="box" x="560" y="248" width="320" height="50" rx="8"/><rect class="head2" x="560" y="248" width="6" height="50" rx="3"/><text x="576" y="269" style="font-weight:700">Log error, result: ok false</text><text class="dim" x="576" y="287">the LLM is not called</text><path class="edge" d="M300 298V324" marker-end="url(#fl)"/><text class="rel" x="308" y="316">valid</text><rect class="box" x="110" y="324" width="380" height="50" rx="8"/><text x="122" y="345" style="font-weight:700">5. Repository: findWorkflows(businessId)</text><text class="dim" x="122" y="363">ORDER BY slug. Empty list when none.</text><path class="edge" d="M300 374V400" marker-end="url(#fl)"/><rect class="box" x="110" y="400" width="380" height="50" rx="8"/><text x="122" y="421" style="font-weight:700">6. parseConfig(array of PROMPT_WORKFLOW_SCHEMA)</text><text class="dim" x="122" y="439">Zod check, intake keys made unique</text><text class="rel" x="498" y="420">invalid</text><path class="edge-soft" d="M490 425H560" marker-end="url(#fl)"/><rect class="box" x="560" y="400" width="320" height="50" rx="8"/><rect class="head2" x="560" y="400" width="6" height="50" rx="3"/><text x="576" y="421" style="font-weight:700">Log error, result: ok false</text><text class="dim" x="576" y="439">the LLM is not called</text><path class="edge" d="M300 450V476" marker-end="url(#fl)"/><text class="rel" x="308" y="468">valid</text><rect class="box" x="110" y="476" width="380" height="50" rx="8"/><text x="122" y="497" style="font-weight:700">7. Result: ok true, business and workflows</text><text class="dim" x="122" y="515">same shape as PromptInput without state</text><text class="legend" x="12" y="556">Main path runs down. Grey dashed arrows leave the main path with a result.</text></svg>
+<div class="comment"><p><b>Exits</b> Three exits leave the main path. All return <code>ok: false</code> and log the cause. No exit throws.</p><p><b>No workflow</b> A business with no workflow is valid. Step 5 returns an empty list. The prompt then answers from the summary and services.</p><p><b>Same checks as 7a</b> <code>AssistantReplyService</code> checks the input again. The double check is cheap and keeps 7a safe on its own.</p></div>
+<table><tr><th>Step</th><th>Who</th><th>What happens</th><th>Why</th></tr>
+<tr><td>2</td><td>repository</td><td>Join <code>channels</code> and <code>businesses</code></td><td>The worker knows the channel, not the business.</td></tr>
+<tr><td>3</td><td>service</td><td>Drop the id from the business</td><td>The prompt schema has no id field.</td></tr>
+<tr><td>4, 6</td><td>service</td><td>Validate with the 7a schemas</td><td>Bad config must not reach the LLM.</td></tr>
+<tr><td>5</td><td>repository</td><td>Select workflows, order by slug</td><td>A stable order gives a stable prompt.</td></tr></table>
+
+<h2>Tables this step reads</h2>
+<table><tr><th>Table</th><th>Columns read</th><th>Use</th></tr>
+<tr><td><code>channels</code></td><td>id, business_id</td><td>Find the business.</td></tr>
+<tr><td><code>businesses</code></td><td>id, name, summary, services, assistant</td><td>Prompt business.</td></tr>
+<tr><td><code>workflows</code></td><td>business_id, slug, when_to_use, intake_fields, completion_message</td><td>Prompt workflows.</td></tr></table>
+<div class="comment"><p>No table is written. The provider token is not read.</p></div>
+
+<h2>Choices worth knowing</h2>
+<table><tr><th>Choice</th><th>Why</th></tr>
+<tr><td>Load by channel id</td><td>The conversation chain is conversation, contact, channel. The channel holds the business.</td></tr>
+<tr><td>Empty workflow list is valid</td><td>The 7a prompt has a text for this case.</td></tr>
+<tr><td>Return <code>ConfigResult</code>, do not throw</td><td>Same pattern as <code>parseConfig</code>. The worker decides what to do.</td></tr>
+<tr><td>The service gets the repository, not a <code>UnitOfWork</code></td><td>Two read queries need no transaction. <code>unit-of-work.ts</code> is unchanged.</td></tr>
+<tr><td>Two queries, not one join</td><td>A join repeats the business columns for each workflow.</td></tr></table>
+
+<h2>Test cases</h2>
+<table><tr><th>Case</th><th>Test</th></tr>
+<tr><td>Happy path</td><td>returns the business and its workflows</td></tr>
+<tr><td>No workflow</td><td>returns an empty workflow list for a business with no workflow</td></tr>
+<tr><td>Isolation</td><td>does not return workflows of another business</td></tr>
+<tr><td>Order</td><td>orders workflows by slug</td></tr>
+<tr><td>Bad business or workflow</td><td>logs and fails when the business config is invalid; ... when a workflow is invalid</td></tr>
+<tr><td>Unknown channel</td><td>fails when the channel does not exist</td></tr></table>
+
+<h2>Open points</h2>
+<div class="note"><b>Step 7b</b> The worker must call <code>loadForChannel</code> and skip the LLM on <code>ok: false</code>. It must also set a retry or <code>failedAt</code> policy for bad config. That choice belongs to 7b.</div>
+</article>
+
+
+
+<div id="menu" role="dialog" aria-label="Contents"></div>
+<nav>
+  <button type="button" id="toc">☰ Contents</button>
+  <button type="button" id="prev">← Back</button>
+  <button type="button" id="next">Next →</button>
+  <div class="bar"><i id="fill"></i></div>
+  <span id="count"></span>
+</nav>
+
+<script>
+  const pages = [...document.querySelectorAll('.page')]
+  const fill = document.getElementById('fill')
+  const count = document.getElementById('count')
+  const prev = document.getElementById('prev')
+  const next = document.getElementById('next')
+  const menu = document.getElementById('menu')
+  const links = []
+  let index = 0
+  let lastGroup = null
+
+  for (const [i, page] of pages.entries()) {
+    const group = page.dataset.group || ''
+    if (group && group !== lastGroup) {
+      const heading = document.createElement('h3')
+      heading.textContent = group
+      menu.append(heading)
+      lastGroup = group
+    }
+    if (group) {
+      const kicker = document.createElement('p')
+      kicker.className = 'kicker'
+      kicker.textContent = group
+      page.prepend(kicker)
+    }
+    const title = page.dataset.title || page.querySelector('h1, h2')?.textContent || `Page ${i + 1}`
+    const link = document.createElement('a')
+    link.textContent = title
+    link.onclick = () => { menu.classList.remove('open'); show(i) }
+    menu.append(link)
+    links.push(link)
+    const following = pages[i + 1]
+    if (following) {
+      const more = document.createElement('a')
+      more.className = 'next-page'
+      const label = document.createElement('small')
+      label.textContent = 'Next explanation'
+      const name = document.createElement('strong')
+      name.textContent = `${following.dataset.title || following.querySelector('h1, h2')?.textContent} →`
+      more.append(label, name)
+      more.onclick = () => show(i + 1)
+      page.append(more)
+    }
+  }
+
+  const groupStarts = pages.flatMap((page, i) =>
+    i === 0 || page.dataset.group !== pages[i - 1].dataset.group ? [i] : [])
+
+  function jumpGroup(direction) {
+    const current = groupStarts.filter((start) => start <= index).length - 1
+    const target = direction > 0 ? current + 1 : (index > groupStarts[current] ? current : current - 1)
+    show(groupStarts[Math.max(0, Math.min(groupStarts.length - 1, target))])
+  }
+
+  function show(n) {
+    index = Math.max(0, Math.min(pages.length - 1, n))
+    for (const [i, page] of pages.entries()) page.classList.toggle('active', i === index)
+    window.scrollTo(0, 0)
+    fill.style.width = `${((index + 1) / pages.length) * 100}%`
+    count.textContent = `${index + 1} / ${pages.length}`
+    for (const [i, link] of links.entries()) link.classList.toggle('current', i === index)
+    prev.disabled = index === 0
+    next.disabled = index === pages.length - 1
+    history.replaceState(null, '', `#${index + 1}`)
+  }
+
+  document.getElementById('toc').onclick = () => menu.classList.toggle('open')
+  prev.onclick = () => show(index - 1)
+  next.onclick = () => show(index + 1)
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key === 'ArrowRight') { event.preventDefault(); event.shiftKey ? jumpGroup(1) : show(index + 1) }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); event.shiftKey ? jumpGroup(-1) : show(index - 1) }
+    if (event.key === 'm') menu.classList.toggle('open')
+    if (event.key === 'Escape') menu.classList.remove('open')
+  })
+  show((Number.parseInt(location.hash.slice(1), 10) || 1) - 1)
+</script>
+</body>
+</html>
