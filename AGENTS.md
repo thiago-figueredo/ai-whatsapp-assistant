@@ -12,6 +12,13 @@
 - Work in a git worktree for each branch: `git worktree add ../worktrees/<name> -b <branch> <base>`. Use an absolute path.
 - One PR = one step or one change. Do not merge a PR unless the user approves it.
 
+## Graphite
+- Graphite reviews the PRs and shows stacked PRs. Its trunk is `dev`.
+- Install: `npm install -g @withgraphite/graphite-cli@stable`. Authenticate with the token from https://app.graphite.com/settings/cli. Never write the token in a file, a commit or a PR.
+- Install the Graphite GitHub app on the repository so Graphite can review PRs.
+- Stacked steps: `gt create` for each step, `gt submit --stack` to open the PRs, `gt modify` to change a step. Plain `git` and `gh` also work, and Graphite shows those PRs too.
+- In a git worktree `gt track` failed with "untracked branch dev" (Graphite 1.8.7). Use `git` and `gh` there, or run `gt` from the main checkout.
+
 ## Commits and PRs
 - Use Conventional Commits: `feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`.
 - End commit messages with: `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`
