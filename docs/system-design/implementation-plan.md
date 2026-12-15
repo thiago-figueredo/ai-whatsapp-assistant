@@ -72,6 +72,12 @@ Source: handoff of 2026-12-15 (decisions 1-15). Each step ends with a review gat
 - Tests: fake Gemini outputs drive the state changes; invalid config logs and makes no LLM call.
 - **Review gate**: read the final prompt in full.
 
+## Step 7c: Business config loader
+- `BusinessConfigService.loadForChannel(channelId)` loads the business and its workflows for a channel, validates them with the 7a schemas and returns `ConfigResult<{ business, workflows }>`.
+- `BusinessConfigRepository` holds the two queries. A business with no workflow gives an empty list.
+- Tests: happy path, no workflow, other business isolation, order, invalid config logs and fails, unknown channel.
+- Step 7b calls it and adds the conversation state.
+
 ## Step 8: Deploy on Railway
 - Two services, one repo, one `Dockerfile`: API (`bun run src/index.ts`) and worker (`bun run src/worker.ts`). Each service sets its own start command.
 - Env: `DATABASE_URL`, `CREDENTIALS_ENCRYPTION_KEY`, webhook secret, Gemini key.
@@ -94,7 +100,8 @@ Source: handoff of 2026-12-15 (decisions 1-15). Each step ends with a review gat
 | 2 | 1, 3, 7a | 1 is the schema. 3 and 7a need no database. They touch different files. |
 | 3 | 2, 4 | 2 needs the `channels` table. 4 needs the schema (1) and the adapter (3). Different files. |
 | 4 | 5, 6 | 5 edits the webhook handler written in 4. 6 needs 2, 3 and 7a. Different files. |
-| 5 | 7b | Needs the worker (6). |
+| 4 | 7c | Config loader. Only new files, so it runs next to 5 and 6. |
+| 5 | 7b | Needs the worker (6) and 7c. |
 | 6 | 8 | Needs everything. |
 
 Rules for parallel work: each agent works in its own git worktree and branch. Merge in step order. Shared files (`src/db.ts`, `tests/*utils.ts`) belong to Step 1 and Step 3 only; others add new files.
