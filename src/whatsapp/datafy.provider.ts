@@ -20,8 +20,6 @@ const MESSAGE = z.object({
   text: z.object({ body: z.string() }).optional(),
 });
 
-// Datafy sends the Meta Cloud API payload without changes. Each event type has a
-// different shape, so the schema checks only the fields that the adapter reads.
 const WEBHOOK = z.object({
   entry: z.array(
     z.object({
@@ -78,7 +76,6 @@ export class DatafyProvider implements WhatsappProvider {
     return webhook.data.entry
       .flatMap(({ changes }) => changes)
       .flatMap(({ value: { metadata, messages = [], message_echoes = [] } }) => {
-        // Without the number id the API cannot find the channel.
         if (!metadata) return [];
         const businessPhone = metadata.display_phone_number ?? null;
         const channelExternalId = metadata.phone_number_id;
@@ -142,7 +139,6 @@ export class DatafyProvider implements WhatsappProvider {
     } catch (error) {
       if (!axios.isAxiosError(error)) throw error;
 
-      // An AxiosError holds the request headers. Do not let the token go to the logs.
       throw new Error(
         `Datafy send failed: ${error.response?.status ?? error.code} ${JSON.stringify(error.response?.data) ?? error.message}`,
       );

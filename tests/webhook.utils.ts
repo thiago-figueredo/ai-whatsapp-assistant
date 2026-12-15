@@ -6,8 +6,6 @@ import type { Intent } from "../schemas/intent-schema";
 
 export const SECRET = "whsec_test";
 
-// ---- Fixtures ----
-
 export const intent: Intent = {
   intencao_principal: "saudacao",
   intencoes: ["saudacao"],
@@ -42,8 +40,6 @@ export const echoMessage = webhook({
   ],
 });
 
-// ---- Signed request ----
-
 export type PostOptions = { secret?: string; ageSeconds?: number; sentBody?: string };
 
 export function signedRequest(payload: unknown, options: PostOptions = {}) {
@@ -64,8 +60,6 @@ export function signedRequest(payload: unknown, options: PostOptions = {}) {
     body: options.sentBody ?? body,
   });
 }
-
-// ---- Fake Datafy server, so that no test sends a real WhatsApp message ----
 
 export function createFakeDatafy() {
   const requests: { path?: string; authorization?: string; body: string }[] = [];
@@ -91,7 +85,6 @@ export function createFakeDatafy() {
     sentWamid,
     status: 200,
     responseBody: defaultResponse() as unknown,
-    /** Starts the server and returns its base URL. */
     async listen() {
       await new Promise<void>((resolve) => server.listen(0, resolve));
       const { port } = server.address() as AddressInfo;
@@ -108,14 +101,11 @@ export function createFakeDatafy() {
   return fake;
 }
 
-// ---- Fake Gemini. axios does not use fetch, so this stub affects only the AI SDK ----
-
 export function createFakeGemini() {
   const failingModels = new Set<string>();
 
   const fetch = vi.fn(async (url: string | URL | Request) => {
     if ([...failingModels].some((model) => String(url).includes(`/${model}:`))) {
-      // 400 is not retried, so the test does not wait for the backoff.
       return Response.json({ error: { code: 400, message: "broken", status: "X" } }, { status: 400 });
     }
 
