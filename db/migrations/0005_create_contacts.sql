@@ -4,7 +4,7 @@ CREATE TABLE "contacts" (
 	"customer_id" text NOT NULL,
 	"name" text,
 	"phone" text,
-	"human_since" timestamp with time zone,
+	"human_takeover_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "contacts_channel_id_customer_id_unique" UNIQUE("channel_id","customer_id")

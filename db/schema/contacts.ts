@@ -13,7 +13,7 @@ export const contacts = pgTable(
     customerId: text("customer_id").notNull(),
     name: text("name"),
     phone: text("phone"),
-    humanSince: timestamp("human_since", { withTimezone: true }),
+    humanTakeoverAt: timestamp("human_takeover_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

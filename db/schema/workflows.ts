@@ -10,12 +10,12 @@ export const workflows = pgTable(
     businessId: uuid("business_id")
       .notNull()
       .references(() => businesses.id),
-    key: text("key").notNull(),
+    slug: text("slug").notNull(),
     whenToUse: text("when_to_use").notNull(),
     intakeFields: jsonb("intake_fields").$type<IntakeField[]>().notNull().default([]),
     completionMessage: text("completion_message").notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [unique("workflows_business_id_key_unique").on(t.businessId, t.key)],
+  (t) => [unique("workflows_business_id_slug_unique").on(t.businessId, t.slug)],
 );

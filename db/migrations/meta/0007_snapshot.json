@@ -1,6 +1,6 @@
 {
-  "id": "38705827-5fb7-4211-a7cd-774a8cc0a24b",
-  "prevId": "2a2ff22b-27ab-4656-80ce-789441b242d0",
+  "id": "ac42def7-4d0c-4c08-a304-e448ba203a04",
+  "prevId": "d85785a9-75d8-4649-89c1-7739b09ccff8",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -172,8 +172,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "key": {
-          "name": "key",
+        "slug": {
+          "name": "slug",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -230,12 +230,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "workflows_business_id_key_unique": {
-          "name": "workflows_business_id_key_unique",
+        "workflows_business_id_slug_unique": {
+          "name": "workflows_business_id_slug_unique",
           "nullsNotDistinct": false,
           "columns": [
             "business_id",
-            "key"
+            "slug"
           ]
         }
       },
@@ -278,8 +278,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "human_since": {
-          "name": "human_since",
+        "human_takeover_at": {
+          "name": "human_takeover_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

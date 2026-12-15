@@ -10,7 +10,7 @@ WITH b AS (
   )
   RETURNING id
 ), w AS (
-  INSERT INTO workflows (business_id, key, when_to_use, intake_fields, completion_message)
+  INSERT INTO workflows (business_id, slug, when_to_use, intake_fields, completion_message)
   SELECT id, 'sales', 'The customer wants to buy solar panels.',
     '[{"key": "monthly_consumption", "label": "Monthly energy use", "type": "text", "example": "350 kWh"}]',
     'Thanks! Our team will contact you soon.'

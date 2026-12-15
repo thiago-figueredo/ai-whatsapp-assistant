@@ -12,7 +12,7 @@ Source: handoff of 2026-12-15 (decisions 1-15). Each step ends with a review gat
 
 ## Step 1: Schema and migrations
 - Drizzle schema for: `businesses`, `channels`, `workflows`, `contacts`, `conversations`, `messages` (exact shape in the design doc).
-- Unique keys: `(businessId, key)`, `(channelId, customerId)`, `(conversationId, externalId)`.
+- Unique keys: `(businessId, slug)`, `(channelId, customerId)`, `(conversationId, externalId)`.
 - `channels.provider_token` is `bytea` (encrypted with `pgcrypto`). Migration creates the `pgcrypto` extension.
 - `src/db.ts`: postgres.js client, built from `DATABASE_URL`.
 - Zod schemas that validate the JSON columns on read (`assistant`, `intakeFields`).
@@ -46,10 +46,10 @@ Source: handoff of 2026-12-15 (decisions 1-15). Each step ends with a review gat
 - **Review gate**: behavior of conversation open/close.
 
 ## Step 5: Echo handling and human stage
-- Team echo: save as `sender = team`, set `contacts.humanSince` if empty.
+- Team echo: save as `sender = team`, set `contacts.humanTakeoverAt` if empty.
 - Bot echo: ignore when the `wamid` is already saved as `bot`.
-- New conversation of a contact with `humanSince` starts in the human stage.
-- Tests: team reply sets `humanSince`; bot echo does not; the human stage persists across conversations.
+- New conversation of a contact with `humanTakeoverAt` starts in the human stage.
+- Tests: team reply sets `humanTakeoverAt`; bot echo does not; the human stage persists across conversations.
 - **Review gate**: confirm echo behavior on a real number (coexistence mode). This is a manual test.
 
 ## Step 6: Worker (claim, LLM, send)
@@ -67,7 +67,7 @@ Source: handoff of 2026-12-15 (decisions 1-15). Each step ends with a review gat
 - New output schema: `primary_intent`, `intents`, `collected_data`, `needs_human`, `reply`, `confidence`.
 - Rewrite the prompt to be business-agnostic. It reads from the business `summary` and `services`, `assistant`, and the `workflows`.
 - Remove: photo requests, "Já avisei nossa equipe", the price rule that forces a human.
-- Code (not the LLM) computes "all intake fields filled" and sets `humanSince`. It also sends `completionMessage`.
+- Code (not the LLM) computes "all intake fields filled" and sets `humanTakeoverAt`. It also sends `completionMessage`.
 - Workflow choice: set `workflowId`; if the subject changes, switch and keep data with the same key. No fit: answer from the business `summary` and `services`.
 - Tests: fake Gemini outputs drive the state changes; invalid config logs and makes no LLM call.
 - **Review gate**: read the final prompt in full.

@@ -75,11 +75,11 @@ describe("migrations", () => {
 });
 
 describe("unique rules", () => {
-  it("reject a second workflow with the same key for one business", async () => {
+  it("reject a second workflow with the same slug for one business", async () => {
     const { business } = await seedContact("wf");
     const row = {
       businessId: business.id,
-      key: "sales",
+      slug: "sales",
       whenToUse: "x",
       completionMessage: "done",
     };
@@ -151,7 +151,7 @@ describe("updated_at", () => {
     const { business, channel, contact } = await seedContact("upd");
     const [workflow] = await db
       .insert(workflows)
-      .values({ businessId: business.id, key: "upd", whenToUse: "x", completionMessage: "done" })
+      .values({ businessId: business.id, slug: "upd", whenToUse: "x", completionMessage: "done" })
       .returning();
     const [conversation] = await db.insert(conversations).values({ contactId: contact.id }).returning();
     const [message] = await db

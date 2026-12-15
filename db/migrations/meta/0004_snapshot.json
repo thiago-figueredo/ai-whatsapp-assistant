@@ -1,6 +1,6 @@
 {
-  "id": "0bcecf48-fa0d-4e57-96ab-2a004574e245",
-  "prevId": "41c8418a-d20b-4619-9f79-68fdfb10b8f3",
+  "id": "b1d3b573-319b-471f-addf-ccfd1a43ea35",
+  "prevId": "5d832ae9-b157-43ce-8207-84ce4fac98a9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -172,8 +172,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "key": {
-          "name": "key",
+        "slug": {
+          "name": "slug",
           "type": "text",
           "primaryKey": false,
           "notNull": true
@@ -230,12 +230,12 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "workflows_business_id_key_unique": {
-          "name": "workflows_business_id_key_unique",
+        "workflows_business_id_slug_unique": {
+          "name": "workflows_business_id_slug_unique",
           "nullsNotDistinct": false,
           "columns": [
             "business_id",
-            "key"
+            "slug"
           ]
         }
       },
