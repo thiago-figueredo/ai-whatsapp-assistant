@@ -17,3 +17,14 @@ export function createGeminiGenerate(modelId: string): Generate {
     return output;
   };
 }
+
+export function withFallback(primary: Generate, fallback: Generate): Generate {
+  return async (args) => {
+    try {
+      return await primary(args);
+    } catch (error) {
+      console.error(`Default model failed, trying the fallback: ${error instanceof Error ? error.message : error}`);
+      return fallback(args);
+    }
+  };
+}

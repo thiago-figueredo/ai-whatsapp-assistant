@@ -1,7 +1,7 @@
 import { db } from "../db/instance";
 import { UnitOfWork } from "../db/repositories/unit-of-work";
 import { env } from "../lib/env";
-import { createGeminiGenerate } from "../services/gemini.generate";
+import { createGeminiGenerate, withFallback } from "../services/gemini.generate";
 import { startReplyLoop } from "../services/reply-worker.loop";
 import { ReplyWorkerService, type BusinessConfigSource } from "../services/reply-worker.service";
 import { DatafyProvider } from "./whatsapp/datafy.provider";
@@ -17,7 +17,7 @@ const worker = new ReplyWorkerService({
   unitOfWork: new UnitOfWork(db),
   provider: new DatafyProvider({ baseUrl: env.DATAFY_BASE_URL, webhookSecret: env.WHATSAPP_WEBHOOK_SECRET }),
   businessConfig: businessConfigNotWired,
-  generate: createGeminiGenerate(env.GEMINI_MODEL),
+  generate: withFallback(createGeminiGenerate(env.GEMINI_MODEL), createGeminiGenerate(env.GEMINI_FALLBACK_MODEL)),
   encryptionKey: env.CREDENTIALS_ENCRYPTION_KEY,
 });
 
