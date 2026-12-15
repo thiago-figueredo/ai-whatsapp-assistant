@@ -1,4 +1,7 @@
 import { google } from "@ai-sdk/google";
+import { findChannel } from "../db/channels";
+import { db } from "../db/instance";
+import { env } from "../lib/env";
 import type { DatafyWhatsappWebhook } from "../schemas/datafy-whatsapp-webhook.schema";
 import { IntentSchema } from "../schemas/intent-schema";
 import { AIService } from "./ai-service";
@@ -42,7 +45,15 @@ export class MessageService {
       outputSchema: IntentSchema,
     });
 
+    // Read the token late, so that it stays in memory only while the message is sent.
+    const channel = await findChannel(db, env.CREDENTIALS_ENCRYPTION_KEY, {
+      provider: "datafy",
+      externalId: phoneNumberId,
+    });
+    if (!channel) throw new Error(`No channel for phone number id ${phoneNumberId}`);
+
     await WhatsappService.sendText({
+      token: channel.providerToken,
       phoneNumberId,
       to: from,
       body: intent.resposta,

@@ -3,7 +3,8 @@ import { z } from "zod";
 export const envSchema = z.object({
   WHATSAPP_WEBHOOK_SECRET: z.string().min(1),
   GOOGLE_GENERATIVE_AI_API_KEY: z.string().min(1),
-  DATAFY_API_TOKEN: z.string().min(1),
+  DATABASE_URL: z.string().min(1),
+  CREDENTIALS_ENCRYPTION_KEY: z.string().min(32),
   DATAFY_BASE_URL: z.url(),
   PORT: z.coerce.number().default(3000),
 });
