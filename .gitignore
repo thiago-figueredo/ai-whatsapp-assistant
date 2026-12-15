@@ -43,3 +43,5 @@ package-lock.json
 **/*.bun
 
 docs/**
+!docs/system-design/
+!docs/system-design/**

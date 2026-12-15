@@ -3,17 +3,23 @@
   "version": "1.0.50",
   "scripts": {
     "test": "vitest run",
-    "dev": "bun run --watch src/index.ts"
+    "dev": "bun run --watch src/index.ts",
+    "start:api": "bun run src/index.ts",
+    "db:up": "docker compose up -d --wait postgres",
+    "db:down": "docker compose down"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.139",
     "ai": "^7.1.5",
     "axios": "^1.22.0",
+    "drizzle-orm": "^0.45.4",
     "elysia": "latest",
+    "postgres": "^4.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "bun-types": "latest",
+    "drizzle-kit": "^0.31.11",
     "vitest": "^5.1.2"
   },
   "module": "src/index.js"
