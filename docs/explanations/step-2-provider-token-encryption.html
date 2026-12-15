@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step 2: Provider token encryption</title>
+<style>
+  :root {
+    --bg: #fafaf7; --ink: #1d2327; --muted: #5d6a72; --line: #d9ddd8;
+    --card: #ffffff; --accent: #1f6f5c; --accent-soft: #e3f1ed;
+    --warn: #8a5a00; --warn-soft: #fbf1dc; --code: #f1f2ee; --head2: #5b6f8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181a; --ink: #e6e9e7; --muted: #9aa7ad; --line: #2c3438;
+      --card: #1b2023; --accent: #5fc2a8; --accent-soft: #19332c;
+      --warn: #e5b659; --warn-soft: #33290f; --code: #23292c; --head2: #7a8fae;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); padding-bottom: 72px;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .page { display: none; max-width: 920px; margin: 0 auto; padding: 40px 24px 32px; }
+  .page.active { display: block; }
+  .kicker { color: var(--accent); font-size: 0.8rem; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; margin: 0 0 6px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px;
+    font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre code { background: none; padding: 0; }
+  .goal { background: var(--accent-soft); border-left: 4px solid var(--accent);
+    padding: 14px 18px; border-radius: 6px; }
+  .goal b { color: var(--accent); }
+  .note { background: var(--warn-soft); border-left: 4px solid var(--warn);
+    padding: 12px 16px; border-radius: 6px; margin-top: 16px; }
+  .note b { color: var(--warn); }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--code); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  svg { width: 100%; height: auto; display: block; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  svg text { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink); }
+  svg .title { font-weight: 700; font-size: 13.5px; fill: #fff; }
+  svg .dim, svg .legend { fill: var(--muted); }
+  svg .legend { font-size: 12px; }
+  svg .type { fill: var(--muted); text-anchor: end; }
+  svg .key { fill: var(--accent); font-weight: 700; }
+  svg .rel { fill: var(--accent); font-weight: 700; font-size: 12px; }
+  svg .group { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .edge-soft { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .head { fill: var(--accent); }
+  svg .head2 { fill: var(--head2); }
+  svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .comment { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 12px 0 0; }
+  .comment p { margin: 6px 0; }
+  .comment b { color: var(--accent); }
+  .ok::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+  ul.checks { list-style: none; padding-left: 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem; }
+  .arrow { color: var(--muted); }
+  ul { padding-left: 22px; } li { margin: 5px 0; }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--warn-soft); color: var(--warn); vertical-align: middle; margin-left: 8px; }
+  .two { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .next-page { display: block; margin-top: 48px; padding: 16px 20px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer; }
+  .next-page small { display: block; color: var(--muted); }
+  .next-page strong { color: var(--accent); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: var(--card); border-top: 1px solid var(--line); }
+  nav button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); cursor: pointer; }
+  nav button:disabled { opacity: 0.4; cursor: default; }
+  .bar { flex: 1; height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  #menu { position: fixed; left: 0; top: 0; bottom: 56px; width: min(380px, 90%); overflow-y: auto;
+    background: var(--card); border-right: 1px solid var(--line); padding: 16px 0; display: none; z-index: 5; }
+  #menu.open { display: block; }
+  #menu h3 { margin: 14px 20px 4px; font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+  #menu a { display: block; padding: 4px 20px; color: var(--ink); text-decoration: none; font-size: 0.92rem; cursor: pointer; }
+  #menu a:hover, #menu a.current { background: var(--accent-soft); }
+  #count { color: var(--muted); min-width: 64px; text-align: right; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<!-- One article with class page for each explanation. -->
+<article class="page" data-title="Step 2: Provider token encryption">
+<p class="kicker">Step 2</p>
+<h1>Provider token encryption</h1>
+<p class="sub">Branch <code>feature/step-2-provider-token-encryption</code> · compared with <code>dev</code> · status: ready for review</p>
+<div class="goal"><b>Goal.</b> Store the Datafy token for each channel encrypted in Postgres. The app reads it only when it sends a message. The global <code>DATAFY_API_TOKEN</code> is gone. The Postgres log must never show the token or the key.</div>
+
+<h2>How it works</h2>
+<div class="grid">
+<div class="card"><h3>Write</h3><p><code>insertChannel</code> in <code>db/channels.ts</code> calls <code>pgp_sym_encrypt</code> inside the INSERT. The key comes from <code>CREDENTIALS_ENCRYPTION_KEY</code>. The app never sends the token as plain text to a column.</p></div>
+<div class="card"><h3>Read</h3><p><code>findChannel</code> calls <code>pgp_sym_decrypt</code> inside the SELECT. A wrong key makes Postgres raise "Wrong key or corrupt data".</p></div>
+<div class="card"><h3>Quiet log</h3><p>Each helper opens a transaction. Its first statement, alone, is <code>SET LOCAL log_min_error_statement = 'panic'</code>. A failed statement is then not written to the Postgres log.</p></div>
+<div class="card"><h3>Clean errors</h3><p>Drizzle puts the query parameters in its error text. That means the token and the key. The helper catches the error and throws a new one with only the Postgres message.</p></div>
+</div>
+
+<h2>Reply flow after this step</h2>
+<p>The webhook flow is the same. Only the source of the token changes.</p>
+<div class="flow">
+<div class="step">Webhook → <code>MessageService.reply</code></div><div class="arrow">→</div>
+<div class="step">Gemini makes the answer</div><div class="arrow">→</div>
+<div class="step"><code>findChannel</code> by <code>phone_number_id</code></div><div class="arrow">→</div>
+<div class="step"><code>sendText</code> with the token</div>
+</div>
+<div class="comment">
+<p><b>Late read</b> The token is decrypted just before the send, so it stays in memory a short time.</p>
+<p><b>Unknown channel</b> <code>reply</code> throws "No channel for phone number id". The existing catch in <code>src/index.ts</code> logs it. Nothing is sent.</p>
+<p><b>Why a lookup here</b> The token had to come from somewhere. Steps 3 to 6 rewrite this flow. This is the smallest change that keeps the app working.</p>
+</div>
+
+<h2>Files and settings</h2>
+<table>
+<tr><th>Item</th><th>Change</th></tr>
+<tr><td><code>db/channels.ts</code></td><td>New. <code>insertChannel</code>, <code>findChannel</code>, quiet-log transaction, error cleaning.</td></tr>
+<tr><td><code>db/instance.ts</code></td><td>New. One shared Drizzle connection for the API, from <code>DATABASE_URL</code>.</td></tr>
+<tr><td><code>lib/env.ts</code>, <code>.env.example</code></td><td><code>DATAFY_API_TOKEN</code> removed. <code>CREDENTIALS_ENCRYPTION_KEY</code> (32 characters or more) and <code>DATABASE_URL</code> added.</td></tr>
+<tr><td><code>services/whatsapp-service.ts</code></td><td><code>sendText</code> takes a <code>token</code> and sets the header for each request.</td></tr>
+<tr><td><code>services/message-service.ts</code></td><td><code>reply</code> reads the channel token before it sends.</td></tr>
+</table>
+
+<h2>Test cases</h2>
+<h3>Acceptance criteria</h3>
+<table>
+<tr><th>Criterion</th><th>Tests that prove it</th></tr>
+<tr><td>Round trip works</td><td>reads back the token that was inserted; stores the token encrypted</td></tr>
+<tr><td>Wrong key fails</td><td>fails with a wrong key and does not expose the token or a key</td></tr>
+<tr><td>The token is not in logs</td><td>insert error test; the three <code>log_min_error_statement</code> tests</td></tr>
+<tr><td>The app still works without the global token</td><td>the existing webhook tests, now with a seeded channel</td></tr>
+</table>
+<h3>New and changed tests</h3>
+<table>
+<tr><th>Test (file)</th><th>What it checks</th><th>Why it exists</th></tr>
+<tr><td>reads back the token that was inserted (<code>tests/channels.test.ts</code>)</td><td>Insert, then find. The token and the fields match.</td><td>Proves the encrypt and decrypt pair.</td></tr>
+<tr><td>stores the token encrypted</td><td>The raw <code>provider_token</code> bytes do not contain the token.</td><td>Guards against a plain text column.</td></tr>
+<tr><td>returns undefined for an unknown channel</td><td>Find on a missing id gives <code>undefined</code>.</td><td>The caller needs a clear "not found".</td></tr>
+<tr><td>fails with a wrong key and does not expose the token or a key</td><td>Wrong key gives "Wrong key or corrupt data". The error text, with <code>inspect</code>, has no token and no key.</td><td>Drizzle errors carry the parameters. This is the main leak risk.</td></tr>
+<tr><td>does not expose the token or the key when an insert fails</td><td>A duplicate insert fails. The error has no token and no key.</td><td>The same leak risk on the write path.</td></tr>
+<tr><td>logs a failed statement by default</td><td>Control. A failing statement with a marker shows in the Postgres log.</td><td>Proves the next test can fail, so it is not empty.</td></tr>
+<tr><td>does not log a failed statement when set alone before it</td><td>The same statement after <code>SET LOCAL ... 'panic'</code> does not show.</td><td>Proves the setting works as a separate statement on the same connection.</td></tr>
+<tr><td>keeps the token and the key out of the Postgres log</td><td>Insert, then a wrong-key read. The log has no token, no key.</td><td>The acceptance criterion for logs.</td></tr>
+<tr><td>webhook tests (<code>tests/webhook.test.ts</code>)</td><td>Now seed a channel with an encrypted token. The send test still checks <code>Bearer sk_test</code>.</td><td>Proves the reply flow reads the token from the channel.</td></tr>
+<tr><td>sends nothing when the phone number has no channel</td><td>An unknown <code>phone_number_id</code> logs an error. The fake Datafy gets no request.</td><td>New failure path.</td></tr>
+</table>
+<div class="comment">
+<p><b>How built</b> Each file creates a fresh test database on the local Postgres. The three log tests read <code>docker logs</code> of the container that publishes port 5432. They skip when there is none.</p>
+<p><b>Cannot catch</b> The tests do not run on Railway. The log tests do not check a Postgres that is not superuser.</p>
+</div>
+<h3>Gaps</h3>
+<p>No test for a Postgres role that is not superuser. Not checked on Railway.</p>
+<h3>Result</h3>
+<p>I ran <code>bun run test</code> with Postgres up. 4 test files, 37 tests, all passed. <code>tsc --noEmit</code> printed no error.</p>
+
+<h2>Open points</h2>
+<div class="note"><b>Railway</b><span class="tag">OPEN DECISION</span> <code>log_min_error_statement</code> is a superuser setting. Check on Railway Postgres that the app role may run <code>SET LOCAL</code> on it. If not, the helpers fail. This is a manual check.</div>
+<div class="note"><b>Env change</b> The API now needs <code>DATABASE_URL</code> and <code>CREDENTIALS_ENCRYPTION_KEY</code>, and a channel row with an encrypted token. Add the Datafy token for each channel with <code>insertChannel</code> before the deploy.</div>
+</article>
+
+<div id="menu" role="dialog" aria-label="Contents"></div>
+<nav>
+  <button type="button" id="toc">☰ Contents</button>
+  <button type="button" id="prev">← Back</button>
+  <button type="button" id="next">Next →</button>
+  <div class="bar"><i id="fill"></i></div>
+  <span id="count"></span>
+</nav>
+
+<script>
+  const pages = [...document.querySelectorAll('.page')]
+  const fill = document.getElementById('fill')
+  const count = document.getElementById('count')
+  const prev = document.getElementById('prev')
+  const next = document.getElementById('next')
+  const menu = document.getElementById('menu')
+  const links = []
+  let index = 0
+  let lastGroup = null
+
+  for (const [i, page] of pages.entries()) {
+    const group = page.dataset.group || ''
+    if (group && group !== lastGroup) {
+      const heading = document.createElement('h3')
+      heading.textContent = group
+      menu.append(heading)
+      lastGroup = group
+    }
+    if (group) {
+      const kicker = document.createElement('p')
+      kicker.className = 'kicker'
+      kicker.textContent = group
+      page.prepend(kicker)
+    }
+    const title = page.dataset.title || page.querySelector('h1, h2')?.textContent || `Page ${i + 1}`
+    const link = document.createElement('a')
+    link.textContent = title
+    link.onclick = () => { menu.classList.remove('open'); show(i) }
+    menu.append(link)
+    links.push(link)
+    const following = pages[i + 1]
+    if (following) {
+      const more = document.createElement('a')
+      more.className = 'next-page'
+      const label = document.createElement('small')
+      label.textContent = 'Next explanation'
+      const name = document.createElement('strong')
+      name.textContent = `${following.dataset.title || following.querySelector('h1, h2')?.textContent} →`
+      more.append(label, name)
+      more.onclick = () => show(i + 1)
+      page.append(more)
+    }
+  }
+
+  const groupStarts = pages.flatMap((page, i) =>
+    i === 0 || page.dataset.group !== pages[i - 1].dataset.group ? [i] : [])
+
+  function jumpGroup(direction) {
+    const current = groupStarts.filter((start) => start <= index).length - 1
+    const target = direction > 0 ? current + 1 : (index > groupStarts[current] ? current : current - 1)
+    show(groupStarts[Math.max(0, Math.min(groupStarts.length - 1, target))])
+  }
+
+  function show(n) {
+    index = Math.max(0, Math.min(pages.length - 1, n))
+    for (const [i, page] of pages.entries()) page.classList.toggle('active', i === index)
+    window.scrollTo(0, 0)
+    fill.style.width = `${((index + 1) / pages.length) * 100}%`
+    count.textContent = `${index + 1} / ${pages.length}`
+    for (const [i, link] of links.entries()) link.classList.toggle('current', i === index)
+    prev.disabled = index === 0
+    next.disabled = index === pages.length - 1
+    history.replaceState(null, '', `#${index + 1}`)
+  }
+
+  document.getElementById('toc').onclick = () => menu.classList.toggle('open')
+  prev.onclick = () => show(index - 1)
+  next.onclick = () => show(index + 1)
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key === 'ArrowRight') { event.preventDefault(); event.shiftKey ? jumpGroup(1) : show(index + 1) }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); event.shiftKey ? jumpGroup(-1) : show(index - 1) }
+    if (event.key === 'm') menu.classList.toggle('open')
+    if (event.key === 'Escape') menu.classList.remove('open')
+  })
+  show((Number.parseInt(location.hash.slice(1), 10) || 1) - 1)
+</script>
+</body>
+</html>

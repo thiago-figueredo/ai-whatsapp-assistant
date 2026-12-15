@@ -18,6 +18,7 @@ export async function createTestDb() {
   return {
     db,
     client,
+    url: url.toString(),
     async close() {
       await client.end();
       await admin.unsafe(`DROP DATABASE ${name} WITH (FORCE)`);
