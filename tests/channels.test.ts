@@ -1,6 +1,6 @@
 import { inspect } from "node:util";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { findChannel, insertChannel } from "../db/channels";
+import { ChannelRepository } from "../db/repositories/channel.repository";
 import { buildNewChannel, createBusiness, PROVIDER_TOKEN } from "./factories";
 import {
   failingStatementLog,
@@ -14,10 +14,12 @@ import { createTestDb } from "./db.utils";
 
 let testDb: Awaited<ReturnType<typeof createTestDb>>;
 let businessId: string;
+let channelRepository: ChannelRepository;
 
 beforeAll(async () => {
   testDb = await createTestDb();
   businessId = (await createBusiness(testDb.db)).id;
+  channelRepository = new ChannelRepository(testDb.db);
 });
 
 afterAll(async () => {
@@ -27,9 +29,9 @@ afterAll(async () => {
 describe("channel helpers", () => {
   it("reads back the token that was inserted", async () => {
     const channel = buildNewChannel({ businessId });
-    await insertChannel(testDb.db, KEY, channel);
+    await channelRepository.insert(KEY, channel);
 
-    const found = await findChannel(testDb.db, KEY, {
+    const found = await channelRepository.findWithToken(KEY, {
       provider: channel.provider,
       externalId: channel.externalId,
     });
@@ -44,7 +46,7 @@ describe("channel helpers", () => {
 
   it("stores the token encrypted", async () => {
     const channel = buildNewChannel({ businessId });
-    await insertChannel(testDb.db, KEY, channel);
+    await channelRepository.insert(KEY, channel);
 
     const [row] = await testDb.client`
       SELECT provider_token FROM channels WHERE external_id = ${channel.externalId}`;
@@ -54,19 +56,19 @@ describe("channel helpers", () => {
 
   it("returns undefined for an unknown channel", async () => {
     expect(
-      await findChannel(testDb.db, KEY, { provider: "datafy", externalId: "missing" }),
+      await channelRepository.findWithToken(KEY, { provider: "datafy", externalId: "missing" }),
     ).toBeUndefined();
   });
 
   it("fails with a wrong key and does not expose the token or a key", async () => {
     const channel = buildNewChannel({ businessId });
-    await insertChannel(testDb.db, KEY, channel);
+    await channelRepository.insert(KEY, channel);
 
-    const error = await findChannel(testDb.db, WRONG_KEY, {
+    const error = await channelRepository.findWithToken(WRONG_KEY, {
       provider: channel.provider,
       externalId: channel.externalId,
     }).then(
-      () => expect.fail("findChannel did not fail"),
+      () => expect.fail("findWithToken did not fail"),
       (reason) => reason as Error,
     );
 
@@ -77,10 +79,10 @@ describe("channel helpers", () => {
 
   it("does not expose the token or the key when an insert fails", async () => {
     const channel = buildNewChannel({ businessId });
-    await insertChannel(testDb.db, KEY, channel);
+    await channelRepository.insert(KEY, channel);
 
-    const error = await insertChannel(testDb.db, KEY, channel).then(
-      () => expect.fail("insertChannel did not fail"),
+    const error = await channelRepository.insert(KEY, channel).then(
+      () => expect.fail("insert did not fail"),
       (reason) => reason as Error,
     );
 
@@ -105,8 +107,8 @@ describe("log_min_error_statement", () => {
   it.skipIf(!container)("keeps the token and the key out of the Postgres log", async () => {
     const channel = buildNewChannel({ businessId });
     const since = new Date(Date.now() - 1000);
-    await insertChannel(testDb.db, KEY, channel);
-    await findChannel(testDb.db, WRONG_KEY, {
+    await channelRepository.insert(KEY, channel);
+    await channelRepository.findWithToken(WRONG_KEY, {
       provider: channel.provider,
       externalId: channel.externalId,
     }).catch(() => {});

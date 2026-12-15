@@ -31,7 +31,7 @@ workflows:     id, businessId, slug, whenToUse, intakeFields[], completionMessag
 contacts:      id, channelId, customerId, name (nullable), phone (nullable), humanTakeoverAt (nullable)
                unique (channelId, customerId)
 conversations: id, contactId, workflowId (null until chosen), collectedData, processAt,
-               lastMessageAt, endedAt   -- one open conversation per contact
+               lastMessageAt             -- latest conversation is current if lastMessageAt <= 24 h
 messages:      id, conversationId, externalId, sender (customer|bot|team), fromPhone, toPhone,
                body, createdAt, answeredAt, failedAt, attempts
                unique (conversationId, externalId)

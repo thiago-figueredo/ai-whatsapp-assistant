@@ -1,85 +1,62 @@
-import { and, eq, isNull } from "drizzle-orm";
-import type { Db } from "../db/client";
-import { channels, contacts, conversations, messages } from "../db/schema";
+import type { UnitOfWork } from "../db/repositories/unit-of-work";
 import type { WhatsappEvent } from "../src/whatsapp/provider";
 
+const PROVIDER = "datafy";
 const CONVERSATION_IDLE_LIMIT_MS = 24 * 60 * 60 * 1000;
 const REPLY_DELAY_MS = 10_000;
 
 export type SaveResult = "saved" | "duplicate" | "unknown_channel" | "ignored";
 
-export async function saveInboundEvent(
-  db: Db,
-  event: WhatsappEvent,
-  now = new Date(),
-): Promise<SaveResult> {
-  if (event.sender !== "customer") return "ignored";
+export class InboundMessageService {
+  constructor(private readonly unitOfWork: UnitOfWork) {}
 
-  return db.transaction(async (tx) => {
-    const [channel] = await tx
-      .select({ id: channels.id })
-      .from(channels)
-      .where(and(eq(channels.provider, "datafy"), eq(channels.externalId, event.channelExternalId)));
-    if (!channel) return "unknown_channel";
+  async processEvents(events: WhatsappEvent[], now = new Date()) {
+    let saved = 0;
+    for (const event of events) {
+      const result = await this.saveEvent(event, now);
+      if (result === "saved") saved++;
+      if (result === "unknown_channel") {
+        console.error(`No channel for phone number id ${event.channelExternalId}`);
+      }
+    }
+    return saved;
+  }
 
-    await tx
-      .insert(contacts)
-      .values({ channelId: channel.id, customerId: event.customerId, phone: event.fromPhone })
-      .onConflictDoNothing();
-    // The row lock makes two messages of one customer run one after the other.
-    const [contact] = await tx
-      .select({ id: contacts.id })
-      .from(contacts)
-      .where(and(eq(contacts.channelId, channel.id), eq(contacts.customerId, event.customerId)))
-      .for("update");
+  saveEvent(event: WhatsappEvent, now = new Date()): Promise<SaveResult> {
+    if (event.sender !== "customer") return Promise.resolve("ignored");
 
-    const [known] = await tx
-      .select({ id: messages.id })
-      .from(messages)
-      .innerJoin(conversations, eq(conversations.id, messages.conversationId))
-      .where(and(eq(conversations.contactId, contact!.id), eq(messages.externalId, event.externalId)));
-    if (known) return "duplicate";
+    return this.unitOfWork.run(async ({ channels, contacts, conversations, messages }) => {
+      const channelId = await channels.findId({
+        provider: PROVIDER,
+        externalId: event.channelExternalId,
+      });
+      if (!channelId) return "unknown_channel";
 
-    const conversationId = await openConversation(tx, contact!.id, now);
+      const key = { channelId, customerId: event.customerId };
+      await contacts.createIfMissing({ ...key, phone: event.fromPhone });
+      // The row lock makes two messages of one customer run one after the other.
+      const contact = await contacts.findForUpdate(key);
 
-    await tx.insert(messages).values({
-      conversationId,
-      externalId: event.externalId,
-      sender: "customer",
-      fromPhone: event.fromPhone,
-      toPhone: event.toPhone,
-      body: event.body,
+      if (await messages.existsForContact(contact!.id, event.externalId)) return "duplicate";
+
+      const latest = await conversations.findLatest(contact!.id);
+      const isCurrent =
+        latest !== undefined && now.getTime() - latest.lastMessageAt.getTime() <= CONVERSATION_IDLE_LIMIT_MS;
+      const conversationId = isCurrent ? latest.id : await conversations.create(contact!.id, now);
+
+      await messages.insert({
+        conversationId,
+        externalId: event.externalId,
+        sender: "customer",
+        fromPhone: event.fromPhone,
+        toPhone: event.toPhone,
+        body: event.body,
+      });
+      await conversations.scheduleReply(conversationId, {
+        lastMessageAt: now,
+        processAt: new Date(now.getTime() + REPLY_DELAY_MS),
+      });
+      return "saved";
     });
-    await tx
-      .update(conversations)
-      .set({ lastMessageAt: now, processAt: new Date(now.getTime() + REPLY_DELAY_MS) })
-      .where(eq(conversations.id, conversationId));
-
-    return "saved";
-  });
-}
-
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
-
-async function openConversation(tx: Tx, contactId: string, now: Date) {
-  const [open] = await tx
-    .select({ id: conversations.id, lastMessageAt: conversations.lastMessageAt })
-    .from(conversations)
-    .where(and(eq(conversations.contactId, contactId), isNull(conversations.endedAt)));
-
-  if (open && now.getTime() - open.lastMessageAt.getTime() <= CONVERSATION_IDLE_LIMIT_MS) {
-    return open.id;
   }
-  if (open) {
-    await tx
-      .update(conversations)
-      .set({ endedAt: now, processAt: null })
-      .where(eq(conversations.id, open.id));
-  }
-
-  const [created] = await tx
-    .insert(conversations)
-    .values({ contactId, lastMessageAt: now })
-    .returning({ id: conversations.id });
-  return created!.id;
 }

@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { saveInboundEvent } from "../services/inbound-message.service";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { UnitOfWork } from "../db/repositories/unit-of-work";
+import { InboundMessageService } from "../services/inbound-message.service";
 import { createTestDb } from "./db.utils";
 import { createChannel, createContact, createConversation, createMessage } from "./factories";
 import {
@@ -12,27 +13,30 @@ import {
 } from "./inbound-message.utils";
 
 let testDb: Awaited<ReturnType<typeof createTestDb>>;
+let service: InboundMessageService;
 
 beforeAll(async () => {
   testDb = await createTestDb();
+  service = new InboundMessageService(new UnitOfWork(testDb.db));
 });
 
 afterAll(() => testDb.close());
 
 const NOW = new Date("2026-12-15T12:00:00Z");
+const conversationsOf = async (contactId: string) =>
+  (await allConversations(testDb.db)).filter((c) => c.contactId === contactId);
 const hoursBefore = (hours: number) => new Date(NOW.getTime() - hours * HOUR_MS);
 
-describe("saveInboundEvent", () => {
+describe("InboundMessageService.saveEvent", () => {
   it("saves the message of a new customer in a new contact and conversation", async () => {
     const channel = await createChannel(testDb.db);
     const event = buildWhatsappEvent({ channelExternalId: channel.externalId, customerId: "new-customer" });
 
-    expect(await saveInboundEvent(testDb.db, event, NOW)).toBe("saved");
+    expect(await service.saveEvent(event, NOW)).toBe("saved");
 
     const [contact] = (await allContacts(testDb.db)).filter((c) => c.customerId === "new-customer");
     expect(contact).toMatchObject({ channelId: channel.id, phone: event.fromPhone });
     const [conversation] = (await allConversations(testDb.db)).filter((c) => c.contactId === contact!.id);
-    expect(conversation!.endedAt).toBeNull();
     const [message] = (await allMessages(testDb.db)).filter((m) => m.externalId === event.externalId);
     expect(message).toMatchObject({
       conversationId: conversation!.id,
@@ -47,7 +51,7 @@ describe("saveInboundEvent", () => {
     const channel = await createChannel(testDb.db);
     const event = buildWhatsappEvent({ channelExternalId: channel.externalId });
 
-    await saveInboundEvent(testDb.db, event, NOW);
+    await service.saveEvent(event, NOW);
 
     const [message] = (await allMessages(testDb.db)).filter((m) => m.externalId === event.externalId);
     const conversation = await conversationOf(testDb.db, message!.conversationId);
@@ -61,8 +65,8 @@ describe("saveInboundEvent", () => {
     const second = buildWhatsappEvent({ channelExternalId: channel.externalId });
     const later = new Date(NOW.getTime() + 4_000);
 
-    await saveInboundEvent(testDb.db, first, NOW);
-    await saveInboundEvent(testDb.db, second, later);
+    await service.saveEvent(first, NOW);
+    await service.saveEvent(second, later);
 
     const messagesOfCustomer = (await allMessages(testDb.db)).filter((m) =>
       [first.externalId, second.externalId].includes(m.externalId),
@@ -76,10 +80,10 @@ describe("saveInboundEvent", () => {
   it("ignores a duplicate delivery", async () => {
     const channel = await createChannel(testDb.db);
     const event = buildWhatsappEvent({ channelExternalId: channel.externalId });
-    await saveInboundEvent(testDb.db, event, NOW);
+    await service.saveEvent(event, NOW);
 
     const later = new Date(NOW.getTime() + 5_000);
-    expect(await saveInboundEvent(testDb.db, event, later)).toBe("duplicate");
+    expect(await service.saveEvent(event, later)).toBe("duplicate");
 
     const saved = (await allMessages(testDb.db)).filter((m) => m.externalId === event.externalId);
     expect(saved).toHaveLength(1);
@@ -90,10 +94,10 @@ describe("saveInboundEvent", () => {
   it("ignores a duplicate that arrives after the conversation was closed", async () => {
     const channel = await createChannel(testDb.db);
     const event = buildWhatsappEvent({ channelExternalId: channel.externalId });
-    await saveInboundEvent(testDb.db, event, hoursBefore(30));
-    await saveInboundEvent(testDb.db, buildWhatsappEvent({ channelExternalId: channel.externalId }), NOW);
+    await service.saveEvent(event, hoursBefore(30));
+    await service.saveEvent(buildWhatsappEvent({ channelExternalId: channel.externalId }), NOW);
 
-    expect(await saveInboundEvent(testDb.db, event, NOW)).toBe("duplicate");
+    expect(await service.saveEvent(event, NOW)).toBe("duplicate");
   });
 
   it("keeps the open conversation when the last message is newer than 24 hours", async () => {
@@ -102,34 +106,33 @@ describe("saveInboundEvent", () => {
     const open = await createConversation(testDb.db, { contactId: contact.id, lastMessageAt: hoursBefore(23) });
     const event = buildWhatsappEvent({ channelExternalId: channel.externalId, customerId: contact.customerId });
 
-    await saveInboundEvent(testDb.db, event, NOW);
+    await service.saveEvent(event, NOW);
 
     const [message] = (await allMessages(testDb.db)).filter((m) => m.externalId === event.externalId);
     expect(message!.conversationId).toBe(open.id);
-    expect((await conversationOf(testDb.db, open.id)).endedAt).toBeNull();
+    expect(await conversationsOf(contact.id)).toHaveLength(1);
   });
 
-  it("closes the old conversation and opens a new one after 24 hours", async () => {
+  it("opens a new conversation after 24 hours", async () => {
     const channel = await createChannel(testDb.db);
     const contact = await createContact(testDb.db, { channelId: channel.id });
     const old = await createConversation(testDb.db, { contactId: contact.id, lastMessageAt: hoursBefore(25) });
     await createMessage(testDb.db, { conversationId: old.id });
     const event = buildWhatsappEvent({ channelExternalId: channel.externalId, customerId: contact.customerId });
 
-    await saveInboundEvent(testDb.db, event, NOW);
+    await service.saveEvent(event, NOW);
 
-    expect((await conversationOf(testDb.db, old.id)).endedAt).not.toBeNull();
     const [message] = (await allMessages(testDb.db)).filter((m) => m.externalId === event.externalId);
     expect(message!.conversationId).not.toBe(old.id);
-    expect((await conversationOf(testDb.db, message!.conversationId)).endedAt).toBeNull();
+    expect(await conversationsOf(contact.id)).toHaveLength(2);
   });
 
   it("uses one contact for two messages of the same customer", async () => {
     const channel = await createChannel(testDb.db);
     const customerId = "repeat-customer";
 
-    await saveInboundEvent(testDb.db, buildWhatsappEvent({ channelExternalId: channel.externalId, customerId }), NOW);
-    await saveInboundEvent(testDb.db, buildWhatsappEvent({ channelExternalId: channel.externalId, customerId }), NOW);
+    await service.saveEvent(buildWhatsappEvent({ channelExternalId: channel.externalId, customerId }), NOW);
+    await service.saveEvent(buildWhatsappEvent({ channelExternalId: channel.externalId, customerId }), NOW);
 
     expect((await allContacts(testDb.db)).filter((c) => c.customerId === customerId)).toHaveLength(1);
   });
@@ -141,7 +144,7 @@ describe("saveInboundEvent", () => {
       buildWhatsappEvent({ channelExternalId: channel.externalId, customerId }),
     );
 
-    await Promise.all(events.map((event) => saveInboundEvent(testDb.db, event, NOW)));
+    await Promise.all(events.map((event) => service.saveEvent(event, NOW)));
 
     const saved = (await allMessages(testDb.db)).filter((m) =>
       events.some((e) => e.externalId === m.externalId),
@@ -153,17 +156,46 @@ describe("saveInboundEvent", () => {
   it("returns unknown_channel and saves nothing for an unknown phone number id", async () => {
     const before = (await allMessages(testDb.db)).length;
 
-    const result = await saveInboundEvent(testDb.db, buildWhatsappEvent({ channelExternalId: "UNKNOWN" }), NOW);
+    const result = await service.saveEvent(buildWhatsappEvent({ channelExternalId: "UNKNOWN" }), NOW);
 
     expect(result).toBe("unknown_channel");
     expect(await allMessages(testDb.db)).toHaveLength(before);
+  });
+
+  it("uses the latest conversation when the contact has more than one", async () => {
+    const channel = await createChannel(testDb.db);
+    const contact = await createContact(testDb.db, { channelId: channel.id });
+    await createConversation(testDb.db, { contactId: contact.id, lastMessageAt: hoursBefore(60) });
+    const latest = await createConversation(testDb.db, { contactId: contact.id, lastMessageAt: hoursBefore(2) });
+    const event = buildWhatsappEvent({ channelExternalId: channel.externalId, customerId: contact.customerId });
+
+    await service.saveEvent(event, NOW);
+
+    const [message] = (await allMessages(testDb.db)).filter((m) => m.externalId === event.externalId);
+    expect(message!.conversationId).toBe(latest.id);
   });
 
   it("does not save a team echo", async () => {
     const channel = await createChannel(testDb.db);
     const event = buildWhatsappEvent({ channelExternalId: channel.externalId, sender: "team" });
 
-    expect(await saveInboundEvent(testDb.db, event, NOW)).toBe("ignored");
+    expect(await service.saveEvent(event, NOW)).toBe("ignored");
     expect((await allMessages(testDb.db)).filter((m) => m.externalId === event.externalId)).toHaveLength(0);
+  });
+});
+
+describe("InboundMessageService.processEvents", () => {
+  it("counts only the saved messages", async () => {
+    const channel = await createChannel(testDb.db);
+    const first = buildWhatsappEvent({ channelExternalId: channel.externalId });
+    const echo = buildWhatsappEvent({ channelExternalId: channel.externalId, sender: "team" });
+    const unknown = buildWhatsappEvent({ channelExternalId: "UNKNOWN" });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const saved = await service.processEvents([first, first, echo, unknown], NOW);
+
+    expect(saved).toBe(1);
+    expect(error).toHaveBeenCalledWith("No channel for phone number id UNKNOWN");
+    error.mockRestore();
   });
 });

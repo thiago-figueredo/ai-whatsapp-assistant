@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildSystemPrompt } from "../prompts/generic-assistant.prompt";
-import { generateAssistantReply, type ReplyInput } from "../services/assistant-reply.service";
+import { AssistantReplyService, type ReplyInput } from "../services/assistant-reply.service";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -33,10 +33,12 @@ const base: ReplyInput = {
   history: "customer: hi, I am Ana",
 };
 
-describe("generateAssistantReply", () => {
+const service = new AssistantReplyService();
+
+describe("AssistantReplyService", () => {
   it("call the model once and return the parsed output", async () => {
     const generate = vi.fn().mockResolvedValue(output);
-    const result = await generateAssistantReply(base, generate);
+    const result = await service.generateReply(base, generate);
     expect(generate).toHaveBeenCalledTimes(1);
     expect(generate).toHaveBeenCalledWith({
       system: buildSystemPrompt(base),
@@ -49,7 +51,7 @@ describe("generateAssistantReply", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const generate = vi.fn();
     const bad = { ...base, business: { ...base.business, assistant: { language: "" } } } as unknown as ReplyInput;
-    expect(await generateAssistantReply(bad, generate)).toEqual({ ok: false });
+    expect(await service.generateReply(bad, generate)).toEqual({ ok: false });
     expect(generate).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledWith(expect.stringContaining("Sol Clinic"), expect.anything());
   });
@@ -70,7 +72,7 @@ describe("generateAssistantReply", () => {
       workflows: [{ ...workflow, intakeFields: [name, date] }],
     };
 
-    const result = await generateAssistantReply(repeated, generate);
+    const result = await service.generateReply(repeated, generate);
 
     expect(result).toEqual({ ok: true, value: output });
     expect(generate).toHaveBeenCalledTimes(1);
@@ -83,13 +85,13 @@ describe("generateAssistantReply", () => {
   it("log and return ok false when the model output is invalid", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const generate = vi.fn().mockResolvedValue({ ...output, reply: "" });
-    expect(await generateAssistantReply(base, generate)).toEqual({ ok: false });
+    expect(await service.generateReply(base, generate)).toEqual({ ok: false });
     expect(error).toHaveBeenCalled();
   });
 
   it("return ok false when the model chooses an unknown workflow", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const generate = vi.fn().mockResolvedValue({ ...output, workflow: "nope" });
-    expect(await generateAssistantReply(base, generate)).toEqual({ ok: false });
+    expect(await service.generateReply(base, generate)).toEqual({ ok: false });
   });
 });

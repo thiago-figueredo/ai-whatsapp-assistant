@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { insertChannel } from "../db/channels";
+import { ChannelRepository } from "../db/repositories/channel.repository";
 import { createTestDb } from "./db.utils";
 import { buildNewChannel, createBusiness } from "./factories";
 import { allConversations, allMessages } from "./inbound-message.utils";
@@ -13,8 +13,7 @@ let app: (typeof import("../src/index"))["app"];
 beforeAll(async () => {
   testDb = await createTestDb();
   const business = await createBusiness(testDb.db);
-  await insertChannel(
-    testDb.db,
+  await new ChannelRepository(testDb.db).insert(
     ENCRYPTION_KEY,
     buildNewChannel({ businessId: business.id, externalId: "PNID", phoneNumber: "5511" }),
   );

@@ -116,13 +116,14 @@
 <div class="step">insert message, set processAt</div>
 </div>
 <div class="grid">
-<div class="card"><h3>Handler</h3><p><code>src/index.ts</code> uses <code>DatafyProvider</code>. A bad signature gives 401. A body that is not a webhook gives 400. The answer is <code>{received: n}</code>, where n counts saved messages.</p></div>
-<div class="card"><h3>Service</h3><p><code>saveInboundEvent</code> in <code>services/inbound-message.service.ts</code> runs in one transaction. It returns <code>saved</code>, <code>duplicate</code>, <code>unknown_channel</code> or <code>ignored</code>.</p></div>
-<div class="card"><h3>Removed</h3><p><code>message-service.ts</code>, <code>whatsapp-service.ts</code> and the old webhook schema. The LLM call is gone from the API.</p></div>
+<div class="card"><h3>Controller</h3><p><code>src/index.ts</code> checks the signature (401) and parses the body (400). Then it calls <code>InboundMessageService.processEvents</code> and returns <code>{received: n}</code>. It has no loop and no count.</p></div>
+<div class="card"><h3>Service</h3><p><code>InboundMessageService</code> holds the rules. <code>processEvents</code> saves each event, counts the saved ones and logs unknown channels. <code>saveEvent</code> returns <code>saved</code>, <code>duplicate</code>, <code>unknown_channel</code> or <code>ignored</code>.</p></div>
+<div class="card"><h3>Repositories</h3><p>Classes in <code>db/repositories/</code>: channel, contact, conversation, message. They hold every query. <code>UnitOfWork</code> opens one transaction and hands them to the service.</p></div>
+<div class="card"><h3>Removed</h3><p><code>message-service.ts</code>, <code>whatsapp-service.ts</code> and the old webhook schema. The LLM call is gone from the API. The column <code>conversations.endedAt</code> and its unique index are dropped (migration 0008).</p></div>
 </div>
 
 <h2>Tables this step writes</h2>
-<p>The service reads <code>channels</code>. It writes <code>contacts</code>, <code>conversations</code> and <code>messages</code>. No schema change.</p>
+<p>The service reads <code>channels</code>. It writes <code>contacts</code>, <code>conversations</code> and <code>messages</code>. One schema change: <code>conversations</code> loses <code>endedAt</code>.</p>
 <svg viewBox="0 0 900 470" role="img" aria-label="Tables">
 <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5d6a72"/></marker></defs>
 <rect class="box" x="20" y="20" width="250" height="90" rx="8"/><rect class="head2" x="20" y="20" width="250" height="28" rx="8"/><text class="title" x="32" y="39">channels (read only)</text>
@@ -140,16 +141,15 @@
 <text x="32" y="306">createdAt, updatedAt</text><text class="type" x="278" y="306">timestamptz</text>
 <text class="dim" x="32" y="340">UNIQUE (channelId, customerId)</text>
 
-<rect class="box" x="330" y="150" width="270" height="260" rx="8"/><rect class="head" x="330" y="150" width="270" height="28" rx="8"/><text class="title" x="342" y="169">conversations</text>
+<rect class="box" x="330" y="150" width="270" height="215" rx="8"/><rect class="head" x="330" y="150" width="270" height="28" rx="8"/><text class="title" x="342" y="169">conversations</text>
 <text x="342" y="198">id</text><text class="key" x="450" y="198">PK</text><text class="type" x="588" y="198">uuid</text>
 <text x="342" y="216">contactId</text><text class="key" x="450" y="216">FK</text><text class="type" x="588" y="216">uuid</text>
 <text x="342" y="234">workflowId</text><text class="key" x="450" y="234">FK</text><text class="type" x="588" y="234">uuid?</text>
 <text x="342" y="252">collectedData</text><text class="type" x="588" y="252">jsonb</text>
 <text x="342" y="270">processAt</text><text class="type" x="588" y="270">timestamptz?</text>
 <text x="342" y="288">lastMessageAt</text><text class="type" x="588" y="288">timestamptz</text>
-<text x="342" y="306">endedAt</text><text class="type" x="588" y="306">timestamptz?</text>
-<text x="342" y="324">createdAt, updatedAt</text><text class="type" x="588" y="324">timestamptz</text>
-<text class="dim" x="342" y="358">UNIQUE (contactId) WHERE endedAt IS NULL</text>
+<text x="342" y="306">createdAt, updatedAt</text><text class="type" x="588" y="306">timestamptz</text>
+<text class="dim" x="342" y="340">no end field: the latest row is current</text>
 
 <rect class="box" x="640" y="150" width="245" height="300" rx="8"/><rect class="head" x="640" y="150" width="245" height="28" rx="8"/><text class="title" x="652" y="169">messages</text>
 <text x="652" y="198">id</text><text class="key" x="740" y="198">PK</text><text class="type" x="873" y="198">uuid</text>
@@ -169,16 +169,17 @@
 <path class="edge" d="M640 260H600" marker-end="url(#a4)"/><text class="rel" x="606" y="252">N</text>
 <text class="legend" x="20" y="455">Arrows go from child to parent. N = many, 1 = one. Grey header = read only. Green = written.</text>
 </svg>
-<div class="comment"><p><b>Lock</b> The contact row is locked with <code>FOR UPDATE</code>. Two messages of one customer run one after the other.</p><p><b>Unique index</b> The database allows one open conversation for each contact. A bug cannot open two.</p><p><b>Not shown</b> <code>workflows</code> (target of <code>workflowId</code>) is not touched in this step.</p></div>
+<div class="comment"><p><b>Lock</b> The contact row is locked with <code>FOR UPDATE</code>. Two messages of one customer run one after the other.</p><p><b>Current conversation</b> A contact can have many conversations. The one with the newest <code>lastMessageAt</code> is current while it is 24 h old or less.</p><p><b>Not shown</b> <code>workflows</code> (target of <code>workflowId</code>) is not touched in this step.</p></div>
 
 <h2>Choices worth knowing</h2>
 <table><tr><th>Choice</th><th>Why</th></tr>
 <tr><td>Duplicate check looks at all conversations of the contact</td><td>A late redelivery after a close must not open a new conversation.</td></tr>
-<tr><td>A conversation closes lazily, when a new message comes more than 24 h after <code>lastMessageAt</code></td><td>No timer is needed. The old one gets <code>endedAt = now</code> and <code>processAt = null</code>.</td></tr>
+<tr><td>A conversation has no end field. A message more than 24 h after <code>lastMessageAt</code> opens a new one</td><td>No timer and no close step. Decided in review: use <code>lastMessageAt</code>, drop <code>endedAt</code>.</td></tr>
+<tr><td>No query in the service or controller</td><td>Rule in <code>AGENTS.md</code>. Repositories own the ORM. Services and repositories are classes.</td></tr>
 <tr><td>The channel lookup does not decrypt the token</td><td>The webhook does not need the token. It stays encrypted.</td></tr>
 <tr><td>Team echoes return <code>ignored</code></td><td>Step 5 owns echo handling.</td></tr>
 <tr><td>Unknown channel: log and return 200</td><td>Matches the plan. Datafy must not retry.</td></tr>
-<tr><td>The handler saves events one after the other and waits</td><td>Saving is fast. The old flow had to avoid waiting on the LLM, which is gone.</td></tr>
+<tr><td>The service saves events one after the other and the controller waits</td><td>Saving is fast. The LLM call is gone.</td></tr>
 </table>
 
 <h2>Test cases</h2>
@@ -190,19 +191,21 @@
 <tr><td>Bad signature gives 401</td><td>webhook "rejects ... with 401" (3 cases) and "without a signature"</td></tr>
 <tr><td>Unknown channel: log, 200</td><td>webhook "returns 200 and saves nothing for an unknown phone number id"</td></tr>
 </table>
-<h3><code>tests/inbound-message.service.test.ts</code> (11 tests)</h3>
+<h3><code>tests/inbound-message.service.test.ts</code> (13 tests)</h3>
 <table><tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr>
 <tr><td>saves the message of a new customer...</td><td>New contact, open conversation and message with phones and body.</td><td>The basic path.</td></tr>
 <tr><td>sets processAt 10 seconds after the message</td><td><code>processAt = now + 10 s</code>, <code>lastMessageAt = now</code>.</td><td>The worker reads these fields.</td></tr>
 <tr><td>moves processAt when a second message arrives</td><td>Same conversation, <code>processAt</code> moves 10 s after the later message.</td><td>Groups messages that come together.</td></tr>
 <tr><td>ignores a duplicate delivery</td><td>Result <code>duplicate</code>, one row, <code>processAt</code> unchanged.</td><td>Datafy can send twice.</td></tr>
 <tr><td>ignores a duplicate that arrives after the conversation was closed</td><td>Old message, redelivered after a new conversation exists, is a duplicate.</td><td>Stops a late retry from opening a conversation.</td></tr>
-<tr><td>keeps the open conversation when ... newer than 24 hours</td><td>23 h old conversation is reused and not ended.</td><td>Boundary of the rule.</td></tr>
-<tr><td>closes the old conversation and opens a new one after 24 hours</td><td>25 h old: <code>endedAt</code> set, new open conversation.</td><td>Lazy close rule.</td></tr>
+<tr><td>keeps the open conversation when ... newer than 24 hours</td><td>23 h old conversation is reused (1 for the contact).</td><td>Boundary of the rule.</td></tr>
+<tr><td>opens a new conversation after 24 hours</td><td>25 h old: new conversation, old one kept (2 for the contact).</td><td>Lazy close rule.</td></tr>
 <tr><td>uses one contact for two messages...</td><td>One contact row.</td><td>Unique key use.</td></tr>
 <tr><td>saves two simultaneous first messages in one conversation</td><td>3 parallel saves: 3 messages, 1 conversation.</td><td>Guards the row lock and the unique index.</td></tr>
 <tr><td>returns unknown_channel and saves nothing...</td><td>No rows written.</td><td>Unknown number must not create data.</td></tr>
+<tr><td>uses the latest conversation when the contact has more than one</td><td>60 h and 2 h old: the 2 h one gets the message.</td><td>Replaces the old "one open" index.</td></tr>
 <tr><td>does not save a team echo</td><td>Result <code>ignored</code>.</td><td>Echo is Step 5.</td></tr>
+<tr><td>processEvents: counts only the saved messages</td><td>1 saved, 1 duplicate, 1 echo, 1 unknown: result 1, error logged.</td><td>The count lives in the service.</td></tr>
 </table>
 <h3><code>tests/webhook.test.ts</code> (11 cases in 8 blocks)</h3>
 <table><tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr>
@@ -216,12 +219,12 @@
 </table>
 <div class="comment"><p><b>Build</b> Each test file makes its own Postgres database with the factories. Time comes from a <code>now</code> argument, so no fake clock is needed. Helpers are in <code>tests/inbound-message.utils.ts</code>.</p><p><b>Cannot catch</b> Real Datafy payloads. Row-lock behavior on a very busy database.</p></div>
 <h3>Gaps</h3>
-<ul><li>No test for a message with a non-text type. The adapter tests cover the <code>[image]</code> marker.</li><li>Phone of an existing contact is not updated. Not tested and not built.</li><li>I wrote the tests and code together and did not run a separate red step.</li></ul>
+<ul><li>No test for a message with a non-text type. The adapter tests cover the <code>[image]</code> marker.</li><li>Phone of an existing contact is not updated. Not tested and not built.</li><li>I wrote the tests and code together and did not run a separate red step.</li><li>No separate repository tests. The service tests use the real repositories and a real database.</li></ul>
 <h3>Result</h3>
-<p><code>bun run test</code>: 10 files, 104 tests passed. <code>tsc --noEmit</code>: no errors.</p>
+<p><code>bun run test</code>: 10 files, 105 tests passed. The two "one open conversation" tests in <code>tests/db.test.ts</code> were replaced by one test that allows many conversations. <code>tsc --noEmit</code>: no errors.</p>
 
 <h2>Open points</h2>
-<div class="note"><b>Choice for review</b><span class="tag">OPEN DECISION</span> The closed conversation gets <code>endedAt = now</code>. It could use its <code>lastMessageAt</code>. Tell me if you want that.</div>
+<div class="note"><b>None</b> The <code>endedAt</code> question is decided: use <code>lastMessageAt</code>, drop <code>endedAt</code>.</div>
 </article>
 
 
