@@ -1,49 +1,47 @@
 import { Elysia } from "elysia";
+import { db } from "../db/instance";
 import { env } from "../lib/env";
-import { DATAFY_WHATSAPP_WEBHOOK_SCHEMA } from "../schemas/datafy-whatsapp-webhook.schema";
-import { MessageService } from "../services/message-service";
-import { parseJson } from "../utils/json.utils";
-import { isValidDatafySignature } from "../utils/signature.utils";
+import { saveInboundEvent } from "../services/inbound-message.service";
+import { DatafyProvider } from "./whatsapp/datafy.provider";
+import { InvalidWebhookError } from "./whatsapp/provider";
+
+const provider = new DatafyProvider({
+  baseUrl: env.DATAFY_BASE_URL,
+  webhookSecret: env.WHATSAPP_WEBHOOK_SECRET,
+});
 
 export const app = new Elysia().post(
   "/whatsapp/webhook",
-  ({ body, status, headers }) => {
+  async ({ body, status, headers }) => {
     const rawBody = body as string;
 
-    const isFromDatafy = isValidDatafySignature({
-      rawBody,
-      timestamp: headers["x-datafy-timestamp"],
-      signature: headers["x-datafy-signature-256"],
-      secret: env.WHATSAPP_WEBHOOK_SECRET,
-    });
-    if (!isFromDatafy) {
+    if (!provider.verifySignature({ rawBody, headers })) {
       return status(401, { error: "Invalid webhook signature" });
     }
 
-    const webhook = DATAFY_WHATSAPP_WEBHOOK_SCHEMA.safeParse(parseJson(rawBody));
-    if (!webhook.success) {
-      console.error("Invalid webhook body", webhook.error.issues);
+    let events;
+    try {
+      events = provider.parseWebhook(rawBody);
+    } catch (error) {
+      if (!(error instanceof InvalidWebhookError)) throw error;
       return status(400, { error: "Invalid webhook body" });
     }
 
-    const messages = MessageService.getTextMessages(webhook.data);
-
-    // Do not wait for the reply. Datafy counts a slow response as a failure.
-    for (const message of messages) {
-      MessageService.reply(message).catch((error) =>
-        console.error(`Failed to reply to ${message.id}`, error),
-      );
+    let saved = 0;
+    for (const event of events) {
+      const result = await saveInboundEvent(db, event);
+      if (result === "saved") saved++;
+      if (result === "unknown_channel") {
+        console.error(`No channel for phone number id ${event.channelExternalId}`);
+      }
     }
 
-    return { received: messages.length };
+    return { received: saved };
   },
-  // The signature needs the body exactly as it arrived.
   { parse: "text" },
 );
 
 if (import.meta.main) {
   app.listen(env.PORT);
-  console.log(
-    `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`,
-  );
+  console.log(`🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`);
 }

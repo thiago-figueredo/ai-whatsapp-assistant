@@ -1,23 +1,8 @@
 import { createHmac } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { vi } from "vitest";
-import type { Intent } from "../schemas/intent-schema";
 
 export const SECRET = "whsec_test";
-
-export const intent: Intent = {
-  intencao_principal: "saudacao",
-  intencoes: ["saudacao"],
-  nome: null,
-  cidade: null,
-  consumo_kwh: null,
-  valor_conta_reais: null,
-  dados_completos: false,
-  chamar_equipe: false,
-  resposta: "Como posso ajudar?",
-  confianca: "alta",
-};
 
 export const metadata = { display_phone_number: "55", phone_number_id: "PNID" };
 
@@ -99,33 +84,4 @@ export function createFakeDatafy() {
   };
 
   return fake;
-}
-
-export function createFakeGemini() {
-  const failingModels = new Set<string>();
-
-  const fetch = vi.fn(async (url: string | URL | Request) => {
-    if ([...failingModels].some((model) => String(url).includes(`/${model}:`))) {
-      return Response.json({ error: { code: 400, message: "broken", status: "X" } }, { status: 400 });
-    }
-
-    return Response.json({
-      candidates: [
-        {
-          content: { role: "model", parts: [{ text: JSON.stringify(intent) }] },
-          finishReason: "STOP",
-        },
-      ],
-    });
-  });
-
-  return {
-    fetch,
-    failingModels,
-    calledModels: () => fetch.mock.calls.map(([url]) => String(url).match(/models\/(.+):/)?.[1]),
-    reset() {
-      fetch.mockClear();
-      failingModels.clear();
-    },
-  };
 }
