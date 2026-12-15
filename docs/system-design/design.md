@@ -10,7 +10,7 @@ Status: decisions confirmed on 2026-12-15. The build plan is in `implementation-
 5. **Conversation**: ends after 24 h with no message from anyone. Checked when a message arrives. The LLM gets all messages of the current conversation. Collected data is **not** copied to the next conversation.
 6. **Webhook**: one global Datafy webhook (`PUT /channels/whatsapp/global-webhook`), one secret in an env var. Verify the signature first, then find the channel by `metadata.phone_number_id`. Do not also register per-number webhooks on the same URL. Stop the n8n workflow for these numbers.
 7. **Senders**: customer = `value.messages`. Team (app or WhatsApp Web) = `smb_message_echoes` / `message_echoes`. Bot = no event; the worker saves it with the `wamid` from the send response. Ignore an echo whose `wamid` is already saved as bot. This needs coexistence mode on the number.
-8. **Human stage** starts on: all intake fields filled (checked by code), `human_request`, `support`, or a team reply. It is permanent. A price question does not stop the bot. Return to bot only by SQL (`humanSince = NULL`).
+8. **Human stage** starts on: all intake fields filled (checked by code), `human_request`, `support`, or a team reply. It is permanent. A price question does not stop the bot. Return to bot only by SQL (`humanTakeoverAt = NULL`).
 9. **Failures**: 3 retries (30 s, 2 min, 10 min), then `failedAt` and a log. No message to the customer, no alert. On a send timeout, do not resend.
 10. **No team alert** in the MVP. The prompt must not say "Já avisei nossa equipe".
 11. **Business-agnostic**, many businesses in one deployment. Businesses are added by SQL. Code validates JSON columns on read. Invalid config: log, no LLM call.
@@ -23,20 +23,20 @@ Status: decisions confirmed on 2026-12-15. The build plan is in `implementation-
 
 ## Tables
 ```
-businesses:    id, name, email, profile {summary, services[]}, assistant {language, guardrails[]}
-channels:      id, businessId, provider, externalId (phone_number_id), phoneNumber, credentials (bytea, encrypted)
-workflows:     id, businessId, key, whenToUse, intakeFields[], completionMessage
-               unique (businessId, key)
+businesses:    id, name, email, summary, services (text[]), assistant {language, guardrails[]}
+channels:      id, businessId, provider, externalId (phone_number_id), phoneNumber, providerToken (bytea, encrypted)
+workflows:     id, businessId, slug, whenToUse, intakeFields[], completionMessage
+               unique (businessId, slug)
                intakeField = { key, label, type, example }
-contacts:      id, channelId, customerId, phone (nullable), humanSince (nullable)
+contacts:      id, channelId, customerId, name (nullable), phone (nullable), humanTakeoverAt (nullable)
                unique (channelId, customerId)
 conversations: id, contactId, workflowId (null until chosen), collectedData, processAt,
-               startedAt, lastMessageAt, endedAt   -- one open conversation per contact
+               lastMessageAt, endedAt   -- one open conversation per contact
 messages:      id, conversationId, externalId, sender (customer|bot|team), fromPhone, toPhone,
                body, createdAt, answeredAt, failedAt, attempts
                unique (conversationId, externalId)
 ```
-Notes: `customerId` is the provider user id (BSUID). Phone can be missing, so it is not the key. `from` and `to` are SQL reserved words, so use `fromPhone` and `toPhone`. `processAt` lives on the conversation. The worker answers only `sender = customer` rows with empty `answeredAt`. A new conversation of a contact with `humanSince` set starts in the human stage. If no workflow fits, the bot answers from `profile` and `workflowId` stays empty. If the customer changes subject, switch workflow and keep data with the same key.
+Notes: `customerId` is the provider user id (BSUID). Phone can be missing, so it is not the key. `from` and `to` are SQL reserved words, so use `fromPhone` and `toPhone`. `processAt` lives on the conversation. The worker answers only `sender = customer` rows with empty `answeredAt`. A new conversation of a contact with `humanTakeoverAt` set starts in the human stage. If no workflow fits, the bot answers from the business `summary` and `services` and `workflowId` stays empty. If the customer changes subject, switch workflow and keep data with the same key.
 
 ## Diagrams
 `mvp-system-design.png`, `mvp-design-system-v2.png`. The v2 diagram says 30 s. The decision above (10 s) wins.

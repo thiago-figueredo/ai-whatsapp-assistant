@@ -45,3 +45,5 @@ package-lock.json
 docs/**
 !docs/system-design/
 !docs/system-design/**
+!docs/explanations/
+!docs/explanations/**

@@ -6,7 +6,9 @@
     "dev": "bun run --watch src/index.ts",
     "start:api": "bun run src/index.ts",
     "db:up": "docker compose up -d --wait postgres",
-    "db:down": "docker compose down"
+    "db:down": "docker compose down",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "bun run db/migrate.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.139",
