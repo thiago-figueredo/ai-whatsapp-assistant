@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step 5: echo and human stage</title>
+<style>
+  :root {
+    --bg: #fafaf7; --ink: #1d2327; --muted: #5d6a72; --line: #d9ddd8;
+    --card: #ffffff; --accent: #1f6f5c; --accent-soft: #e3f1ed;
+    --warn: #8a5a00; --warn-soft: #fbf1dc; --code: #f1f2ee; --head2: #5b6f8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181a; --ink: #e6e9e7; --muted: #9aa7ad; --line: #2c3438;
+      --card: #1b2023; --accent: #5fc2a8; --accent-soft: #19332c;
+      --warn: #e5b659; --warn-soft: #33290f; --code: #23292c; --head2: #7a8fae;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); padding-bottom: 72px;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .page { display: none; max-width: 920px; margin: 0 auto; padding: 40px 24px 32px; }
+  .page.active { display: block; }
+  .kicker { color: var(--accent); font-size: 0.8rem; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; margin: 0 0 6px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px;
+    font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre code { background: none; padding: 0; }
+  .goal { background: var(--accent-soft); border-left: 4px solid var(--accent);
+    padding: 14px 18px; border-radius: 6px; }
+  .goal b { color: var(--accent); }
+  .note { background: var(--warn-soft); border-left: 4px solid var(--warn);
+    padding: 12px 16px; border-radius: 6px; margin-top: 16px; }
+  .note b { color: var(--warn); }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--code); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  svg { width: 100%; height: auto; display: block; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  svg text { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink); }
+  svg .title { font-weight: 700; font-size: 13.5px; fill: #fff; }
+  svg .dim, svg .legend { fill: var(--muted); }
+  svg .legend { font-size: 12px; }
+  svg .type { fill: var(--muted); text-anchor: end; }
+  svg .key { fill: var(--accent); font-weight: 700; }
+  svg .rel { fill: var(--accent); font-weight: 700; font-size: 12px; }
+  svg .group { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .edge-soft { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .head { fill: var(--accent); }
+  svg .head2 { fill: var(--head2); }
+  svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .comment { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 12px 0 0; }
+  .comment p { margin: 6px 0; }
+  .comment b { color: var(--accent); }
+  .ok::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+  ul.checks { list-style: none; padding-left: 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem; }
+  .arrow { color: var(--muted); }
+  ul { padding-left: 22px; } li { margin: 5px 0; }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--warn-soft); color: var(--warn); vertical-align: middle; margin-left: 8px; }
+  .two { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .next-page { display: block; margin-top: 48px; padding: 16px 20px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer; }
+  .next-page small { display: block; color: var(--muted); }
+  .next-page strong { color: var(--accent); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: var(--card); border-top: 1px solid var(--line); }
+  nav button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); cursor: pointer; }
+  nav button:disabled { opacity: 0.4; cursor: default; }
+  .bar { flex: 1; height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  #menu { position: fixed; left: 0; top: 0; bottom: 56px; width: min(380px, 90%); overflow-y: auto;
+    background: var(--card); border-right: 1px solid var(--line); padding: 16px 0; display: none; z-index: 5; }
+  #menu.open { display: block; }
+  #menu h3 { margin: 14px 20px 4px; font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+  #menu a { display: block; padding: 4px 20px; color: var(--ink); text-decoration: none; font-size: 0.92rem; cursor: pointer; }
+  #menu a:hover, #menu a.current { background: var(--accent-soft); }
+  #count { color: var(--muted); min-width: 64px; text-align: right; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<!-- One article with class page for each explanation. -->
+<article class="page active" data-title="Step 5: echo and human stage">
+<h1>Step 5: echo and human stage</h1>
+<p class="sub">Branch <code>feature/step-5-echo-human-stage</code> · ready for review · 2026-12-15</p>
+<div class="goal"><b>Goal.</b> When the business team writes to a customer from the phone, the system saves that message and stops the bot for this contact. The stage is a field of the contact, so it stays in every later conversation.</div>
+
+<h2>How it works</h2>
+<div class="flow">
+<div class="step">echo event (team)</div><span class="arrow">→</span>
+<div class="step">find channel and contact</div><span class="arrow">→</span>
+<div class="step">wamid already saved? stop</div><span class="arrow">→</span>
+<div class="step">find or open conversation</div><span class="arrow">→</span>
+<div class="step">insert as team</div><span class="arrow">→</span>
+<div class="step">set humanTakeoverAt if empty</div>
+</div>
+<div class="grid">
+<div class="card"><h3>Service</h3><p><code>InboundMessageService.saveEvent</code> now handles both senders. A team event uses the same contact, duplicate and conversation steps. It saves <code>sender = team</code> and starts the human stage. It does not set <code>processAt</code>. The result <code>ignored</code> is gone.</p></div>
+<div class="card"><h3>Repository</h3><p>One new method: <code>ContactRepository.startHumanTakeover(id, at)</code>. The query has <code>humanTakeoverAt IS NULL</code>, so the first takeover time stays.</p></div>
+<div class="card"><h3>Bot echo</h3><p>Datafy also sends an echo for each bot reply. The worker (Step 6) saves the bot message with its wamid first. The duplicate check then ends the echo. No takeover starts.</p></div>
+<div class="card"><h3>Human stage</h3><p>The stage lives in <code>contacts.humanTakeoverAt</code>. A new conversation after 24 h belongs to the same contact, so it starts in the human stage with no extra code. A test proves it.</p></div>
+</div>
+
+<h2>Flow, step by step</h2>
+<p>This is the full path of one team echo. Steps 3 to 11 share one database transaction. The two exits (unknown channel and duplicate) change no row.</p>
+<svg viewBox="0 0 900 956" role="img" aria-label="Flow of a team echo"><defs><marker id="f5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5d6a72"/></marker></defs><rect class="box" x="110" y="20" width="380" height="56" rx="8"/><text x="122" y="42" style="font-weight:700">1. Datafy sends a message_echoes event</text><text class="dim" x="122" y="62">parsed as sender = team</text><path class="edge" d="M300 76V106" marker-end="url(#f5)"/><rect class="box" x="110" y="106" width="380" height="56" rx="8"/><text x="122" y="128" style="font-weight:700">2. Controller: verify, parse, call processEvents</text><text class="dim" x="122" y="148">same path as a customer message</text><path class="edge" d="M300 162V192" marker-end="url(#f5)"/><rect class="box" x="110" y="192" width="380" height="56" rx="8"/><text x="122" y="214" style="font-weight:700">3. Service: channels.findId</text><text class="dim" x="122" y="234">provider + phone number id</text><text class="rel" x="498" y="212">unknown channel</text><path class="edge-soft" d="M490 220H560" marker-end="url(#f5)"/><rect class="box" x="560" y="192" width="320" height="56" rx="8"/><rect class="head2" x="560" y="192" width="6" height="56" rx="3"/><text x="576" y="214" style="font-weight:700">return unknown_channel</text><text class="dim" x="576" y="234">log, no row</text><path class="edge" d="M300 248V278" marker-end="url(#f5)"/><rect class="box" x="110" y="278" width="380" height="56" rx="8"/><text x="122" y="300" style="font-weight:700">4. contacts.createIfMissing</text><text class="dim" x="122" y="320">phone = toPhone (the customer), not the business</text><path class="edge" d="M300 334V364" marker-end="url(#f5)"/><rect class="box" x="110" y="364" width="380" height="56" rx="8"/><text x="122" y="386" style="font-weight:700">5. contacts.findForUpdate</text><text class="dim" x="122" y="406">row lock: one message of a customer at a time</text><path class="edge" d="M300 420V450" marker-end="url(#f5)"/><rect class="box" x="110" y="450" width="380" height="56" rx="8"/><text x="122" y="472" style="font-weight:700">6. messages.existsForContact(wamid)</text><text class="dim" x="122" y="492">the bot saved its own message first</text><text class="rel" x="498" y="470">already saved (bot echo)</text><path class="edge-soft" d="M490 478H560" marker-end="url(#f5)"/><rect class="box" x="560" y="450" width="320" height="56" rx="8"/><rect class="head2" x="560" y="450" width="6" height="56" rx="3"/><text x="576" y="472" style="font-weight:700">return duplicate</text><text class="dim" x="576" y="492">no takeover</text><path class="edge" d="M300 506V536" marker-end="url(#f5)"/><rect class="box" x="110" y="536" width="380" height="56" rx="8"/><text x="122" y="558" style="font-weight:700">7. conversations.findLatest</text><text class="dim" x="122" y="578">current if lastMessageAt is 24 h old or less</text><path class="edge" d="M300 592V622" marker-end="url(#f5)"/><rect class="box" x="110" y="622" width="380" height="56" rx="8"/><text x="122" y="644" style="font-weight:700">8. current? use it : conversations.create</text><text class="dim" x="122" y="664">a contact can have many conversations</text><path class="edge" d="M300 678V708" marker-end="url(#f5)"/><rect class="box" x="110" y="708" width="380" height="56" rx="8"/><text x="122" y="730" style="font-weight:700">9. messages.insert sender = team</text><text class="dim" x="122" y="750">phones and body from the echo</text><path class="edge" d="M300 764V794" marker-end="url(#f5)"/><rect class="box" x="110" y="794" width="380" height="56" rx="8"/><text x="122" y="816" style="font-weight:700">10. contacts.startHumanTakeover(id, now)</text><text class="dim" x="122" y="836">UPDATE ... WHERE humanTakeoverAt IS NULL</text><path class="edge" d="M300 850V880" marker-end="url(#f5)"/><rect class="box" x="110" y="880" width="380" height="56" rx="8"/><text x="122" y="902" style="font-weight:700">11. Return saved</text><text class="dim" x="122" y="922">no processAt: the echo schedules no reply</text></svg>
+<div class="comment"><p><b>Contact phone</b> For an echo, the customer is the receiver. The service stores <code>toPhone</code> as the contact phone. A customer message stores <code>fromPhone</code>.</p><p><b>Row lock</b> Step 5 is the same lock as for customer messages. An echo and a customer message of one contact run one after the other.</p><p><b>No reply</b> Step 11 does not call <code>scheduleReply</code>. A team message must not make the bot answer.</p></div>
+
+<h2>Choices worth knowing</h2>
+<table><tr><th>Choice</th><th>Why</th></tr>
+<tr><td>Bot echo is found by the wamid, not by a sender flag</td><td>The echo payload has no marker. The saved bot message is the proof.</td></tr>
+<tr><td>Human stage is on the contact, not on the conversation</td><td>A new conversation starts in the human stage with no copy step.</td></tr>
+<tr><td><code>UPDATE ... WHERE humanTakeoverAt IS NULL</code></td><td>The first takeover time stays. No read before the write.</td></tr>
+<tr><td>An echo for an unknown customer creates the contact</td><td>The team can write first. The takeover must still hold when the customer answers.</td></tr>
+<tr><td>A team message does not move <code>lastMessageAt</code> of an open conversation</td><td>Only customer messages keep a conversation current. The 24 h rule stays as in Step 4.</td></tr>
+</table>
+
+<h2>Test cases</h2>
+<table><tr><th>Test (tests/inbound-message.service.test.ts)</th><th>What it checks</th></tr>
+<tr><td>saves a team echo as a team message and starts the human stage</td><td>Row has <code>sender = team</code>. <code>humanTakeoverAt = now</code>.</td></tr>
+<tr><td>does not schedule a reply for a team echo</td><td><code>processAt</code> stays null.</td></tr>
+<tr><td>keeps the first takeover time when the team writes again</td><td>An older <code>humanTakeoverAt</code> does not change.</td></tr>
+<tr><td>ignores the echo of a message the bot sent</td><td>Result <code>duplicate</code>. No second row. No takeover.</td></tr>
+<tr><td>creates the contact from the echo phone when the customer is new</td><td>Contact phone is <code>toPhone</code>. Takeover is set.</td></tr>
+<tr><td>keeps the human stage in a new conversation after 24 hours</td><td>New conversation opens. <code>humanTakeoverAt</code> is unchanged.</td></tr>
+<tr><td>processEvents counts the saved customer and team messages</td><td>Count includes the echo (was <code>ignored</code> in Step 4).</td></tr>
+</table>
+<p>The last human-stage test passed before the code change. The schema already stores the stage on the contact. It stays as a guard against a later move of the field.</p>
+
+<h2>Open points</h2>
+<ul>
+<li><b>Manual review gate.</b> Confirm the echo payload on a real number in coexistence mode. The adapter assumes <code>message_echoes</code> with <code>to</code> or <code>to_user_id</code>.</li>
+<li><b>Race with the worker.</b> If the bot echo arrives before the worker saves the bot message, the service takes it as a team message. Step 6 must save the bot message before or in the same step as the send, or handle this case.</li>
+<li>Step 6 skips the LLM for contacts with <code>humanTakeoverAt</code>. Step 7 sets the stage from the code when intake is complete.</li>
+</ul>
+</article>
+
+
+<div id="menu" role="dialog" aria-label="Contents"></div>
+<nav>
+  <button type="button" id="toc">☰ Contents</button>
+  <button type="button" id="prev">← Back</button>
+  <button type="button" id="next">Next →</button>
+  <div class="bar"><i id="fill"></i></div>
+  <span id="count"></span>
+</nav>
+
+<script>
+  const pages = [...document.querySelectorAll('.page')]
+  const fill = document.getElementById('fill')
+  const count = document.getElementById('count')
+  const prev = document.getElementById('prev')
+  const next = document.getElementById('next')
+  const menu = document.getElementById('menu')
+  const links = []
+  let index = 0
+  let lastGroup = null
+
+  for (const [i, page] of pages.entries()) {
+    const group = page.dataset.group || ''
+    if (group && group !== lastGroup) {
+      const heading = document.createElement('h3')
+      heading.textContent = group
+      menu.append(heading)
+      lastGroup = group
+    }
+    if (group) {
+      const kicker = document.createElement('p')
+      kicker.className = 'kicker'
+      kicker.textContent = group
+      page.prepend(kicker)
+    }
+    const title = page.dataset.title || page.querySelector('h1, h2')?.textContent || `Page ${i + 1}`
+    const link = document.createElement('a')
+    link.textContent = title
+    link.onclick = () => { menu.classList.remove('open'); show(i) }
+    menu.append(link)
+    links.push(link)
+    const following = pages[i + 1]
+    if (following) {
+      const more = document.createElement('a')
+      more.className = 'next-page'
+      const label = document.createElement('small')
+      label.textContent = 'Next explanation'
+      const name = document.createElement('strong')
+      name.textContent = `${following.dataset.title || following.querySelector('h1, h2')?.textContent} →`
+      more.append(label, name)
+      more.onclick = () => show(i + 1)
+      page.append(more)
+    }
+  }
+
+  const groupStarts = pages.flatMap((page, i) =>
+    i === 0 || page.dataset.group !== pages[i - 1].dataset.group ? [i] : [])
+
+  function jumpGroup(direction) {
+    const current = groupStarts.filter((start) => start <= index).length - 1
+    const target = direction > 0 ? current + 1 : (index > groupStarts[current] ? current : current - 1)
+    show(groupStarts[Math.max(0, Math.min(groupStarts.length - 1, target))])
+  }
+
+  function show(n) {
+    index = Math.max(0, Math.min(pages.length - 1, n))
+    for (const [i, page] of pages.entries()) page.classList.toggle('active', i === index)
+    window.scrollTo(0, 0)
+    fill.style.width = `${((index + 1) / pages.length) * 100}%`
+    count.textContent = `${index + 1} / ${pages.length}`
+    for (const [i, link] of links.entries()) link.classList.toggle('current', i === index)
+    prev.disabled = index === 0
+    next.disabled = index === pages.length - 1
+    history.replaceState(null, '', `#${index + 1}`)
+  }
+
+  document.getElementById('toc').onclick = () => menu.classList.toggle('open')
+  prev.onclick = () => show(index - 1)
+  next.onclick = () => show(index + 1)
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key === 'ArrowRight') { event.preventDefault(); event.shiftKey ? jumpGroup(1) : show(index + 1) }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); event.shiftKey ? jumpGroup(-1) : show(index - 1) }
+    if (event.key === 'm') menu.classList.toggle('open')
+    if (event.key === 'Escape') menu.classList.remove('open')
+  })
+  show((Number.parseInt(location.hash.slice(1), 10) || 1) - 1)
+</script>
+</body>
+</html>
