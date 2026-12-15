@@ -1,15 +1,35 @@
-# Elysia with Bun runtime
+# WhatsApp AI assistant API
 
-## Getting Started
-To get started with this template, simply paste this command into your terminal:
-```bash
-bun create elysia ./elysia-example
-```
+This API replaces the n8n workflow. It receives WhatsApp messages from Datafy, asks Gemini for a reply and sends the reply to the customer.
 
-## Development
-To start the development server run:
+## Setup
+
 ```bash
+bun install
+cp .env.example .env   # then set the real values
 bun run dev
 ```
 
-Open http://localhost:3000/ with your browser to see the result.
+## Tests
+
+```bash
+bun run test
+```
+
+Use `bun run test`, not `bun test`. `bun test` starts the Bun test runner, not Vitest.
+
+## Webhook
+
+`POST /whatsapp/webhook`
+
+The API checks the signature that Datafy sends in `x-datafy-signature-256` and `x-datafy-timestamp`. Set `WHATSAPP_WEBHOOK_SECRET` to the `whsec_...` value from the **Webhooks** tab in the Datafy panel. The API rejects signatures older than 5 minutes.
+
+Register this URL (HTTPS) in the Datafy panel, with the `messages` event.
+
+| Response | Meaning |
+| - | - |
+| `200 { "received": n }` | `n` text messages were accepted. The API replies in the background. |
+| `400` | The body is not a Datafy webhook. |
+| `401` | The signature is missing, wrong or too old. |
+
+The API ignores status events and messages without text.
