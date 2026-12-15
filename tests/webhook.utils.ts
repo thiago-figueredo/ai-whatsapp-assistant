@@ -33,6 +33,15 @@ export const textMessage = webhook({
   messages: [{ from: "5599", id: "wamid.1", type: "text", text: { body: "oi" } }],
 });
 
+export const businessPhone = "5511000";
+
+export const echoMessage = webhook({
+  metadata: { display_phone_number: businessPhone, phone_number_id: "PNID" },
+  message_echoes: [
+    { from: businessPhone, to: "5599", id: "wamid.echo", type: "text", text: { body: "ola, aqui e a equipe" } },
+  ],
+});
+
 // ---- Signed request ----
 
 export type PostOptions = { secret?: string; ageSeconds?: number; sentBody?: string };
@@ -60,6 +69,8 @@ export function signedRequest(payload: unknown, options: PostOptions = {}) {
 
 export function createFakeDatafy() {
   const requests: { path?: string; authorization?: string; body: string }[] = [];
+  const sentWamid = "wamid.sent";
+  const defaultResponse = () => ({ messages: [{ id: sentWamid }] });
 
   const server = createServer((request, response) => {
     let body = "";
@@ -71,13 +82,15 @@ export function createFakeDatafy() {
         body,
       });
       response.writeHead(fake.status, { "content-type": "application/json" });
-      response.end("{}");
+      response.end(JSON.stringify(fake.responseBody));
     });
   });
 
   const fake = {
     requests,
+    sentWamid,
     status: 200,
+    responseBody: defaultResponse() as unknown,
     /** Starts the server and returns its base URL. */
     async listen() {
       await new Promise<void>((resolve) => server.listen(0, resolve));
@@ -88,6 +101,7 @@ export function createFakeDatafy() {
     reset() {
       requests.length = 0;
       fake.status = 200;
+      fake.responseBody = defaultResponse();
     },
   };
 
