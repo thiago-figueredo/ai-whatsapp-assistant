@@ -2,14 +2,19 @@
   "name": "app",
   "version": "1.0.50",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "vitest run",
     "dev": "bun run --watch src/index.ts"
   },
   "dependencies": {
-    "elysia": "latest"
+    "@ai-sdk/google": "^4.0.139",
+    "ai": "^7.1.5",
+    "axios": "^1.22.0",
+    "elysia": "latest",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "bun-types": "latest"
+    "bun-types": "latest",
+    "vitest": "^5.1.2"
   },
   "module": "src/index.js"
 }
