@@ -16,7 +16,7 @@
 - Use Conventional Commits: `feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`.
 - End commit messages with: `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`
 - End PR descriptions with: `🤖 Generated with [Claude Code](https://claude.com/claude-code)`
-- Every PR commits its explanation page. Run `/explain` on the PR changes. Commit the HTML file in `docs/explanations/`, and refresh the viewer with `/explanation-viewer`. The user reviews the PR with this page.
+- Every PR commits its explanation page. Run `/explain` on the PR changes. Commit the HTML file in `docs/explanations/`. Refresh the viewer with `/explanation-viewer`, and commit `docs/explanations/index.html` too. The user reviews the PR with this page.
 
 ## Code and tests
 - Run tests with `bun run test`. Do not use `bun test`.
