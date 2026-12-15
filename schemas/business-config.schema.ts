@@ -14,7 +14,6 @@ export const INTAKE_FIELD_SCHEMA = z.object({
   key: z.string().min(1),
   label: z.string().min(1),
   type: z.string().min(1),
-  // Shown to the customer, for example "350 kWh".
   example: z.string(),
 });
 

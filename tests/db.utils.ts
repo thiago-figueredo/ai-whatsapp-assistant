@@ -5,7 +5,6 @@ import { runMigrations } from "../db/migrate";
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? "postgres://app:app@localhost:5432/app";
 
-/** Create an empty database for one test file, run the migrations, and return a cleanup function. */
 export async function createTestDb() {
   const name = `test_${randomBytes(6).toString("hex")}`;
   const admin = postgres(ADMIN_URL, { max: 1 });
@@ -27,7 +26,6 @@ export async function createTestDb() {
   };
 }
 
-/** The error code that Postgres gives for a broken unique rule. */
 export async function uniqueViolation(promise: Promise<unknown>) {
   try {
     await promise;

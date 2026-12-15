@@ -107,8 +107,8 @@
 
 <h2>How it works, in words</h2>
 <div class="grid">
-<div class="card"><h3>Tables</h3><p>Six tables, defined in <code>db/schema.ts</code> with Drizzle. A business owns channels and workflows. A channel owns contacts. A contact owns conversations. A conversation owns messages.</p></div>
-<div class="card"><h3>Migrations</h3><p>Two SQL files in <code>db/migrations/</code>. The first enables <code>pgcrypto</code>. The second builds the tables. <code>db/migrate.ts</code> runs them with one connection.</p></div>
+<div class="card"><h3>Tables</h3><p>Six tables. Each has its own file in <code>db/schema/</code>, written with Drizzle. A business owns channels and workflows. A channel owns contacts. A contact owns conversations. A conversation owns messages.</p></div>
+<div class="card"><h3>Migrations</h3><p>Seven SQL files in <code>db/migrations/</code>. The first enables <code>pgcrypto</code>. Then one file creates each table. <code>db/migrate.ts</code> runs them with one connection.</p></div>
 <div class="card"><h3>Config checks</h3><p>JSON columns have no shape in Postgres. <code>schemas/business-config.schema.ts</code> defines the shape. <code>parseConfig</code> logs a bad value and returns <code>ok: false</code>.</p></div>
 <div class="card"><h3>Seed example</h3><p><code>db/seed.example.sql</code> shows how to add a business by SQL. It is an example. Nothing runs it.</p></div>
 </div>
@@ -161,7 +161,8 @@
 <tr><td>Phones are not keys</td><td>Some customers have no phone. The provider user id is stable.</td></tr>
 <tr><td><code>created_at</code> on every table except conversations</td><td>Not in the design doc. Added for debugging. Conversations have <code>started_at</code> instead.</td></tr>
 <tr><td>Zod checks on read, not in the database</td><td>JSON shape can change without a migration. A bad row is logged and skipped. It does not crash the worker.</td></tr>
-<tr><td>Two migration files</td><td><code>pgcrypto</code> first, then the schema. The order matters for Step 2.</td></tr>
+<tr><td>One migration for each table</td><td>A reviewer reads one table at a time. The order is parent first: businesses, channels, workflows, contacts, conversations, messages.</td></tr>
+<tr><td>One schema file for each table</td><td>Each entity is easy to find. Shared helpers (<code>bytea</code>, <code>created_at</code>) sit in <code>columns.ts</code>.</td></tr>
 </table>
 
 <h2>Test cases</h2>

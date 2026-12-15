@@ -2,10 +2,7 @@ import type { z } from "zod";
 
 export type ConfigResult<T> = { ok: true; value: T } | { ok: false };
 
-/**
- * Check a JSON column when the code reads it.
- * On invalid data, log the problem and return `ok: false`. The caller must not call the LLM.
- */
+// On ok: false the caller must skip the LLM call, because the business config is unusable.
 export function parseConfig<T extends z.ZodType>(
   schema: T,
   value: unknown,

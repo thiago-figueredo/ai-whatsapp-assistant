@@ -25,5 +25,16 @@
 - Check library docs with Context7 before you write code that uses a library.
 - Never log or commit secrets. Provider tokens stay encrypted in Postgres.
 
+## Database
+- One database entity (table) for each schema file: `db/schema/<entity>.ts`. Export it from `db/schema/index.ts`. Shared column helpers go in `db/schema/columns.ts`.
+- One migration for each file, and one change for each migration. A new table has its own migration (`create_<table>`). Do not put two tables in one migration.
+- Generate migrations in dependency order, parent tables first. Add one entity to `db/schema/index.ts`, run `bun run db:generate`, then add the next one.
+- Never edit a migration that was merged. Add a new one.
+
+## Comments
+- Avoid comments. Use a name, a type or a small function instead.
+- A comment says why a decision was made. It never says what the code does.
+- Remove a comment that repeats the code.
+
 ## Language
 - Answer the user in ASD-STE100 (Simplified Technical English).

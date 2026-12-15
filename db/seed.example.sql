@@ -1,6 +1,4 @@
--- Example: add one business by hand.
 -- Run: psql "$DATABASE_URL" -v key="$CREDENTIALS_ENCRYPTION_KEY" -v token="$DATAFY_TOKEN" -f db/seed.example.sql
--- Note: Step 2 adds a safe helper for the encrypted token. Check `log_min_error_statement` first.
 WITH b AS (
   INSERT INTO businesses (name, email, profile, assistant)
   VALUES (

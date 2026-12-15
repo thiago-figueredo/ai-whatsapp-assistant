@@ -3,7 +3,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 export async function runMigrations(url: string) {
-  // Migrations need one connection only.
+  // One connection: the runner must not leave an open pool behind.
   const client = postgres(url, { max: 1 });
   try {
     await migrate(drizzle({ client }), {

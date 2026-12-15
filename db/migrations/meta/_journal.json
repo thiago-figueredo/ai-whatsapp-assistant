@@ -5,15 +5,50 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1797328464057,
+      "when": 1797329541355,
       "tag": "0000_enable_pgcrypto",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1797328468265,
-      "tag": "0001_initial_schema",
+      "when": 1797329546776,
+      "tag": "0001_create_businesses",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797329548131,
+      "tag": "0002_create_channels",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797329549101,
+      "tag": "0003_create_workflows",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797329550444,
+      "tag": "0004_create_contacts",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797329551345,
+      "tag": "0005_create_conversations",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797329552163,
+      "tag": "0006_create_messages",
       "breakpoints": true
     }
   ]
