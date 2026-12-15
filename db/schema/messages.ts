@@ -1,5 +1,5 @@
 import { integer, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
-import { createdAt } from "./columns";
+import { createdAt, updatedAt } from "./columns";
 import { conversations } from "./conversations";
 
 export const messageSender = pgEnum("message_sender", ["customer", "bot", "team"]);
@@ -18,6 +18,7 @@ export const messages = pgTable(
     toPhone: text("to_phone"),
     body: text("body").notNull(),
     createdAt: createdAt(),
+    updatedAt: updatedAt(),
     answeredAt: timestamp("answered_at", { withTimezone: true }),
     failedAt: timestamp("failed_at", { withTimezone: true }),
     attempts: integer("attempts").notNull().default(0),

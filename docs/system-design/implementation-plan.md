@@ -13,14 +13,14 @@ Source: handoff of 2026-12-15 (decisions 1-15). Each step ends with a review gat
 ## Step 1: Schema and migrations
 - Drizzle schema for: `businesses`, `channels`, `workflows`, `contacts`, `conversations`, `messages` (exact shape in the design doc).
 - Unique keys: `(businessId, key)`, `(channelId, customerId)`, `(conversationId, externalId)`.
-- `channels.credentials` is `bytea` (encrypted with `pgcrypto`). Migration creates the `pgcrypto` extension.
+- `channels.provider_token` is `bytea` (encrypted with `pgcrypto`). Migration creates the `pgcrypto` extension.
 - `src/db.ts`: postgres.js client, built from `DATABASE_URL`.
 - Zod schemas that validate the JSON columns on read (`assistant`, `intakeFields`).
 - Seed script with one business, one channel, one workflow (SQL, by hand).
 - Tests: migrations run on an empty database; unique keys reject duplicates.
 - **Review gate**: read the generated SQL migration.
 
-## Step 2: Credentials encryption
+## Step 2: Provider token encryption
 - Run `SET log_min_error_statement = 'panic'` alone and check that it works.
 - `channels` insert and read helpers: `pgp_sym_encrypt` in the INSERT, `pgp_sym_decrypt` in the SELECT. Key from `CREDENTIALS_ENCRYPTION_KEY`.
 - Remove `DATAFY_API_TOKEN` from the code and the env.

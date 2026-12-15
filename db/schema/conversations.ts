@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, jsonb, pgTable, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { createdAt, updatedAt } from "./columns";
 import { contacts } from "./contacts";
 import { workflows } from "./workflows";
 
@@ -13,9 +14,10 @@ export const conversations = pgTable(
     workflowId: uuid("workflow_id").references(() => workflows.id),
     collectedData: jsonb("collected_data").$type<Record<string, string>>().notNull().default({}),
     processAt: timestamp("process_at", { withTimezone: true }),
-    startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
     lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
     endedAt: timestamp("ended_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (t) => [
     // The database enforces the rule, so a bug in the code cannot open two conversations.

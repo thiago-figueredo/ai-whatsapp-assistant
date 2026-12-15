@@ -24,14 +24,14 @@ Status: decisions confirmed on 2026-12-15. The build plan is in `implementation-
 ## Tables
 ```
 businesses:    id, name, email, summary, services (text[]), assistant {language, guardrails[]}
-channels:      id, businessId, provider, externalId (phone_number_id), phoneNumber, credentials (bytea, encrypted)
+channels:      id, businessId, provider, externalId (phone_number_id), phoneNumber, providerToken (bytea, encrypted)
 workflows:     id, businessId, key, whenToUse, intakeFields[], completionMessage
                unique (businessId, key)
                intakeField = { key, label, type, example }
-contacts:      id, channelId, customerId, phone (nullable), humanSince (nullable)
+contacts:      id, channelId, customerId, name (nullable), phone (nullable), humanSince (nullable)
                unique (channelId, customerId)
 conversations: id, contactId, workflowId (null until chosen), collectedData, processAt,
-               startedAt, lastMessageAt, endedAt   -- one open conversation per contact
+               lastMessageAt, endedAt   -- one open conversation per contact
 messages:      id, conversationId, externalId, sender (customer|bot|team), fromPhone, toPhone,
                body, createdAt, answeredAt, failedAt, attempts
                unique (conversationId, externalId)

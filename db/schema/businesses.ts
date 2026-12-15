@@ -1,6 +1,6 @@
 import { jsonb, pgTable, text, uuid } from "drizzle-orm/pg-core";
 import type { Assistant } from "../../schemas/business-config.schema";
-import { createdAt } from "./columns";
+import { createdAt, updatedAt } from "./columns";
 
 export const businesses = pgTable("businesses", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -10,4 +10,5 @@ export const businesses = pgTable("businesses", {
   services: text("services").array().notNull(),
   assistant: jsonb("assistant").$type<Assistant>().notNull(),
   createdAt: createdAt(),
+  updatedAt: updatedAt(),
 });

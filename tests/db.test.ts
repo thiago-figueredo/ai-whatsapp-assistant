@@ -40,7 +40,7 @@ async function seedContact(suffix: string) {
       provider: "datafy",
       externalId: `phone-${suffix}`,
       phoneNumber: "+5511000000000",
-      credentials: Buffer.from("encrypted"),
+      providerToken: Buffer.from("encrypted"),
     })
     .returning();
   const [contact] = await db
@@ -68,9 +68,9 @@ describe("migrations", () => {
     expect(rows[0]!.text).toBe("hello");
   });
 
-  it("store the credentials as bytea", async () => {
+  it("store the provider token as bytea", async () => {
     const { channel } = await seedContact("bytea");
-    expect(Buffer.isBuffer(channel.credentials)).toBe(true);
+    expect(Buffer.isBuffer(channel.providerToken)).toBe(true);
   });
 });
 
@@ -105,7 +105,7 @@ describe("unique rules", () => {
           provider: "datafy",
           externalId: "phone-ch",
           phoneNumber: "+5511000000001",
-          credentials: Buffer.from("x"),
+          providerToken: Buffer.from("x"),
         }),
       ),
     ).toBe(UNIQUE_VIOLATION);
@@ -142,6 +142,38 @@ describe("unique rules", () => {
     await expect(
       testDb.db.insert(conversations).values({ contactId: contact.id }),
     ).resolves.toBeDefined();
+  });
+});
+
+describe("updated_at", () => {
+  it("move forward on every table when a row changes", async () => {
+    const { db } = testDb;
+    const { business, channel, contact } = await seedContact("upd");
+    const [workflow] = await db
+      .insert(workflows)
+      .values({ businessId: business.id, key: "upd", whenToUse: "x", completionMessage: "done" })
+      .returning();
+    const [conversation] = await db.insert(conversations).values({ contactId: contact.id }).returning();
+    const [message] = await db
+      .insert(messages)
+      .values({ conversationId: conversation!.id, externalId: "wamid.upd", sender: "customer", body: "hi" })
+      .returning();
+
+    const rows = [
+      ["businesses", business.id],
+      ["channels", channel.id],
+      ["workflows", workflow!.id],
+      ["contacts", contact.id],
+      ["conversations", conversation!.id],
+      ["messages", message!.id],
+    ] as const;
+
+    for (const [table, id] of rows) {
+      const result = await db.execute<{ moved: boolean }>(
+        sql`update ${sql.identifier(table)} set created_at = created_at where id = ${id} returning updated_at > created_at as moved`,
+      );
+      expect(result[0]!.moved, table).toBe(true);
+    }
   });
 });
 

@@ -1,6 +1,6 @@
 {
-  "id": "17850074-86ab-43e7-b489-609af8639e1b",
-  "prevId": "58bfe971-4d98-41a8-97c7-e7e8018efb20",
+  "id": "5327dd3a-3948-44d0-8441-7c1ac7b471d9",
+  "prevId": "ee1f38a8-85a7-417a-b0da-42747ec46a07",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -51,59 +51,9 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.channels": {
-      "name": "channels",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
         },
-        "business_id": {
-          "name": "business_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "provider": {
-          "name": "provider",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "external_id": {
-          "name": "external_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "phone_number": {
-          "name": "phone_number",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "credentials": {
-          "name": "credentials",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
+        "updated_at": {
+          "name": "updated_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,
@@ -111,32 +61,9 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "channels_business_id_businesses_id_fk": {
-          "name": "channels_business_id_businesses_id_fk",
-          "tableFrom": "channels",
-          "tableTo": "businesses",
-          "columnsFrom": [
-            "business_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "channels_provider_external_id_unique": {
-          "name": "channels_provider_external_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "provider",
-            "external_id"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

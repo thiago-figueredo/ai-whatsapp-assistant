@@ -29,6 +29,8 @@
 - One database entity (table) for each schema file: `db/schema/<entity>.ts`. Export it from `db/schema/index.ts`. Shared column helpers go in `db/schema/columns.ts`.
 - One migration for each file, and one change for each migration. A new table has its own migration (`create_<table>`). Do not put two tables in one migration.
 - Generate migrations in dependency order, parent tables first. Add one entity to `db/schema/index.ts`, run `bun run db:generate`, then add the next one.
+- Every table has `created_at` and `updated_at` (`timestamptz`, not null, default `now()`). Use the helpers in `db/schema/columns.ts`.
+- A trigger keeps `updated_at` current. Put the `CREATE TRIGGER <table>_set_updated_at ... EXECUTE FUNCTION set_updated_at()` statement in the migration of the table.
 - Never edit a migration that was merged. Add a new one.
 
 ## Comments

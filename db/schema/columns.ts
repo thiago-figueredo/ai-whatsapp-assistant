@@ -6,3 +6,6 @@ export const bytea = customType<{ data: Buffer; driverData: Buffer }>({
 });
 
 export const createdAt = () => timestamp("created_at", { withTimezone: true }).notNull().defaultNow();
+
+// A database trigger keeps this current, so plain SQL edits also change it.
+export const updatedAt = () => timestamp("updated_at", { withTimezone: true }).notNull().defaultNow();

@@ -16,6 +16,6 @@ WITH b AS (
     'Thanks! Our team will contact you soon.'
   FROM b
 )
-INSERT INTO channels (business_id, provider, external_id, phone_number, credentials)
+INSERT INTO channels (business_id, provider, external_id, phone_number, provider_token)
 SELECT id, 'datafy', 'PHONE_NUMBER_ID', '+5511999999999', pgp_sym_encrypt(:'token', :'key')
 FROM b;

@@ -1,7 +1,7 @@
 import { jsonb, pgTable, text, unique, uuid } from "drizzle-orm/pg-core";
 import type { IntakeField } from "../../schemas/business-config.schema";
 import { businesses } from "./businesses";
-import { createdAt } from "./columns";
+import { createdAt, updatedAt } from "./columns";
 
 export const workflows = pgTable(
   "workflows",
@@ -15,6 +15,7 @@ export const workflows = pgTable(
     intakeFields: jsonb("intake_fields").$type<IntakeField[]>().notNull().default([]),
     completionMessage: text("completion_message").notNull(),
     createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (t) => [unique("workflows_business_id_key_unique").on(t.businessId, t.key)],
 );
