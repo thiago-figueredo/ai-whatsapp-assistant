@@ -1,0 +1,33 @@
+import { z } from "zod";
+import type { BusinessConfigRepository } from "../db/repositories/business-config.repository";
+import type { PromptInput } from "../prompts/generic-assistant.prompt";
+import {
+  PROMPT_BUSINESS_SCHEMA,
+  PROMPT_WORKFLOW_SCHEMA,
+} from "../schemas/prompt-input.schema";
+import { parseConfig, type ConfigResult } from "../utils/config.utils";
+
+export type BusinessConfig = Pick<PromptInput, "business" | "workflows">;
+
+export class BusinessConfigService {
+  constructor(private readonly configs: BusinessConfigRepository) {}
+
+  async loadForChannel(channelId: string): Promise<ConfigResult<BusinessConfig>> {
+    const row = await this.configs.findBusinessByChannelId(channelId);
+    if (!row) {
+      console.error(`Invalid config: no business for channel ${channelId}`);
+      return { ok: false };
+    }
+
+    const { id, ...rawBusiness } = row;
+    const business = parseConfig(PROMPT_BUSINESS_SCHEMA, rawBusiness, `business ${row.name}`);
+    const workflows = parseConfig(
+      z.array(PROMPT_WORKFLOW_SCHEMA),
+      await this.configs.findWorkflows(id),
+      `workflows of ${row.name}`,
+    );
+    if (!business.ok || !workflows.ok) return { ok: false };
+
+    return { ok: true, value: { business: business.value, workflows: workflows.value } };
+  }
+}
