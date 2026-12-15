@@ -1,0 +1,3 @@
+db/migrations/meta/** linguist-generated=true
+bun.lock linguist-generated=true
+docs/explanations/** linguist-generated=true
