@@ -1,0 +1,52 @@
+name: Code review
+
+on:
+  pull_request:
+    branches: [dev, main, master]
+    types: [opened, synchronize, ready_for_review, reopened]
+
+concurrency:
+  group: code-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    # Fork PRs get no secrets, so the review would fail there.
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          track_progress: true
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            Review this pull request. The PR branch is already checked out.
+            Read AGENTS.md first. It holds the rules of this project.
+
+            Check for:
+            - Bugs, wrong logic and missing error handling.
+            - Security problems: secrets in code or logs, unchecked input, unsafe SQL.
+            - Missing or weak tests. Tests run with `bun run test`.
+            - Broken project rules from AGENTS.md: one table per schema file, one migration
+              per file, created_at and updated_at on every table, comments that say why and
+              not what, Conventional Commits, git flow branch names.
+            - Webhook and worker behavior that can send a customer two replies or lose a message.
+
+            Report only real problems. Do not praise or restate the diff.
+            Use inline comments for problems tied to a line.
+            Use one `gh pr comment` for a short summary: what is good to merge, what must change.
+
+          claude_args: |
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
