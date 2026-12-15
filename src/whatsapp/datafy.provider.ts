@@ -4,6 +4,7 @@ import { parseJson } from "../../utils/json.utils";
 import { isValidDatafySignature } from "../../utils/signature.utils";
 import {
   InvalidWebhookError,
+  SendOutcomeUnknownError,
   type SendTextProps,
   type VerifySignatureProps,
   type WhatsappEvent,
@@ -44,6 +45,8 @@ const WEBHOOK = z.object({
 const SEND_RESPONSE = z.object({
   messages: z.array(z.object({ id: z.string() })).min(1),
 });
+
+const NOT_SENT_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
 
 type Message = z.infer<typeof MESSAGE>;
 
@@ -133,15 +136,16 @@ export class DatafyProvider implements WhatsappProvider {
       );
 
       const response = SEND_RESPONSE.safeParse(data);
-      if (!response.success) throw new Error("Datafy response has no message id");
+      if (!response.success) throw new SendOutcomeUnknownError("Datafy response has no message id");
 
       return { externalId: response.data.messages[0].id };
     } catch (error) {
       if (!axios.isAxiosError(error)) throw error;
-
-      throw new Error(
-        `Datafy send failed: ${error.response?.status ?? error.code} ${JSON.stringify(error.response?.data) ?? error.message}`,
-      );
+      if (error.response) {
+        throw new Error(`Datafy send failed: ${error.response.status} ${JSON.stringify(error.response.data)}`);
+      }
+      if (error.code && NOT_SENT_CODES.has(error.code)) throw new Error(`Datafy send failed: ${error.code}`);
+      throw new SendOutcomeUnknownError(error.code ?? error.message);
     }
   }
 }

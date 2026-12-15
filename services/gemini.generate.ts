@@ -1,0 +1,19 @@
+import { google } from "@ai-sdk/google";
+import { generateText, Output } from "ai";
+import { ASSISTANT_OUTPUT_SCHEMA } from "../schemas/assistant-output.schema";
+import type { Generate } from "./assistant-reply.service";
+
+const MAX_RETRIES = 2;
+
+export function createGeminiGenerate(modelId: string): Generate {
+  return async ({ system, prompt }) => {
+    const { output } = await generateText({
+      model: google(modelId),
+      instructions: system,
+      prompt,
+      output: Output.object({ schema: ASSISTANT_OUTPUT_SCHEMA }),
+      maxRetries: MAX_RETRIES,
+    });
+    return output;
+  };
+}

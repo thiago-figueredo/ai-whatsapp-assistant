@@ -33,3 +33,9 @@ export class InvalidWebhookError extends Error {
     super("Invalid webhook body");
   }
 }
+
+export class SendOutcomeUnknownError extends Error {
+  constructor(detail = "no answer from the provider") {
+    super(`Send outcome unknown: ${detail}`);
+  }
+}
