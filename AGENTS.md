@@ -35,6 +35,13 @@
 - A trigger keeps `updated_at` current. Put the `CREATE TRIGGER <table>_set_updated_at ... EXECUTE FUNCTION set_updated_at()` statement in the migration of the table.
 - Never edit a migration that was merged. Add a new one.
 
+## Layers
+- Controller (`src/index.ts`): parse and validate the request, call one service, build the response. No business logic. No counting or looping over events.
+- Service (`services/`): business logic, for example the processing of inbound events and the count of saved ones. A service never runs a query. It calls repositories.
+- Repository (`db/repositories/`): the only layer that talks to the database through the ORM. Raw queries and ORM calls (`select`, `insert`, `update`, `transaction` queries) live here and nowhere else.
+- Services and repositories are classes. Pass their dependencies to the constructor. A service gets a `UnitOfWork` when it needs a transaction.
+- Test factories (`tests/factories/`) may use the ORM directly, because they only prepare data.
+
 ## Comments
 - Avoid comments. Use a name, a type or a small function instead.
 - A comment says why a decision was made. It never says what the code does.

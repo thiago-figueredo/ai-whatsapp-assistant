@@ -1,77 +1,57 @@
-import { inspect } from "node:util";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { insertChannel } from "../db/channels";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { ChannelRepository } from "../db/repositories/channel.repository";
 import { createTestDb } from "./db.utils";
 import { buildNewChannel, createBusiness } from "./factories";
-import {
-  createFakeDatafy,
-  createFakeGemini,
-  intent,
-  metadata,
-  type PostOptions,
-  SECRET,
-  signedRequest,
-  textMessage,
-  webhook,
-} from "./webhook.utils";
+import { allConversations, allMessages } from "./inbound-message.utils";
+import { metadata, SECRET, signedRequest, textMessage, webhook, type PostOptions } from "./webhook.utils";
 
-const datafy = createFakeDatafy();
-const gemini = createFakeGemini();
 const ENCRYPTION_KEY = "webhook-test-key-0123456789-abcdefghij";
 
 let testDb: Awaited<ReturnType<typeof createTestDb>>;
-
 let app: (typeof import("../src/index"))["app"];
-let WhatsappService: (typeof import("../services/whatsapp-service"))["WhatsappService"];
 
 beforeAll(async () => {
-  const datafyUrl = await datafy.listen();
   testDb = await createTestDb();
   const business = await createBusiness(testDb.db);
-  await insertChannel(
-    testDb.db,
+  await new ChannelRepository(testDb.db).insert(
     ENCRYPTION_KEY,
-    buildNewChannel({ businessId: business.id, externalId: "PNID", phoneNumber: "5511", providerToken: "sk_test" }),
+    buildNewChannel({ businessId: business.id, externalId: "PNID", phoneNumber: "5511" }),
   );
 
-  // Set all variables, so that no value from a local .env file is used.
   vi.stubEnv("WHATSAPP_WEBHOOK_SECRET", SECRET);
   vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "fake");
   vi.stubEnv("DATABASE_URL", testDb.url);
   vi.stubEnv("CREDENTIALS_ENCRYPTION_KEY", ENCRYPTION_KEY);
-  vi.stubEnv("DATAFY_BASE_URL", datafyUrl);
+  vi.stubEnv("DATAFY_BASE_URL", "http://localhost:1/v1");
   vi.stubEnv("PORT", "3000");
-  vi.stubGlobal("fetch", gemini.fetch);
-  vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
 
-  // The env is read at import time, so import after the stubs.
   ({ app } = await import("../src/index"));
-  ({ WhatsappService } = await import("../services/whatsapp-service"));
 });
 
 afterAll(async () => {
-  datafy.close();
   await testDb.close();
   vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
 });
 
-beforeEach(() => {
-  datafy.reset();
-  gemini.reset();
-});
+const post = (payload: unknown, options?: PostOptions) => app.handle(signedRequest(payload, options));
 
-const post = (payload: unknown, options?: PostOptions) =>
-  app.handle(signedRequest(payload, options));
+const messageWith = (id: string, phoneNumberId = "PNID") =>
+  webhook({
+    metadata: { ...metadata, phone_number_id: phoneNumberId },
+    messages: [{ from: "5599", id, type: "text", text: { body: "oi" } }],
+  });
 
 describe("POST /whatsapp/webhook", () => {
   it.each([
     ["a wrong secret", { secret: "wrong" }],
     ["an old timestamp", { ageSeconds: 600 }],
     ["a changed body", { sentBody: "{}" }],
-  ])("rejects %s", async (_, options) => {
+  ])("rejects %s with 401 and saves nothing", async (_, options) => {
+    const before = (await allMessages(testDb.db)).length;
+
     expect((await post(textMessage, options)).status).toBe(401);
+    expect(await allMessages(testDb.db)).toHaveLength(before);
   });
 
   it("rejects a request without a signature", async () => {
@@ -91,87 +71,36 @@ describe("POST /whatsapp/webhook", () => {
 
   it.each([
     ["a status event", { metadata, statuses: [{}] }],
-    ["an image", { metadata, messages: [{ from: "1", id: "2", type: "image", image: {} }] }],
     ["an account event", { event: "APPROVED" }],
   ])("ignores %s", async (_, value) => {
     const response = await post(webhook(value));
 
     expect(await response.json()).toEqual({ received: 0 });
-    expect(gemini.fetch).not.toHaveBeenCalled();
   });
 
-  it("replies to a text message", async () => {
-    const response = await post(textMessage);
+  it("saves a text message and sets processAt", async () => {
+    const response = await post(messageWith("wamid.save"));
 
     expect(await response.json()).toEqual({ received: 1 });
-    await vi.waitFor(() => expect(datafy.requests).toHaveLength(1));
-    const [sent] = datafy.requests;
-    expect(sent.path).toBe("/v1/PNID/messages");
-    expect(sent.authorization).toBe("Bearer sk_test");
-    expect(JSON.parse(sent.body)).toMatchObject({
-      to: "5599",
-      text: { body: intent.resposta },
-    });
-  });
-});
-
-describe("model fallback", () => {
-  it("uses the fallback model when the main model fails", async () => {
-    gemini.failingModels.add("gemini-3-flash-preview");
-
-    await post(textMessage);
-
-    await vi.waitFor(() => expect(datafy.requests).toHaveLength(1));
-    expect(gemini.calledModels()).toEqual(["gemini-3-flash-preview", "gemini-3.5-flash-lite"]);
+    const [message] = (await allMessages(testDb.db)).filter((m) => m.externalId === "wamid.save");
+    expect(message).toMatchObject({ sender: "customer", body: "oi", fromPhone: "5599" });
+    const conversation = (await allConversations(testDb.db)).find((c) => c.id === message!.conversationId);
+    expect(conversation!.processAt).not.toBeNull();
   });
 
-  it("sends nothing when the phone number has no channel", async () => {
-    await post(
-      webhook({
-        metadata: { ...metadata, phone_number_id: "UNKNOWN" },
-        messages: [{ from: "5599", id: "wamid.1", type: "text", text: { body: "oi" } }],
-      }),
-    );
+  it("saves a duplicate delivery once", async () => {
+    await post(messageWith("wamid.twice"));
+    const second = await post(messageWith("wamid.twice"));
 
-    await vi.waitFor(() =>
-      expect(console.error).toHaveBeenCalledWith(
-        "Failed to reply to wamid.1",
-        expect.objectContaining({ message: expect.stringContaining("No channel") }),
-      ),
-    );
-    expect(datafy.requests).toHaveLength(0);
+    expect(await second.json()).toEqual({ received: 0 });
+    expect((await allMessages(testDb.db)).filter((m) => m.externalId === "wamid.twice")).toHaveLength(1);
   });
 
-  it("sends nothing when all models fail", async () => {
-    gemini.failingModels.add("gemini-3-flash-preview").add("gemini-3.5-flash-lite");
+  it("returns 200 and saves nothing for an unknown phone number id", async () => {
+    const response = await post(messageWith("wamid.unknown", "UNKNOWN"));
 
-    await post(textMessage);
-
-    await vi.waitFor(() =>
-      expect(console.error).toHaveBeenCalledWith(
-        "Failed to reply to wamid.1",
-        expect.anything(),
-      ),
-    );
-    expect(datafy.requests).toHaveLength(0);
-  });
-});
-
-describe("WhatsappService.sendText", () => {
-  it("does not expose the token in an error", async () => {
-    datafy.status = 401;
-
-    const error: Error = await WhatsappService.sendText({
-      token: "sk_test",
-      phoneNumberId: "PNID",
-      to: "1",
-      body: "a",
-    }).then(
-      () => expect.fail("sendText did not fail"),
-      (reason) => reason,
-    );
-
-    expect(error.message).toMatch(/^Datafy send failed: 401/);
-    expect(inspect(error)).not.toContain("sk_test");
+    expect(response.status).toBe(200);
+    expect((await allMessages(testDb.db)).filter((m) => m.externalId === "wamid.unknown")).toHaveLength(0);
+    expect(console.error).toHaveBeenCalledWith("No channel for phone number id UNKNOWN");
   });
 });

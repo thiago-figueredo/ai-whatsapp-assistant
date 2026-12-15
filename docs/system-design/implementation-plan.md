@@ -38,7 +38,7 @@ Source: handoff of 2026-12-15 (decisions 1-15). Each step ends with a review gat
 
 ## Step 4: Webhook saves messages
 - `POST /whatsapp/webhook`: verify the signature first (global secret), then find the channel by `phone_number_id`. Unknown channel: log and return 200.
-- Find or create the contact. Find the open conversation, or open a new one if the last message is older than 24 h (lazy check, close the old one with `endedAt`).
+- Find or create the contact. Find the latest conversation of the contact. Reuse it if its `lastMessageAt` is 24 h old or less. Else open a new one. A conversation has no end field.
 - Insert the customer message. A duplicate `externalId` is ignored (idempotent).
 - Set `processAt = now + 10 s` on the conversation.
 - The API no longer calls the LLM.

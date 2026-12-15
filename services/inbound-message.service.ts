@@ -1,0 +1,62 @@
+import type { UnitOfWork } from "../db/repositories/unit-of-work";
+import type { WhatsappEvent } from "../src/whatsapp/provider";
+
+const PROVIDER = "datafy";
+const CONVERSATION_IDLE_LIMIT_MS = 24 * 60 * 60 * 1000;
+const REPLY_DELAY_MS = 10_000;
+
+export type SaveResult = "saved" | "duplicate" | "unknown_channel" | "ignored";
+
+export class InboundMessageService {
+  constructor(private readonly unitOfWork: UnitOfWork) {}
+
+  async processEvents(events: WhatsappEvent[], now = new Date()) {
+    let saved = 0;
+    for (const event of events) {
+      const result = await this.saveEvent(event, now);
+      if (result === "saved") saved++;
+      if (result === "unknown_channel") {
+        console.error(`No channel for phone number id ${event.channelExternalId}`);
+      }
+    }
+    return saved;
+  }
+
+  saveEvent(event: WhatsappEvent, now = new Date()): Promise<SaveResult> {
+    if (event.sender !== "customer") return Promise.resolve("ignored");
+
+    return this.unitOfWork.run(async ({ channels, contacts, conversations, messages }) => {
+      const channelId = await channels.findId({
+        provider: PROVIDER,
+        externalId: event.channelExternalId,
+      });
+      if (!channelId) return "unknown_channel";
+
+      const key = { channelId, customerId: event.customerId };
+      await contacts.createIfMissing({ ...key, phone: event.fromPhone });
+      // The row lock makes two messages of one customer run one after the other.
+      const contact = await contacts.findForUpdate(key);
+
+      if (await messages.existsForContact(contact!.id, event.externalId)) return "duplicate";
+
+      const latest = await conversations.findLatest(contact!.id);
+      const isCurrent =
+        latest !== undefined && now.getTime() - latest.lastMessageAt.getTime() <= CONVERSATION_IDLE_LIMIT_MS;
+      const conversationId = isCurrent ? latest.id : await conversations.create(contact!.id, now);
+
+      await messages.insert({
+        conversationId,
+        externalId: event.externalId,
+        sender: "customer",
+        fromPhone: event.fromPhone,
+        toPhone: event.toPhone,
+        body: event.body,
+      });
+      await conversations.scheduleReply(conversationId, {
+        lastMessageAt: now,
+        processAt: new Date(now.getTime() + REPLY_DELAY_MS),
+      });
+      return "saved";
+    });
+  }
+}

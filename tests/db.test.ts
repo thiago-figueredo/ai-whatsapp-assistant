@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { channels, contacts, conversations, messages, workflows } from "../db/schema";
 import { createTestDb, uniqueViolation } from "./db.utils";
@@ -79,27 +79,16 @@ describe("unique rules", () => {
     const duplicate = buildMessage({ conversationId: first.id, externalId: message.externalId });
     expect(await uniqueViolation(testDb.db.insert(messages).values(duplicate))).toBe(UNIQUE_VIOLATION);
 
-    await testDb.db
-      .update(conversations)
-      .set({ endedAt: new Date() })
-      .where(eq(conversations.id, first.id));
     const second = await createConversation(testDb.db, { contactId: first.contactId });
     await expect(
       testDb.db.insert(messages).values({ ...duplicate, conversationId: second.id }),
     ).resolves.toBeDefined();
   });
 
-  it("allow only one open conversation for a contact", async () => {
-    const open = await createConversation(testDb.db);
-    expect(
-      await uniqueViolation(testDb.db.insert(conversations).values({ contactId: open.contactId })),
-    ).toBe(UNIQUE_VIOLATION);
-  });
-
-  it("allow a new conversation after the old one ended", async () => {
-    const ended = await createConversation(testDb.db, { endedAt: new Date() });
+  it("allow more than one conversation for a contact", async () => {
+    const first = await createConversation(testDb.db);
     await expect(
-      testDb.db.insert(conversations).values({ contactId: ended.contactId }),
+      testDb.db.insert(conversations).values({ contactId: first.contactId }),
     ).resolves.toBeDefined();
   });
 });

@@ -17,7 +17,8 @@ export type ReplyInput = PromptInput & {
 export type Generate = (args: { system: string; prompt: string }) => Promise<unknown>;
 
 // The caller injects the model call, so this service has no dependency on the AI SDK or the database.
-export async function generateAssistantReply(
+export class AssistantReplyService {
+  async generateReply(
   input: ReplyInput,
   generate: Generate,
 ): Promise<ConfigResult<AssistantOutput>> {
@@ -41,4 +42,5 @@ export async function generateAssistantReply(
     return { ok: false };
   }
   return output;
+}
 }

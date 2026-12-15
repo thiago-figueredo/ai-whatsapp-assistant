@@ -57,6 +57,13 @@
       "when": 1797331255761,
       "tag": "0007_create_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797336298075,
+      "tag": "0008_drop_conversations_ended_at",
+      "breakpoints": true
     }
   ]
 }

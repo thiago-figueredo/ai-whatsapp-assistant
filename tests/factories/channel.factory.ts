@@ -1,4 +1,4 @@
-import type { NewChannel } from "../../db/channels";
+import type { NewChannel } from "../../db/repositories/channel.repository";
 import type { Db } from "../../db/client";
 import { channels } from "../../db/schema";
 import { createBusiness } from "./business.factory";
