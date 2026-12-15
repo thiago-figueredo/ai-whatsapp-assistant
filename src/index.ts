@@ -3,6 +3,8 @@ import { db } from "../db/instance";
 import { env } from "../lib/env";
 import { UnitOfWork } from "../db/repositories/unit-of-work";
 import { InboundMessageService } from "../services/inbound-message.service";
+import { MessageStatusService } from "../services/message-status.service";
+import { WebhookService } from "../services/webhook.service";
 import { DatafyProvider } from "./whatsapp/datafy.provider";
 import { InvalidWebhookError } from "./whatsapp/provider";
 
@@ -11,7 +13,8 @@ const provider = new DatafyProvider({
   webhookSecret: env.WHATSAPP_WEBHOOK_SECRET,
 });
 
-const inboundMessages = new InboundMessageService(new UnitOfWork(db));
+const unitOfWork = new UnitOfWork(db);
+const webhooks = new WebhookService(new InboundMessageService(unitOfWork), new MessageStatusService(unitOfWork));
 
 export const app = new Elysia().post(
   "/whatsapp/webhook",
@@ -23,14 +26,16 @@ export const app = new Elysia().post(
     }
 
     let events;
+    let statuses;
     try {
       events = provider.parseWebhook(rawBody);
+      statuses = provider.parseStatuses(rawBody);
     } catch (error) {
       if (!(error instanceof InvalidWebhookError)) throw error;
       return status(400, { error: "Invalid webhook body" });
     }
 
-    const received = await inboundMessages.processEvents(events);
+    const received = await webhooks.process({ events, statuses });
 
     return { received };
   },

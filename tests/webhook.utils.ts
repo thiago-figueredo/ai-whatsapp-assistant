@@ -85,3 +85,19 @@ export function createFakeDatafy() {
 
   return fake;
 }
+
+export const statusEvent = (status: "sent" | "delivered" | "read" | "failed", id = "wamid.sent") =>
+  webhook({
+    metadata,
+    statuses: [
+      {
+        id,
+        status,
+        timestamp: "1789529602",
+        recipient_id: "5599",
+        ...(status === "failed"
+          ? { errors: [{ code: 131047, title: "Re-engagement message", error_data: { details: "window closed" } }] }
+          : {}),
+      },
+    ],
+  });

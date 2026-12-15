@@ -117,22 +117,43 @@ describe("ReplyWorkerService.processDue", () => {
     expect((await conversationRow(testDb.db, conversation.id)).processAt).toEqual(lateProcessAt);
   });
 
-  it("keeps the contact row locked from the send to the save", async () => {
-    const { contact, conversation } = await createDueConversation(testDb.db);
+  it("saves a pending bot message before the send and marks it sent after", async () => {
+    const { conversation, customerMessages } = await createDueConversation(testDb.db);
     const provider = new DatafyProvider({ baseUrl, webhookSecret: "x" });
-    let lockCode: unknown;
+    let during: Awaited<ReturnType<typeof messagesOf>> = [];
     vi.spyOn(provider, "sendText").mockImplementation(async () => {
-      lockCode = await testDb.client`select id from contacts where id = ${contact.id} for update nowait`.then(
-        () => "free",
-        (error: { code: string }) => error.code,
-      );
-      return { externalId: "wamid.locked" };
+      during = await messagesOf(testDb.db, conversation.id);
+      return { externalId: "wamid.after" };
     });
 
     await buildWorker(testDb.db, { baseUrl, generate: gemini.generate, provider }).processDue(NOW);
 
-    expect(lockCode).toBe("55P03");
-    expect((await messagesOf(testDb.db, conversation.id)).some((m) => m.externalId === "wamid.locked")).toBe(true);
+    const pending = during.find((m) => m.sender === "bot");
+    expect(pending).toMatchObject({ status: "pending", externalId: null, body: "We open at 9." });
+    expect(during.find((m) => m.id === customerMessages[0]!.id)!.answeredAt).toBeNull();
+    const bot = (await messagesOf(testDb.db, conversation.id)).find((m) => m.sender === "bot");
+    expect(bot).toMatchObject({ id: pending!.id, status: "sent", externalId: "wamid.after" });
+  });
+
+  it("does not send again when a pending bot message is left by a crash", async () => {
+    const { conversation, customerMessages } = await createDueConversation(testDb.db);
+    await createMessage(testDb.db, {
+      conversationId: conversation.id,
+      sender: "bot",
+      externalId: null,
+      status: "pending",
+      body: "left behind",
+    });
+
+    await worker().processDue(NOW);
+
+    expect(datafy.requests).toHaveLength(0);
+    expect(gemini.calls).toHaveLength(0);
+    const rows = await messagesOf(testDb.db, conversation.id);
+    expect(rows.find((m) => m.sender === "bot")!.status).toBe("unconfirmed");
+    expect(rows.find((m) => m.id === customerMessages[0]!.id)!.answeredAt).toEqual(NOW);
+    expect((await conversationRow(testDb.db, conversation.id)).processAt).toBeNull();
+    expect(console.error).toHaveBeenCalled();
   });
 
   describe("failures", () => {
@@ -177,7 +198,7 @@ describe("ReplyWorkerService.processDue", () => {
       expect((await conversationRow(testDb.db, conversation.id)).processAt).toEqual(after(30));
     });
 
-    it("does not send again when the send outcome is unknown", async () => {
+    it("keeps the bot message unconfirmed and does not send again when the send outcome is unknown", async () => {
       const { conversation } = await createDueConversation(testDb.db);
       const provider = new DatafyProvider({ baseUrl, webhookSecret: "x" });
       vi.spyOn(provider, "sendText").mockRejectedValue(new SendOutcomeUnknownError());
@@ -185,9 +206,60 @@ describe("ReplyWorkerService.processDue", () => {
       await buildWorker(testDb.db, { baseUrl, generate: gemini.generate, provider }).processDue(NOW);
 
       expect(datafy.requests).toHaveLength(0);
-      const [message] = await failedGroup(conversation.id);
-      expect(message!.failedAt).toEqual(NOW);
+      const rows = await messagesOf(testDb.db, conversation.id);
+      expect(rows.find((m) => m.sender === "bot")).toMatchObject({ status: "unconfirmed", externalId: null });
+      expect(rows.find((m) => m.sender === "customer")).toMatchObject({ answeredAt: NOW, failedAt: null });
       expect((await conversationRow(testDb.db, conversation.id)).processAt).toBeNull();
+      expect(console.error).toHaveBeenCalled();
+    });
+
+    it("removes the pending bot message when the send is refused", async () => {
+      const { conversation } = await createDueConversation(testDb.db);
+      datafy.status = 500;
+      await worker().processDue(NOW);
+      expect((await messagesOf(testDb.db, conversation.id)).some((m) => m.sender === "bot")).toBe(false);
+    });
+
+    it.each([
+      [400, { error: { code: 131047, message: "(#131047) Re-engagement" } }, "131047"],
+      [400, { error: { code: 131026, message: "(#131026) Undeliverable" } }, "131026"],
+      [400, { error: { code: 131049, message: "(#131049) Throttled" } }, "131049"],
+      [400, { error: { code: 100, message: "(#100) Invalid" } }, "100"],
+    ])("fails the group at once for a permanent error (%j)", async (status, body, code) => {
+      const { conversation } = await createDueConversation(testDb.db);
+      datafy.status = status;
+      datafy.responseBody = body;
+
+      await worker().processDue(NOW);
+
+      const [message] = await failedGroup(conversation.id);
+      expect(message).toMatchObject({ failedAt: NOW, errorCode: code, attempts: 0 });
+      expect((await conversationRow(testDb.db, conversation.id)).processAt).toBeNull();
+      expect((await messagesOf(testDb.db, conversation.id)).some((m) => m.sender === "bot")).toBe(false);
+      expect(console.error).toHaveBeenCalled();
+    });
+
+    it("waits the time that Datafy asks for after a rate limit", async () => {
+      const { conversation } = await createDueConversation(testDb.db);
+      datafy.status = 429;
+      datafy.responseBody = { statusCode: 429, message: "Rate limit excedido (60 req/min). Tente novamente em 90s." };
+
+      await worker().processDue(NOW);
+
+      expect((await conversationRow(testDb.db, conversation.id)).processAt).toEqual(after(90));
+      expect((await failedGroup(conversation.id))[0]).toMatchObject({ attempts: 1, failedAt: null });
+    });
+
+    it("holds the conversation without counting an attempt when the channel is blocked", async () => {
+      const { conversation } = await createDueConversation(testDb.db);
+      datafy.status = 402;
+      datafy.responseBody = { statusCode: 402, message: "Assinatura inativa." };
+
+      await worker().processDue(NOW);
+
+      expect((await conversationRow(testDb.db, conversation.id)).processAt).toEqual(after(600));
+      expect((await failedGroup(conversation.id))[0]).toMatchObject({ attempts: 0, failedAt: null });
+      expect(console.error).toHaveBeenCalled();
     });
 
     it("retries when the model output is invalid", async () => {

@@ -69,7 +69,7 @@ describe("InboundMessageService.saveEvent", () => {
     await service.saveEvent(second, later);
 
     const messagesOfCustomer = (await allMessages(testDb.db)).filter((m) =>
-      [first.externalId, second.externalId].includes(m.externalId),
+      [first.externalId, second.externalId].includes(m.externalId ?? ""),
     );
     const conversationIds = new Set(messagesOfCustomer.map((m) => m.conversationId));
     expect(conversationIds.size).toBe(1);

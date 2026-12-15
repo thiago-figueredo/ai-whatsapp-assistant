@@ -10,6 +10,13 @@ export type WhatsappEvent = {
   body: string;
 };
 
+export type WhatsappStatusEvent = {
+  channelExternalId: string;
+  externalId: string;
+  status: "sent" | "delivered" | "read" | "failed";
+  errorCode: string | null;
+};
+
 export type SendTextProps = {
   phoneNumberId: string;
   token: string;
@@ -25,6 +32,7 @@ export type VerifySignatureProps = {
 export interface WhatsappProvider {
   verifySignature(props: VerifySignatureProps): boolean;
   parseWebhook(rawBody: string): WhatsappEvent[];
+  parseStatuses(rawBody: string): WhatsappStatusEvent[];
   sendText(props: SendTextProps): Promise<{ externalId: string }>;
 }
 

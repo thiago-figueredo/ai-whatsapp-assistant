@@ -64,6 +64,13 @@
       "when": 1797336298075,
       "tag": "0008_drop_conversations_ended_at",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797369901320,
+      "tag": "0009_add_message_delivery_status",
+      "breakpoints": true
     }
   ]
 }
