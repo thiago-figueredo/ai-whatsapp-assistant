@@ -1,8 +1,8 @@
 import { inspect } from "node:util";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { insertChannel } from "../db/channels";
-import { businesses } from "../db/schema";
 import { createTestDb } from "./db.utils";
+import { buildNewChannel, createBusiness } from "./factories";
 import {
   createFakeDatafy,
   createFakeGemini,
@@ -27,30 +27,17 @@ let WhatsappService: (typeof import("../services/whatsapp-service"))["WhatsappSe
 beforeAll(async () => {
   const datafyUrl = await datafy.listen();
   testDb = await createTestDb();
-  const databaseUrl = new URL(process.env.TEST_DATABASE_URL ?? "postgres://app:app@localhost:5432/app");
-  databaseUrl.pathname = `/${testDb.client.options.database}`;
-  const [business] = await testDb.db
-    .insert(businesses)
-    .values({
-      name: "Business",
-      email: "webhook@example.com",
-      summary: "We sell things.",
-      services: ["A"],
-      assistant: { language: "en", guardrails: [] },
-    })
-    .returning();
-  await insertChannel(testDb.db, ENCRYPTION_KEY, {
-    businessId: business!.id,
-    provider: "datafy",
-    externalId: "PNID",
-    phoneNumber: "5511",
-    providerToken: "sk_test",
-  });
+  const business = await createBusiness(testDb.db);
+  await insertChannel(
+    testDb.db,
+    ENCRYPTION_KEY,
+    buildNewChannel({ businessId: business.id, externalId: "PNID", phoneNumber: "5511", providerToken: "sk_test" }),
+  );
 
   // Set all variables, so that no value from a local .env file is used.
   vi.stubEnv("WHATSAPP_WEBHOOK_SECRET", SECRET);
   vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "fake");
-  vi.stubEnv("DATABASE_URL", databaseUrl.toString());
+  vi.stubEnv("DATABASE_URL", testDb.url);
   vi.stubEnv("CREDENTIALS_ENCRYPTION_KEY", ENCRYPTION_KEY);
   vi.stubEnv("DATAFY_BASE_URL", datafyUrl);
   vi.stubEnv("PORT", "3000");
