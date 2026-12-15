@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step 4: webhook saves messages</title>
+<style>
+  :root {
+    --bg: #fafaf7; --ink: #1d2327; --muted: #5d6a72; --line: #d9ddd8;
+    --card: #ffffff; --accent: #1f6f5c; --accent-soft: #e3f1ed;
+    --warn: #8a5a00; --warn-soft: #fbf1dc; --code: #f1f2ee; --head2: #5b6f8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181a; --ink: #e6e9e7; --muted: #9aa7ad; --line: #2c3438;
+      --card: #1b2023; --accent: #5fc2a8; --accent-soft: #19332c;
+      --warn: #e5b659; --warn-soft: #33290f; --code: #23292c; --head2: #7a8fae;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); padding-bottom: 72px;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .page { display: none; max-width: 920px; margin: 0 auto; padding: 40px 24px 32px; }
+  .page.active { display: block; }
+  .kicker { color: var(--accent); font-size: 0.8rem; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; margin: 0 0 6px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px;
+    font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre code { background: none; padding: 0; }
+  .goal { background: var(--accent-soft); border-left: 4px solid var(--accent);
+    padding: 14px 18px; border-radius: 6px; }
+  .goal b { color: var(--accent); }
+  .note { background: var(--warn-soft); border-left: 4px solid var(--warn);
+    padding: 12px 16px; border-radius: 6px; margin-top: 16px; }
+  .note b { color: var(--warn); }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--code); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  svg { width: 100%; height: auto; display: block; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  svg text { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink); }
+  svg .title { font-weight: 700; font-size: 13.5px; fill: #fff; }
+  svg .dim, svg .legend { fill: var(--muted); }
+  svg .legend { font-size: 12px; }
+  svg .type { fill: var(--muted); text-anchor: end; }
+  svg .key { fill: var(--accent); font-weight: 700; }
+  svg .rel { fill: var(--accent); font-weight: 700; font-size: 12px; }
+  svg .group { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .edge-soft { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .head { fill: var(--accent); }
+  svg .head2 { fill: var(--head2); }
+  svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .comment { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 12px 0 0; }
+  .comment p { margin: 6px 0; }
+  .comment b { color: var(--accent); }
+  .ok::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+  ul.checks { list-style: none; padding-left: 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem; }
+  .arrow { color: var(--muted); }
+  ul { padding-left: 22px; } li { margin: 5px 0; }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--warn-soft); color: var(--warn); vertical-align: middle; margin-left: 8px; }
+  .two { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .next-page { display: block; margin-top: 48px; padding: 16px 20px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer; }
+  .next-page small { display: block; color: var(--muted); }
+  .next-page strong { color: var(--accent); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: var(--card); border-top: 1px solid var(--line); }
+  nav button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); cursor: pointer; }
+  nav button:disabled { opacity: 0.4; cursor: default; }
+  .bar { flex: 1; height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  #menu { position: fixed; left: 0; top: 0; bottom: 56px; width: min(380px, 90%); overflow-y: auto;
+    background: var(--card); border-right: 1px solid var(--line); padding: 16px 0; display: none; z-index: 5; }
+  #menu.open { display: block; }
+  #menu h3 { margin: 14px 20px 4px; font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+  #menu a { display: block; padding: 4px 20px; color: var(--ink); text-decoration: none; font-size: 0.92rem; cursor: pointer; }
+  #menu a:hover, #menu a.current { background: var(--accent-soft); }
+  #count { color: var(--muted); min-width: 64px; text-align: right; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<!-- One article with class page for each explanation. -->
+<article class="page active" data-title="Step 4: webhook saves messages">
+<h1>Step 4: webhook saves messages</h1>
+<p class="sub">Branch <code>feature/step-4-webhook-saves-messages</code> · ready for review · 2026-12-15</p>
+<div class="goal"><b>Goal.</b> The webhook only saves customer messages. It does not call the LLM. Each saved message sets a reply time 10 s ahead, so the Step 6 worker can pick it up.</div>
+
+<h2>How it works</h2>
+<div class="flow">
+<div class="step">verify signature</div><span class="arrow">→</span>
+<div class="step">parse events</div><span class="arrow">→</span>
+<div class="step">find channel</div><span class="arrow">→</span>
+<div class="step">find or create contact</div><span class="arrow">→</span>
+<div class="step">skip duplicate</div><span class="arrow">→</span>
+<div class="step">find or open conversation</div><span class="arrow">→</span>
+<div class="step">insert message, set processAt</div>
+</div>
+<div class="grid">
+<div class="card"><h3>Handler</h3><p><code>src/index.ts</code> uses <code>DatafyProvider</code>. A bad signature gives 401. A body that is not a webhook gives 400. The answer is <code>{received: n}</code>, where n counts saved messages.</p></div>
+<div class="card"><h3>Service</h3><p><code>saveInboundEvent</code> in <code>services/inbound-message.service.ts</code> runs in one transaction. It returns <code>saved</code>, <code>duplicate</code>, <code>unknown_channel</code> or <code>ignored</code>.</p></div>
+<div class="card"><h3>Removed</h3><p><code>message-service.ts</code>, <code>whatsapp-service.ts</code> and the old webhook schema. The LLM call is gone from the API.</p></div>
+</div>
+
+<h2>Tables this step writes</h2>
+<p>The service reads <code>channels</code>. It writes <code>contacts</code>, <code>conversations</code> and <code>messages</code>. No schema change.</p>
+<svg viewBox="0 0 900 470" role="img" aria-label="Tables">
+<defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5d6a72"/></marker></defs>
+<rect class="box" x="20" y="20" width="250" height="90" rx="8"/><rect class="head2" x="20" y="20" width="250" height="28" rx="8"/><text class="title" x="32" y="39">channels (read only)</text>
+<text x="32" y="68">id</text><text class="key" x="150" y="68">PK</text><text class="type" x="258" y="68">uuid</text>
+<text x="32" y="86">provider, externalId</text><text class="type" x="258" y="86">text, text</text>
+<text x="32" y="102" class="dim">other columns not used here</text>
+
+<rect class="box" x="20" y="150" width="270" height="215" rx="8"/><rect class="head" x="20" y="150" width="270" height="28" rx="8"/><text class="title" x="32" y="169">contacts</text>
+<text x="32" y="198">id</text><text class="key" x="150" y="198">PK</text><text class="type" x="278" y="198">uuid</text>
+<text x="32" y="216">channelId</text><text class="key" x="150" y="216">FK UQ</text><text class="type" x="278" y="216">uuid</text>
+<text x="32" y="234">customerId</text><text class="key" x="150" y="234">UQ</text><text class="type" x="278" y="234">text</text>
+<text x="32" y="252">name</text><text class="type" x="278" y="252">text?</text>
+<text x="32" y="270">phone</text><text class="type" x="278" y="270">text?</text>
+<text x="32" y="288">humanTakeoverAt</text><text class="type" x="278" y="288">timestamptz?</text>
+<text x="32" y="306">createdAt, updatedAt</text><text class="type" x="278" y="306">timestamptz</text>
+<text class="dim" x="32" y="340">UNIQUE (channelId, customerId)</text>
+
+<rect class="box" x="330" y="150" width="270" height="260" rx="8"/><rect class="head" x="330" y="150" width="270" height="28" rx="8"/><text class="title" x="342" y="169">conversations</text>
+<text x="342" y="198">id</text><text class="key" x="450" y="198">PK</text><text class="type" x="588" y="198">uuid</text>
+<text x="342" y="216">contactId</text><text class="key" x="450" y="216">FK</text><text class="type" x="588" y="216">uuid</text>
+<text x="342" y="234">workflowId</text><text class="key" x="450" y="234">FK</text><text class="type" x="588" y="234">uuid?</text>
+<text x="342" y="252">collectedData</text><text class="type" x="588" y="252">jsonb</text>
+<text x="342" y="270">processAt</text><text class="type" x="588" y="270">timestamptz?</text>
+<text x="342" y="288">lastMessageAt</text><text class="type" x="588" y="288">timestamptz</text>
+<text x="342" y="306">endedAt</text><text class="type" x="588" y="306">timestamptz?</text>
+<text x="342" y="324">createdAt, updatedAt</text><text class="type" x="588" y="324">timestamptz</text>
+<text class="dim" x="342" y="358">UNIQUE (contactId) WHERE endedAt IS NULL</text>
+
+<rect class="box" x="640" y="150" width="245" height="300" rx="8"/><rect class="head" x="640" y="150" width="245" height="28" rx="8"/><text class="title" x="652" y="169">messages</text>
+<text x="652" y="198">id</text><text class="key" x="740" y="198">PK</text><text class="type" x="873" y="198">uuid</text>
+<text x="652" y="216">conversationId</text><text class="key" x="770" y="216">FK UQ</text><text class="type" x="873" y="216">uuid</text>
+<text x="652" y="234">externalId</text><text class="key" x="770" y="234">UQ</text><text class="type" x="873" y="234">text</text>
+<text x="652" y="252">sender</text><text class="type" x="873" y="252">enum</text>
+<text x="652" y="270">fromPhone</text><text class="type" x="873" y="270">text?</text>
+<text x="652" y="288">toPhone</text><text class="type" x="873" y="288">text?</text>
+<text x="652" y="306">body</text><text class="type" x="873" y="306">text</text>
+<text x="652" y="324">answeredAt, failedAt</text><text class="type" x="873" y="324">timestamptz?</text>
+<text x="652" y="342">attempts</text><text class="type" x="873" y="342">integer</text>
+<text x="652" y="360">createdAt, updatedAt</text><text class="type" x="873" y="360">timestamptz</text>
+<text class="dim" x="652" y="394">UNIQUE (conversationId, externalId)</text>
+
+<path class="edge" d="M150 150V110" marker-end="url(#a4)"/><text class="rel" x="156" y="135">N</text><text class="rel" x="156" y="124">1</text>
+<path class="edge" d="M330 260H290" marker-end="url(#a4)"/><text class="rel" x="296" y="252">N</text>
+<path class="edge" d="M640 260H600" marker-end="url(#a4)"/><text class="rel" x="606" y="252">N</text>
+<text class="legend" x="20" y="455">Arrows go from child to parent. N = many, 1 = one. Grey header = read only. Green = written.</text>
+</svg>
+<div class="comment"><p><b>Lock</b> The contact row is locked with <code>FOR UPDATE</code>. Two messages of one customer run one after the other.</p><p><b>Unique index</b> The database allows one open conversation for each contact. A bug cannot open two.</p><p><b>Not shown</b> <code>workflows</code> (target of <code>workflowId</code>) is not touched in this step.</p></div>
+
+<h2>Choices worth knowing</h2>
+<table><tr><th>Choice</th><th>Why</th></tr>
+<tr><td>Duplicate check looks at all conversations of the contact</td><td>A late redelivery after a close must not open a new conversation.</td></tr>
+<tr><td>A conversation closes lazily, when a new message comes more than 24 h after <code>lastMessageAt</code></td><td>No timer is needed. The old one gets <code>endedAt = now</code> and <code>processAt = null</code>.</td></tr>
+<tr><td>The channel lookup does not decrypt the token</td><td>The webhook does not need the token. It stays encrypted.</td></tr>
+<tr><td>Team echoes return <code>ignored</code></td><td>Step 5 owns echo handling.</td></tr>
+<tr><td>Unknown channel: log and return 200</td><td>Matches the plan. Datafy must not retry.</td></tr>
+<tr><td>The handler saves events one after the other and waits</td><td>Saving is fast. The old flow had to avoid waiting on the LLM, which is gone.</td></tr>
+</table>
+
+<h2>Test cases</h2>
+<h3>Acceptance criteria</h3>
+<table><tr><th>Criterion (Step 4 plan)</th><th>Proved by</th></tr>
+<tr><td>Duplicate delivery is ignored</td><td>ignores a duplicate delivery; ... after the conversation was closed; webhook "saves a duplicate delivery once"</td></tr>
+<tr><td>New conversation after 24 h</td><td>closes the old conversation and opens a new one after 24 hours</td></tr>
+<tr><td>A second message moves <code>processAt</code></td><td>moves processAt when a second message arrives</td></tr>
+<tr><td>Bad signature gives 401</td><td>webhook "rejects ... with 401" (3 cases) and "without a signature"</td></tr>
+<tr><td>Unknown channel: log, 200</td><td>webhook "returns 200 and saves nothing for an unknown phone number id"</td></tr>
+</table>
+<h3><code>tests/inbound-message.service.test.ts</code> (11 tests)</h3>
+<table><tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr>
+<tr><td>saves the message of a new customer...</td><td>New contact, open conversation and message with phones and body.</td><td>The basic path.</td></tr>
+<tr><td>sets processAt 10 seconds after the message</td><td><code>processAt = now + 10 s</code>, <code>lastMessageAt = now</code>.</td><td>The worker reads these fields.</td></tr>
+<tr><td>moves processAt when a second message arrives</td><td>Same conversation, <code>processAt</code> moves 10 s after the later message.</td><td>Groups messages that come together.</td></tr>
+<tr><td>ignores a duplicate delivery</td><td>Result <code>duplicate</code>, one row, <code>processAt</code> unchanged.</td><td>Datafy can send twice.</td></tr>
+<tr><td>ignores a duplicate that arrives after the conversation was closed</td><td>Old message, redelivered after a new conversation exists, is a duplicate.</td><td>Stops a late retry from opening a conversation.</td></tr>
+<tr><td>keeps the open conversation when ... newer than 24 hours</td><td>23 h old conversation is reused and not ended.</td><td>Boundary of the rule.</td></tr>
+<tr><td>closes the old conversation and opens a new one after 24 hours</td><td>25 h old: <code>endedAt</code> set, new open conversation.</td><td>Lazy close rule.</td></tr>
+<tr><td>uses one contact for two messages...</td><td>One contact row.</td><td>Unique key use.</td></tr>
+<tr><td>saves two simultaneous first messages in one conversation</td><td>3 parallel saves: 3 messages, 1 conversation.</td><td>Guards the row lock and the unique index.</td></tr>
+<tr><td>returns unknown_channel and saves nothing...</td><td>No rows written.</td><td>Unknown number must not create data.</td></tr>
+<tr><td>does not save a team echo</td><td>Result <code>ignored</code>.</td><td>Echo is Step 5.</td></tr>
+</table>
+<h3><code>tests/webhook.test.ts</code> (11 cases in 8 blocks)</h3>
+<table><tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr>
+<tr><td>rejects a wrong secret / old timestamp / changed body</td><td>401 and no new message.</td><td>Only Datafy may write.</td></tr>
+<tr><td>rejects a request without a signature</td><td>401.</td><td>Missing headers.</td></tr>
+<tr><td>returns 400 for text that is not JSON / not a webhook</td><td>400.</td><td>Bad bodies.</td></tr>
+<tr><td>ignores a status event / account event</td><td><code>{received: 0}</code>.</td><td>These events carry no message.</td></tr>
+<tr><td>saves a text message and sets processAt</td><td>Row saved, <code>processAt</code> set.</td><td>End to end through HTTP.</td></tr>
+<tr><td>saves a duplicate delivery once</td><td>Second call returns 0, one row.</td><td>Idempotent through HTTP.</td></tr>
+<tr><td>returns 200 and saves nothing for an unknown phone number id</td><td>200, no row, error logged.</td><td>Plan rule.</td></tr>
+</table>
+<div class="comment"><p><b>Build</b> Each test file makes its own Postgres database with the factories. Time comes from a <code>now</code> argument, so no fake clock is needed. Helpers are in <code>tests/inbound-message.utils.ts</code>.</p><p><b>Cannot catch</b> Real Datafy payloads. Row-lock behavior on a very busy database.</p></div>
+<h3>Gaps</h3>
+<ul><li>No test for a message with a non-text type. The adapter tests cover the <code>[image]</code> marker.</li><li>Phone of an existing contact is not updated. Not tested and not built.</li><li>I wrote the tests and code together and did not run a separate red step.</li></ul>
+<h3>Result</h3>
+<p><code>bun run test</code>: 10 files, 104 tests passed. <code>tsc --noEmit</code>: no errors.</p>
+
+<h2>Open points</h2>
+<div class="note"><b>Choice for review</b><span class="tag">OPEN DECISION</span> The closed conversation gets <code>endedAt = now</code>. It could use its <code>lastMessageAt</code>. Tell me if you want that.</div>
+</article>
+
+
+<div id="menu" role="dialog" aria-label="Contents"></div>
+<nav>
+  <button type="button" id="toc">☰ Contents</button>
+  <button type="button" id="prev">← Back</button>
+  <button type="button" id="next">Next →</button>
+  <div class="bar"><i id="fill"></i></div>
+  <span id="count"></span>
+</nav>
+
+<script>
+  const pages = [...document.querySelectorAll('.page')]
+  const fill = document.getElementById('fill')
+  const count = document.getElementById('count')
+  const prev = document.getElementById('prev')
+  const next = document.getElementById('next')
+  const menu = document.getElementById('menu')
+  const links = []
+  let index = 0
+  let lastGroup = null
+
+  for (const [i, page] of pages.entries()) {
+    const group = page.dataset.group || ''
+    if (group && group !== lastGroup) {
+      const heading = document.createElement('h3')
+      heading.textContent = group
+      menu.append(heading)
+      lastGroup = group
+    }
+    if (group) {
+      const kicker = document.createElement('p')
+      kicker.className = 'kicker'
+      kicker.textContent = group
+      page.prepend(kicker)
+    }
+    const title = page.dataset.title || page.querySelector('h1, h2')?.textContent || `Page ${i + 1}`
+    const link = document.createElement('a')
+    link.textContent = title
+    link.onclick = () => { menu.classList.remove('open'); show(i) }
+    menu.append(link)
+    links.push(link)
+    const following = pages[i + 1]
+    if (following) {
+      const more = document.createElement('a')
+      more.className = 'next-page'
+      const label = document.createElement('small')
+      label.textContent = 'Next explanation'
+      const name = document.createElement('strong')
+      name.textContent = `${following.dataset.title || following.querySelector('h1, h2')?.textContent} →`
+      more.append(label, name)
+      more.onclick = () => show(i + 1)
+      page.append(more)
+    }
+  }
+
+  const groupStarts = pages.flatMap((page, i) =>
+    i === 0 || page.dataset.group !== pages[i - 1].dataset.group ? [i] : [])
+
+  function jumpGroup(direction) {
+    const current = groupStarts.filter((start) => start <= index).length - 1
+    const target = direction > 0 ? current + 1 : (index > groupStarts[current] ? current : current - 1)
+    show(groupStarts[Math.max(0, Math.min(groupStarts.length - 1, target))])
+  }
+
+  function show(n) {
+    index = Math.max(0, Math.min(pages.length - 1, n))
+    for (const [i, page] of pages.entries()) page.classList.toggle('active', i === index)
+    window.scrollTo(0, 0)
+    fill.style.width = `${((index + 1) / pages.length) * 100}%`
+    count.textContent = `${index + 1} / ${pages.length}`
+    for (const [i, link] of links.entries()) link.classList.toggle('current', i === index)
+    prev.disabled = index === 0
+    next.disabled = index === pages.length - 1
+    history.replaceState(null, '', `#${index + 1}`)
+  }
+
+  document.getElementById('toc').onclick = () => menu.classList.toggle('open')
+  prev.onclick = () => show(index - 1)
+  next.onclick = () => show(index + 1)
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key === 'ArrowRight') { event.preventDefault(); event.shiftKey ? jumpGroup(1) : show(index + 1) }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); event.shiftKey ? jumpGroup(-1) : show(index - 1) }
+    if (event.key === 'm') menu.classList.toggle('open')
+    if (event.key === 'Escape') menu.classList.remove('open')
+  })
+  show((Number.parseInt(location.hash.slice(1), 10) || 1) - 1)
+</script>
+</body>
+</html>
