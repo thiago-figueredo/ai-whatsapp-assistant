@@ -6,8 +6,6 @@ import type { Intent } from "../schemas/intent-schema";
 
 export const SECRET = "whsec_test";
 
-// ---- Fixtures ----
-
 export const intent: Intent = {
   intencao_principal: "saudacao",
   intencoes: ["saudacao"],
@@ -33,7 +31,14 @@ export const textMessage = webhook({
   messages: [{ from: "5599", id: "wamid.1", type: "text", text: { body: "oi" } }],
 });
 
-// ---- Signed request ----
+export const businessPhone = "5511000";
+
+export const echoMessage = webhook({
+  metadata: { display_phone_number: businessPhone, phone_number_id: "PNID" },
+  message_echoes: [
+    { from: businessPhone, to: "5599", id: "wamid.echo", type: "text", text: { body: "ola, aqui e a equipe" } },
+  ],
+});
 
 export type PostOptions = { secret?: string; ageSeconds?: number; sentBody?: string };
 
@@ -56,10 +61,10 @@ export function signedRequest(payload: unknown, options: PostOptions = {}) {
   });
 }
 
-// ---- Fake Datafy server, so that no test sends a real WhatsApp message ----
-
 export function createFakeDatafy() {
   const requests: { path?: string; authorization?: string; body: string }[] = [];
+  const sentWamid = "wamid.sent";
+  const defaultResponse = () => ({ messages: [{ id: sentWamid }] });
 
   const server = createServer((request, response) => {
     let body = "";
@@ -71,14 +76,15 @@ export function createFakeDatafy() {
         body,
       });
       response.writeHead(fake.status, { "content-type": "application/json" });
-      response.end("{}");
+      response.end(JSON.stringify(fake.responseBody));
     });
   });
 
   const fake = {
     requests,
+    sentWamid,
     status: 200,
-    /** Starts the server and returns its base URL. */
+    responseBody: defaultResponse() as unknown,
     async listen() {
       await new Promise<void>((resolve) => server.listen(0, resolve));
       const { port } = server.address() as AddressInfo;
@@ -88,20 +94,18 @@ export function createFakeDatafy() {
     reset() {
       requests.length = 0;
       fake.status = 200;
+      fake.responseBody = defaultResponse();
     },
   };
 
   return fake;
 }
 
-// ---- Fake Gemini. axios does not use fetch, so this stub affects only the AI SDK ----
-
 export function createFakeGemini() {
   const failingModels = new Set<string>();
 
   const fetch = vi.fn(async (url: string | URL | Request) => {
     if ([...failingModels].some((model) => String(url).includes(`/${model}:`))) {
-      // 400 is not retried, so the test does not wait for the backoff.
       return Response.json({ error: { code: 400, message: "broken", status: "X" } }, { status: 400 });
     }
 
