@@ -8,6 +8,7 @@ import {
   allConversations,
   allMessages,
   buildWhatsappEvent,
+  contactById,
   conversationOf,
   HOUR_MS,
 } from "./inbound-message.utils";
@@ -175,17 +176,97 @@ describe("InboundMessageService.saveEvent", () => {
     expect(message!.conversationId).toBe(latest.id);
   });
 
-  it("does not save a team echo", async () => {
+  it("saves a team echo as a team message and starts the human stage", async () => {
     const channel = await createChannel(testDb.db);
-    const event = buildWhatsappEvent({ channelExternalId: channel.externalId, sender: "team" });
+    const contact = await createContact(testDb.db, { channelId: channel.id });
+    const echo = buildWhatsappEvent({
+      channelExternalId: channel.externalId,
+      sender: "team",
+      customerId: contact.customerId,
+    });
 
-    expect(await service.saveEvent(event, NOW)).toBe("ignored");
-    expect((await allMessages(testDb.db)).filter((m) => m.externalId === event.externalId)).toHaveLength(0);
+    expect(await service.saveEvent(echo, NOW)).toBe("saved");
+
+    const [message] = (await allMessages(testDb.db)).filter((m) => m.externalId === echo.externalId);
+    expect(message).toMatchObject({ sender: "team", body: echo.body });
+    expect((await contactById(testDb.db, contact.id)).humanTakeoverAt).toEqual(NOW);
+  });
+
+  it("does not schedule a reply for a team echo", async () => {
+    const channel = await createChannel(testDb.db);
+    const echo = buildWhatsappEvent({ channelExternalId: channel.externalId, sender: "team" });
+
+    await service.saveEvent(echo, NOW);
+
+    const [message] = (await allMessages(testDb.db)).filter((m) => m.externalId === echo.externalId);
+    expect((await conversationOf(testDb.db, message!.conversationId)).processAt).toBeNull();
+  });
+
+  it("keeps the first takeover time when the team writes again", async () => {
+    const channel = await createChannel(testDb.db);
+    const taken = hoursBefore(3);
+    const contact = await createContact(testDb.db, { channelId: channel.id, humanTakeoverAt: taken });
+    const echo = buildWhatsappEvent({
+      channelExternalId: channel.externalId,
+      sender: "team",
+      customerId: contact.customerId,
+    });
+
+    await service.saveEvent(echo, NOW);
+
+    expect((await contactById(testDb.db, contact.id)).humanTakeoverAt).toEqual(taken);
+  });
+
+  it("ignores the echo of a message the bot sent", async () => {
+    const channel = await createChannel(testDb.db);
+    const contact = await createContact(testDb.db, { channelId: channel.id });
+    const conversation = await createConversation(testDb.db, { contactId: contact.id, lastMessageAt: NOW });
+    const sent = await createMessage(testDb.db, { conversationId: conversation.id, sender: "bot" });
+    const echo = buildWhatsappEvent({
+      channelExternalId: channel.externalId,
+      sender: "team",
+      customerId: contact.customerId,
+      externalId: sent.externalId!,
+    });
+
+    expect(await service.saveEvent(echo, NOW)).toBe("duplicate");
+
+    expect((await contactById(testDb.db, contact.id)).humanTakeoverAt).toBeNull();
+    expect((await allMessages(testDb.db)).filter((m) => m.externalId === sent.externalId)).toHaveLength(1);
+  });
+
+  it("creates the contact from the echo phone when the customer is new", async () => {
+    const channel = await createChannel(testDb.db);
+    const echo = buildWhatsappEvent({
+      channelExternalId: channel.externalId,
+      sender: "team",
+      customerId: "echo-first",
+      fromPhone: "5511",
+      toPhone: "5599",
+    });
+
+    await service.saveEvent(echo, NOW);
+
+    const [contact] = (await allContacts(testDb.db)).filter((c) => c.customerId === "echo-first");
+    expect(contact).toMatchObject({ phone: "5599", humanTakeoverAt: NOW });
+  });
+
+  it("keeps the human stage in a new conversation after 24 hours", async () => {
+    const channel = await createChannel(testDb.db);
+    const taken = hoursBefore(40);
+    const contact = await createContact(testDb.db, { channelId: channel.id, humanTakeoverAt: taken });
+    await createConversation(testDb.db, { contactId: contact.id, lastMessageAt: hoursBefore(30) });
+    const event = buildWhatsappEvent({ channelExternalId: channel.externalId, customerId: contact.customerId });
+
+    await service.saveEvent(event, NOW);
+
+    expect(await conversationsOf(contact.id)).toHaveLength(2);
+    expect((await contactById(testDb.db, contact.id)).humanTakeoverAt).toEqual(taken);
   });
 });
 
 describe("InboundMessageService.processEvents", () => {
-  it("counts only the saved messages", async () => {
+  it("counts the saved customer and team messages", async () => {
     const channel = await createChannel(testDb.db);
     const first = buildWhatsappEvent({ channelExternalId: channel.externalId });
     const echo = buildWhatsappEvent({ channelExternalId: channel.externalId, sender: "team" });
@@ -194,7 +275,7 @@ describe("InboundMessageService.processEvents", () => {
 
     const saved = await service.processEvents([first, first, echo, unknown], NOW);
 
-    expect(saved).toBe(1);
+    expect(saved).toBe(2);
     expect(error).toHaveBeenCalledWith("No channel for phone number id UNKNOWN");
     error.mockRestore();
   });

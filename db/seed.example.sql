@@ -1,6 +1,6 @@
 -- Run: psql "$DATABASE_URL" -v key="$CREDENTIALS_ENCRYPTION_KEY" -v token="$DATAFY_TOKEN" -f db/seed.example.sql
 WITH b AS (
-  INSERT INTO businesses (name, email, summary, services, assistant)
+  INSERT INTO businesses (name, email, summary, services, ai_assistant)
   VALUES (
     'Example Solar',
     'team@example.com',

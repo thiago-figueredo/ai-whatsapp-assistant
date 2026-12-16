@@ -1,9 +1,18 @@
-import type { ClaimedConversation, GroupMessage } from "../db/repositories/reply-queue.repository";
+import type {
+  ClaimedConversation,
+  GroupMessage,
+} from "../db/repositories/reply-queue.repository";
 import type { UnitOfWork } from "../db/repositories/unit-of-work";
-import type { PromptInput } from "../prompts/generic-assistant.prompt";
-import { SendOutcomeUnknownError, type WhatsappProvider } from "../src/whatsapp/provider";
+import type { PromptInput } from "../prompts/generic-ai-assistant.prompt";
+import {
+  SendOutcomeUnknownError,
+  type WhatsappProvider,
+} from "../src/whatsapp/provider";
 import { SendFailedError } from "../src/whatsapp/send-error";
-import { AssistantReplyService, type Generate } from "./assistant-reply.service";
+import {
+  AIAssistantReplyService,
+  type Generate,
+} from "./ai-assistant-reply.service";
 
 const LEASE_MS = 5 * 60 * 1000;
 const CLAIM_LIMIT = 10;
@@ -23,18 +32,28 @@ type Dependencies = {
 };
 
 export class ReplyWorkerService {
-  private readonly assistant = new AssistantReplyService();
+  private readonly aiAssistant = new AIAssistantReplyService();
 
   constructor(private readonly deps: Dependencies) {}
 
-  async processDue(now = new Date()) {
-    const claimed = await this.deps.unitOfWork.run(({ replyQueue }) =>
-      replyQueue.claimDue({ now, leaseMs: LEASE_MS, limit: CLAIM_LIMIT }),
-    );
-    for (const conversation of claimed) {
-      await this.process(conversation, now);
+  async processDue(now?: Date) {
+    const clock = () => now ?? new Date();
+    let processed = 0;
+    while (processed < CLAIM_LIMIT) {
+      const conversation = await this.claimNext(clock());
+      if (!conversation) break;
+      await this.process(conversation, clock());
+      processed++;
     }
-    return claimed.length;
+    return processed;
+  }
+
+  // One claim at a time, so a lease never runs out while its conversation waits behind others.
+  private async claimNext(now: Date) {
+    const [claimed] = await this.deps.unitOfWork.run(({ replyQueue }) =>
+      replyQueue.claimDueConversations({ now, leaseMs: LEASE_MS, limit: 1 }),
+    );
+    return claimed;
   }
 
   private async process(conversation: ClaimedConversation, now: Date) {
@@ -43,7 +62,8 @@ export class ReplyWorkerService {
     );
     if (group.length === 0) return this.release(conversation);
     if (await this.recoverInterruptedSend(conversation, group, now)) return;
-    if (conversation.contact.humanTakeoverAt) return this.skipForHuman(conversation, group, now);
+    if (conversation.contact.humanTakeoverAt)
+      return this.closeGroup(conversation, group, now);
 
     let reply: string;
     try {
@@ -55,29 +75,46 @@ export class ReplyWorkerService {
     try {
       await this.sendAndSave(conversation, group, reply, now);
     } catch (error) {
-      if (error instanceof SendFailedError) return this.handleSendFailure(conversation, group, error, now);
+      if (error instanceof SendFailedError)
+        return this.handleSendFailure(conversation, group, error, now);
       return this.retryLater(conversation, group, error, now);
     }
   }
 
-  private async recoverInterruptedSend(conversation: ClaimedConversation, group: GroupMessage[], now: Date) {
-    const pending = await this.deps.unitOfWork.run(({ outbox }) => outbox.pendingIds(conversation.id));
+  private async recoverInterruptedSend(
+    conversation: ClaimedConversation,
+    group: GroupMessage[],
+    now: Date,
+  ) {
+    const pending = await this.deps.unitOfWork.run(({ outbox }) =>
+      outbox.pendingIds(conversation.id),
+    );
     if (pending.length === 0) return false;
 
-    console.error(`Conversation ${conversation.id} has a reply with unknown send outcome. Check it by hand.`);
+    console.error(
+      `Conversation ${conversation.id} has a reply with unknown send outcome. Check it by hand.`,
+    );
     await this.deps.unitOfWork.run(async ({ outbox, replyQueue }) => {
       await outbox.markUnconfirmed(pending);
-      await replyQueue.markAnswered(ids(group), now);
-      await replyQueue.release(conversation.id, conversation.lease);
+      await replyQueue.markMessagesAnswered(ids(group), now);
+      await replyQueue.releaseConversation(conversation.id, conversation.lease);
     });
     return true;
   }
 
-  private async sendAndSave(conversation: ClaimedConversation, group: GroupMessage[], reply: string, now: Date) {
+  private async sendAndSave(
+    conversation: ClaimedConversation,
+    group: GroupMessage[],
+    reply: string,
+    now: Date,
+  ) {
     const { unitOfWork, provider, encryptionKey } = this.deps;
     const { channel, contact } = conversation;
     const withToken = await unitOfWork.run(({ channels }) =>
-      channels.findWithToken(encryptionKey, { provider: channel.provider, externalId: channel.externalId }),
+      channels.findWithToken(encryptionKey, {
+        provider: channel.provider,
+        externalId: channel.externalId,
+      }),
     );
     if (!withToken) throw new Error("The channel no longer exists");
 
@@ -99,52 +136,75 @@ export class ReplyWorkerService {
         body: reply,
       }));
     } catch (error) {
-      if (error instanceof SendOutcomeUnknownError) return this.keepUnconfirmed(conversation, group, pendingId, error, now);
+      if (error instanceof SendOutcomeUnknownError)
+        return this.keepUnconfirmed(conversation, group, pendingId, describe(error), now);
       await unitOfWork.run(({ outbox }) => outbox.delete(pendingId));
       throw error;
     }
 
-    await unitOfWork.run(async ({ outbox, replyQueue }) => {
-      await outbox.markSent(pendingId, externalId);
-      await replyQueue.markAnswered(ids(group), now);
-      await replyQueue.release(conversation.id, conversation.lease);
-    });
+    try {
+      await unitOfWork.run(async ({ outbox, replyQueue }) => {
+        await outbox.markSent(pendingId, externalId);
+        await replyQueue.markMessagesAnswered(ids(group), now);
+        await replyQueue.releaseConversation(conversation.id, conversation.lease);
+      });
+    } catch (error) {
+      const reason = `Message ${externalId} was sent but not saved: ${describe(error)}`;
+      await this.keepUnconfirmed(conversation, group, pendingId, reason, now);
+    }
   }
 
   private async keepUnconfirmed(
     conversation: ClaimedConversation,
     group: GroupMessage[],
     pendingId: string,
-    error: unknown,
+    reason: string,
     now: Date,
   ) {
-    console.error(`Send outcome unknown for conversation ${conversation.id}, no resend: ${describe(error)}`);
+    console.error(`No resend for conversation ${conversation.id}. ${reason}`);
     await this.deps.unitOfWork.run(async ({ outbox, replyQueue }) => {
       await outbox.markUnconfirmed([pendingId]);
-      await replyQueue.markAnswered(ids(group), now);
-      await replyQueue.release(conversation.id, conversation.lease);
+      await replyQueue.markMessagesAnswered(ids(group), now);
+      await replyQueue.releaseConversation(conversation.id, conversation.lease);
     });
   }
 
-  private async handleSendFailure(conversation: ClaimedConversation, group: GroupMessage[], error: SendFailedError, now: Date) {
+  private async handleSendFailure(
+    conversation: ClaimedConversation,
+    group: GroupMessage[],
+    error: SendFailedError,
+    now: Date,
+  ) {
     const { kind, action, retryAfterMs } = error.classification;
-    if (action === "fail") return this.giveUp(conversation, group, error, now, error.code);
+    if (action === "fail")
+      return this.giveUp(conversation, group, error, now, error.code);
     if (action === "hold") {
-      console.error(`Channel of conversation ${conversation.id} cannot send (${kind}, ${error.code}): ${describe(error)}`);
+      console.error(
+        `Channel of conversation ${conversation.id} cannot send (${kind}, ${error.code}): ${describe(error)}`,
+      );
       return this.deps.unitOfWork.run(({ replyQueue }) =>
-        replyQueue.reschedule(conversation.id, conversation.lease, new Date(now.getTime() + CHANNEL_BLOCKED_DELAY_MS)),
+        replyQueue.rescheduleConversation(
+          conversation.id,
+          conversation.lease,
+          new Date(now.getTime() + CHANNEL_BLOCKED_DELAY_MS),
+        ),
       );
     }
     return this.retryLater(conversation, group, error, now, retryAfterMs);
   }
 
-  private async writeReply(conversation: ClaimedConversation, group: GroupMessage[]) {
+  private async writeReply(
+    conversation: ClaimedConversation,
+    group: GroupMessage[],
+  ) {
     const { unitOfWork, businessConfig } = this.deps;
     const upTo = group[group.length - 1]!.createdAt;
-    const history = await unitOfWork.run(({ replyQueue }) => replyQueue.history(conversation.id, upTo));
+    const history = await unitOfWork.run(({ replyQueue }) =>
+      replyQueue.history(conversation.id, upTo),
+    );
     const config = await businessConfig.load(conversation.channel.id);
 
-    const result = await this.assistant.generateReply(
+    const result = await this.aiAssistant.generateReply(
       {
         ...config,
         state: {
@@ -152,22 +212,30 @@ export class ReplyWorkerService {
           collectedData: conversation.collectedData,
           isFirstMessage: history.every(({ sender }) => sender === "customer"),
         },
-        history: history.map(({ sender, body }) => `${sender}: ${body}`).join("\n"),
+        history: history
+          .map(({ sender, body }) => `${sender}: ${body}`)
+          .join("\n"),
       },
       this.deps.generate,
     );
-    if (!result.ok) throw new Error("The assistant gave no usable reply");
+    if (!result.ok) throw new Error("The AI assistant gave no usable reply");
     return result.value.reply;
   }
 
   private release({ id, lease }: ClaimedConversation) {
-    return this.deps.unitOfWork.run(({ replyQueue }) => replyQueue.release(id, lease));
+    return this.deps.unitOfWork.run(({ replyQueue }) =>
+      replyQueue.releaseConversation(id, lease),
+    );
   }
 
-  private skipForHuman(conversation: ClaimedConversation, group: GroupMessage[], now: Date) {
+  private closeGroup(
+    conversation: ClaimedConversation,
+    group: GroupMessage[],
+    now: Date,
+  ) {
     return this.deps.unitOfWork.run(async ({ replyQueue }) => {
-      await replyQueue.markAnswered(ids(group), now);
-      await replyQueue.release(conversation.id, conversation.lease);
+      await replyQueue.markMessagesAnswered(ids(group), now);
+      await replyQueue.releaseConversation(conversation.id, conversation.lease);
     });
   }
 
@@ -180,12 +248,19 @@ export class ReplyWorkerService {
   ) {
     const attempts = Math.max(...group.map((message) => message.attempts)) + 1;
     const delay = RETRY_DELAYS_MS[attempts - 1];
-    if (delay === undefined) return this.giveUp(conversation, group, error, now);
+    if (delay === undefined)
+      return this.giveUp(conversation, group, error, now);
 
-    console.error(`Reply attempt ${attempts} failed for conversation ${conversation.id}: ${describe(error)}`);
+    console.error(
+      `Reply attempt ${attempts} failed for conversation ${conversation.id}: ${describe(error)}`,
+    );
     await this.deps.unitOfWork.run(async ({ replyQueue }) => {
-      await replyQueue.recordAttempt(ids(group), attempts);
-      await replyQueue.reschedule(conversation.id, conversation.lease, new Date(now.getTime() + (waitMs ?? delay)));
+      await replyQueue.recordDeliverMessageAttempt(ids(group), attempts);
+      await replyQueue.rescheduleConversation(
+        conversation.id,
+        conversation.lease,
+        new Date(now.getTime() + (waitMs ?? delay)),
+      );
     });
   }
 
@@ -194,15 +269,20 @@ export class ReplyWorkerService {
     group: GroupMessage[],
     error: unknown,
     now: Date,
-    errorCode: string | null = error instanceof SendFailedError ? error.code : null,
+    errorCode: string | null = error instanceof SendFailedError
+      ? error.code
+      : null,
   ) {
-    console.error(`Reply failed for conversation ${conversation.id}, no more attempts: ${describe(error)}`);
+    console.error(
+      `Reply failed for conversation ${conversation.id}, no more attempts: ${describe(error)}`,
+    );
     await this.deps.unitOfWork.run(async ({ replyQueue }) => {
-      await replyQueue.markFailed(ids(group), now, errorCode);
-      await replyQueue.release(conversation.id, conversation.lease);
+      await replyQueue.markMessagesFailed(ids(group), now, errorCode);
+      await replyQueue.releaseConversation(conversation.id, conversation.lease);
     });
   }
 }
 
 const ids = (group: GroupMessage[]) => group.map(({ id }) => id);
-const describe = (error: unknown) => (error instanceof Error ? error.message : "unknown error");
+const describe = (error: unknown) =>
+  error instanceof Error ? error.message : "unknown error";

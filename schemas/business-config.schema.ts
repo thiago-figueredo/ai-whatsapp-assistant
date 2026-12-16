@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const ASSISTANT_SCHEMA = z.object({
+export const AI_ASSISTANT_SCHEMA = z.object({
   language: z.string().min(1),
   guardrails: z.array(z.string().min(1)),
 });
@@ -18,5 +18,5 @@ export const INTAKE_FIELDS_SCHEMA = z
     message: "Intake field keys must be unique",
   });
 
-export type Assistant = z.infer<typeof ASSISTANT_SCHEMA>;
+export type AIAssistant = z.infer<typeof AI_ASSISTANT_SCHEMA>;
 export type IntakeField = z.infer<typeof INTAKE_FIELD_SCHEMA>;

@@ -1,8 +1,20 @@
-import { integer, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import {
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { createdAt, updatedAt } from "./columns";
 import { conversations } from "./conversations";
 
-export const messageSender = pgEnum("message_sender", ["customer", "bot", "team"]);
+export const messageSender = pgEnum("message_sender", [
+  "customer",
+  "bot",
+  "team",
+]);
 
 export const messageStatus = pgEnum("message_status", ["pending", "sent", "delivered", "read", "failed", "unconfirmed"]);
 
@@ -15,7 +27,6 @@ export const messages = pgTable(
       .references(() => conversations.id),
     externalId: text("external_id"),
     sender: messageSender("sender").notNull(),
-    // "from" and "to" are SQL reserved words. Phones can be missing.
     fromPhone: text("from_phone"),
     toPhone: text("to_phone"),
     body: text("body").notNull(),
@@ -27,5 +38,10 @@ export const messages = pgTable(
     errorCode: text("error_code"),
     attempts: integer("attempts").notNull().default(0),
   },
-  (t) => [unique("messages_conversation_id_external_id_unique").on(t.conversationId, t.externalId)],
+  (t) => [
+    unique("messages_conversation_id_external_id_unique").on(
+      t.conversationId,
+      t.externalId,
+    ),
+  ],
 );

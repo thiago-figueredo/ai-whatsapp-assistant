@@ -34,7 +34,7 @@ describe("BusinessConfigService.loadForChannel", () => {
           name: "Acme",
           summary: business.summary,
           services: ["Cut", "Dye"],
-          assistant: business.assistant,
+          aiAssistant: business.aiAssistant,
         },
         workflows: [
           {

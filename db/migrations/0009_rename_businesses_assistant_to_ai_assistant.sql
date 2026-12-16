@@ -1,0 +1,1 @@
+ALTER TABLE "businesses" RENAME COLUMN "assistant" TO "ai_assistant";

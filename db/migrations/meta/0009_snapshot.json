@@ -1,5 +1,5 @@
 {
-  "id": "4707d585-50d7-4510-8031-2f1f7a874c01",
+  "id": "f6743ca7-f9e7-45bf-b0ff-990b62acb6a1",
   "prevId": "11324f28-7e5b-4789-8632-57b78dbaecf0",
   "version": "7",
   "dialect": "postgresql",
@@ -39,8 +39,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "assistant": {
-          "name": "assistant",
+        "ai_assistant": {
+          "name": "ai_assistant",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
@@ -461,7 +461,7 @@
           "name": "external_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "sender": {
           "name": "sender",
@@ -514,19 +514,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "status": {
-          "name": "status",
-          "type": "message_status",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "error_code": {
-          "name": "error_code",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "attempts": {
           "name": "attempts",
           "type": "integer",
@@ -575,18 +562,6 @@
         "customer",
         "bot",
         "team"
-      ]
-    },
-    "public.message_status": {
-      "name": "message_status",
-      "schema": "public",
-      "values": [
-        "pending",
-        "sent",
-        "delivered",
-        "read",
-        "failed",
-        "unconfirmed"
       ]
     }
   },

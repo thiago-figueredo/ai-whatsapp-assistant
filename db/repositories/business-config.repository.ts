@@ -12,7 +12,7 @@ export class BusinessConfigRepository {
         name: businesses.name,
         summary: businesses.summary,
         services: businesses.services,
-        assistant: businesses.assistant,
+        aiAssistant: businesses.aiAssistant,
       })
       .from(channels)
       .innerJoin(businesses, eq(businesses.id, channels.businessId))
