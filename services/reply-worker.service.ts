@@ -196,7 +196,7 @@ export class ReplyWorkerService {
       `Reply failed for conversation ${conversation.id}, no more attempts: ${describe(error)}`,
     );
     await this.deps.unitOfWork.run(async ({ replyQueue }) => {
-      await replyQueue.markMessasgesFailed(ids(group), now);
+      await replyQueue.markMessagesFailed(ids(group), now);
       await replyQueue.releaseConversation(conversation.id, conversation.lease);
     });
   }

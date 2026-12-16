@@ -125,7 +125,7 @@ export class ReplyQueueRepository {
       .where(inArray(messages.id, ids));
   }
 
-  async markMessasgesFailed(ids: string[], failedAt: Date) {
+  async markMessagesFailed(ids: string[], failedAt: Date) {
     await this.db
       .update(messages)
       .set({ failedAt })
