@@ -1,4 +1,4 @@
-import type { AssistantOutput } from "../schemas/assistant-output.schema";
+import type { AIAssistantOutput } from "../schemas/ai-assistant-output.schema";
 import type { IntakeField } from "../schemas/business-config.schema";
 
 // A workflow without fields never completes: there is nothing to hand over to a human.
@@ -10,7 +10,7 @@ export function allIntakeFieldsFilled(
 }
 
 export function collectedDataToRecord(
-  entries: AssistantOutput["collected_data"],
+  entries: AIAssistantOutput["collected_data"],
 ): Record<string, string> {
   const record: Record<string, string> = {};
   for (const { key, value } of entries) {

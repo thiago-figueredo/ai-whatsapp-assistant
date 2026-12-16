@@ -11,7 +11,7 @@ export function buildBusiness(overrides: Partial<NewBusiness> = {}): NewBusiness
     email: `business-${n}@example.com`,
     summary: "We sell things.",
     services: ["A"],
-    assistant: { language: "en", guardrails: [] },
+    aiAssistant: { language: "en", guardrails: [] },
     ...overrides,
   };
 }

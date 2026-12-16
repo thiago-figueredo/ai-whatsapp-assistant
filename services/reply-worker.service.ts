@@ -3,15 +3,15 @@ import type {
   GroupMessage,
 } from "../db/repositories/reply-queue.repository";
 import type { UnitOfWork } from "../db/repositories/unit-of-work";
-import type { PromptInput } from "../prompts/generic-assistant.prompt";
+import type { PromptInput } from "../prompts/generic-ai-assistant.prompt";
 import {
   SendOutcomeUnknownError,
   type WhatsappProvider,
 } from "../src/whatsapp/provider";
 import {
-  AssistantReplyService,
+  AIAssistantReplyService,
   type Generate,
-} from "./assistant-reply.service";
+} from "./ai-assistant-reply.service";
 
 const LEASE_MS = 5 * 60 * 1000;
 const CLAIM_LIMIT = 10;
@@ -30,7 +30,7 @@ type Dependencies = {
 };
 
 export class ReplyWorkerService {
-  private readonly assistant = new AssistantReplyService();
+  private readonly aiAssistant = new AIAssistantReplyService();
 
   constructor(private readonly deps: Dependencies) {}
 
@@ -127,7 +127,7 @@ export class ReplyWorkerService {
     );
     const config = await businessConfig.load(conversation.channel.id);
 
-    const result = await this.assistant.generateReply(
+    const result = await this.aiAssistant.generateReply(
       {
         ...config,
         state: {
@@ -141,7 +141,7 @@ export class ReplyWorkerService {
       },
       this.deps.generate,
     );
-    if (!result.ok) throw new Error("The assistant gave no usable reply");
+    if (!result.ok) throw new Error("The AI assistant gave no usable reply");
     return result.value.reply;
   }
 

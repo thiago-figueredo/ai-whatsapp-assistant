@@ -64,6 +64,13 @@
       "when": 1797336298075,
       "tag": "0008_drop_conversations_ended_at",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797455700007,
+      "tag": "0009_rename_businesses_assistant_to_ai_assistant",
+      "breakpoints": true
     }
   ]
 }

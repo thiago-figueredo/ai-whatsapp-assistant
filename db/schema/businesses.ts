@@ -1,5 +1,5 @@
 import { jsonb, pgTable, text, uuid } from "drizzle-orm/pg-core";
-import type { Assistant } from "../../schemas/business-config.schema";
+import type { AIAssistant } from "../../schemas/business-config.schema";
 import { createdAt, updatedAt } from "./columns";
 
 export const businesses = pgTable("businesses", {
@@ -8,7 +8,7 @@ export const businesses = pgTable("businesses", {
   email: text("email").notNull(),
   summary: text("summary").notNull(),
   services: text("services").array().notNull(),
-  assistant: jsonb("assistant").$type<Assistant>().notNull(),
+  aiAssistant: jsonb("ai_assistant").$type<AIAssistant>().notNull(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

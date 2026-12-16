@@ -3,7 +3,7 @@ import type { Db } from "../db/client";
 import { ChannelRepository } from "../db/repositories/channel.repository";
 import { UnitOfWork } from "../db/repositories/unit-of-work";
 import { contacts, conversations, messages } from "../db/schema";
-import type { Generate } from "../services/assistant-reply.service";
+import type { Generate } from "../services/ai-assistant-reply.service";
 import {
   ReplyWorkerService,
   type BusinessConfigSource,
@@ -21,7 +21,7 @@ export const BUSINESS_CONFIG = {
     name: "Sol Clinic",
     summary: "A clinic.",
     services: ["Cleaning"],
-    assistant: { language: "en", guardrails: [] },
+    aiAssistant: { language: "en", guardrails: [] },
   },
   workflows: [],
 };

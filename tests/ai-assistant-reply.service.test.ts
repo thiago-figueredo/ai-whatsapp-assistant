@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildSystemPrompt } from "../prompts/generic-assistant.prompt";
-import { AssistantReplyService, type ReplyInput } from "../services/assistant-reply.service";
+import { buildSystemPrompt } from "../prompts/generic-ai-assistant.prompt";
+import { AIAssistantReplyService, type ReplyInput } from "../services/ai-assistant-reply.service";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -19,7 +19,7 @@ const base: ReplyInput = {
     name: "Sol Clinic",
     summary: "A clinic.",
     services: ["Cleaning"],
-    assistant: { language: "en", guardrails: [] },
+    aiAssistant: { language: "en", guardrails: [] },
   },
   workflows: [
     {
@@ -33,9 +33,9 @@ const base: ReplyInput = {
   history: "customer: hi, I am Ana",
 };
 
-const service = new AssistantReplyService();
+const service = new AIAssistantReplyService();
 
-describe("AssistantReplyService", () => {
+describe("AIAssistantReplyService", () => {
   it("call the model once and return the parsed output", async () => {
     const generate = vi.fn().mockResolvedValue(output);
     const result = await service.generateReply(base, generate);
@@ -47,10 +47,10 @@ describe("AssistantReplyService", () => {
     expect(result).toEqual({ ok: true, value: output });
   });
 
-  it("not call the model when the assistant config is invalid", async () => {
+  it("not call the model when the AI assistant config is invalid", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const generate = vi.fn();
-    const bad = { ...base, business: { ...base.business, assistant: { language: "" } } } as unknown as ReplyInput;
+    const bad = { ...base, business: { ...base.business, aiAssistant: { language: "" } } } as unknown as ReplyInput;
     expect(await service.generateReply(bad, generate)).toEqual({ ok: false });
     expect(generate).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledWith(expect.stringContaining("Sol Clinic"), expect.anything());

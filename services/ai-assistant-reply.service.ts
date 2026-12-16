@@ -1,7 +1,7 @@
 import {
-  ASSISTANT_OUTPUT_SCHEMA,
-  type AssistantOutput,
-} from "../schemas/assistant-output.schema";
+  AI_ASSISTANT_OUTPUT_SCHEMA,
+  type AIAssistantOutput,
+} from "../schemas/ai-assistant-output.schema";
 import {
   PROMPT_BUSINESS_SCHEMA,
   PROMPT_WORKFLOW_SCHEMA,
@@ -9,7 +9,7 @@ import {
 import {
   buildSystemPrompt,
   type PromptInput,
-} from "../prompts/generic-assistant.prompt";
+} from "../prompts/generic-ai-assistant.prompt";
 import { parseConfig, type ConfigResult } from "../utils/config.utils";
 import { z } from "zod";
 
@@ -22,11 +22,11 @@ export type Generate = (args: {
   prompt: string;
 }) => Promise<unknown>;
 
-export class AssistantReplyService {
+export class AIAssistantReplyService {
   async generateReply(
     input: ReplyInput,
     generate: Generate,
-  ): Promise<ConfigResult<AssistantOutput>> {
+  ): Promise<ConfigResult<AIAssistantOutput>> {
     const business = parseConfig(
       PROMPT_BUSINESS_SCHEMA,
       input.business,
@@ -47,7 +47,7 @@ export class AssistantReplyService {
     const raw = await generate({ system, prompt: input.history });
 
     const output = parseConfig(
-      ASSISTANT_OUTPUT_SCHEMA,
+      AI_ASSISTANT_OUTPUT_SCHEMA,
       raw,
       `model output for ${input.business.name}`,
     );
