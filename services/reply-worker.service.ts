@@ -1,8 +1,17 @@
-import type { ClaimedConversation, GroupMessage } from "../db/repositories/reply-queue.repository";
+import type {
+  ClaimedConversation,
+  GroupMessage,
+} from "../db/repositories/reply-queue.repository";
 import type { UnitOfWork } from "../db/repositories/unit-of-work";
 import type { PromptInput } from "../prompts/generic-assistant.prompt";
-import { SendOutcomeUnknownError, type WhatsappProvider } from "../src/whatsapp/provider";
-import { AssistantReplyService, type Generate } from "./assistant-reply.service";
+import {
+  SendOutcomeUnknownError,
+  type WhatsappProvider,
+} from "../src/whatsapp/provider";
+import {
+  AssistantReplyService,
+  type Generate,
+} from "./assistant-reply.service";
 
 const LEASE_MS = 5 * 60 * 1000;
 const CLAIM_LIMIT = 10;
@@ -27,11 +36,17 @@ export class ReplyWorkerService {
 
   async processDue(now = new Date()) {
     const claimed = await this.deps.unitOfWork.run(({ replyQueue }) =>
-      replyQueue.claimDue({ now, leaseMs: LEASE_MS, limit: CLAIM_LIMIT }),
+      replyQueue.claimDueConversations({
+        now,
+        leaseMs: LEASE_MS,
+        limit: CLAIM_LIMIT,
+      }),
     );
+
     for (const conversation of claimed) {
       await this.process(conversation, now);
     }
+
     return claimed.length;
   }
 
@@ -40,7 +55,8 @@ export class ReplyWorkerService {
       replyQueue.unansweredCustomerMessages(conversation.id),
     );
     if (group.length === 0) return this.release(conversation);
-    if (conversation.contact.humanTakeoverAt) return this.skipForHuman(conversation, group, now);
+    if (conversation.contact.humanTakeoverAt)
+      return this.skipForHuman(conversation, group, now);
 
     let reply: string;
     try {
@@ -52,23 +68,35 @@ export class ReplyWorkerService {
     try {
       await this.sendAndSave(conversation, group, reply, now);
     } catch (error) {
-      if (error instanceof SendOutcomeUnknownError) return this.giveUp(conversation, group, error, now);
+      if (error instanceof SendOutcomeUnknownError)
+        return this.giveUp(conversation, group, error, now);
       return this.retryLater(conversation, group, error, now);
     }
   }
 
   // The contact row stays locked from the send to the commit of the bot message.
   // An echo of this reply waits on the same lock, so it finds the bot message and is not read as a team reply.
-  private async sendAndSave(conversation: ClaimedConversation, group: GroupMessage[], reply: string, now: Date) {
+  private async sendAndSave(
+    conversation: ClaimedConversation,
+    group: GroupMessage[],
+    reply: string,
+    now: Date,
+  ) {
     const { unitOfWork, provider, encryptionKey } = this.deps;
     const { channel, contact } = conversation;
     const withToken = await unitOfWork.run(({ channels }) =>
-      channels.findWithToken(encryptionKey, { provider: channel.provider, externalId: channel.externalId }),
+      channels.findWithToken(encryptionKey, {
+        provider: channel.provider,
+        externalId: channel.externalId,
+      }),
     );
     if (!withToken) throw new Error("The channel no longer exists");
 
     await unitOfWork.run(async ({ contacts, messages, replyQueue }) => {
-      await contacts.findForUpdate({ channelId: channel.id, customerId: contact.customerId });
+      await contacts.findForUpdate({
+        channelId: channel.id,
+        customerId: contact.customerId,
+      });
       const { externalId } = await provider.sendText({
         phoneNumberId: channel.externalId,
         token: withToken.providerToken,
@@ -83,15 +111,20 @@ export class ReplyWorkerService {
         toPhone: contact.phone,
         body: reply,
       });
-      await replyQueue.markAnswered(ids(group), now);
-      await replyQueue.release(conversation.id, conversation.lease);
+      await replyQueue.markMessagesAnswered(ids(group), now);
+      await replyQueue.releaseConversation(conversation.id, conversation.lease);
     });
   }
 
-  private async writeReply(conversation: ClaimedConversation, group: GroupMessage[]) {
+  private async writeReply(
+    conversation: ClaimedConversation,
+    group: GroupMessage[],
+  ) {
     const { unitOfWork, businessConfig } = this.deps;
     const upTo = group[group.length - 1]!.createdAt;
-    const history = await unitOfWork.run(({ replyQueue }) => replyQueue.history(conversation.id, upTo));
+    const history = await unitOfWork.run(({ replyQueue }) =>
+      replyQueue.history(conversation.id, upTo),
+    );
     const config = await businessConfig.load(conversation.channel.id);
 
     const result = await this.assistant.generateReply(
@@ -102,7 +135,9 @@ export class ReplyWorkerService {
           collectedData: conversation.collectedData,
           isFirstMessage: history.every(({ sender }) => sender === "customer"),
         },
-        history: history.map(({ sender, body }) => `${sender}: ${body}`).join("\n"),
+        history: history
+          .map(({ sender, body }) => `${sender}: ${body}`)
+          .join("\n"),
       },
       this.deps.generate,
     );
@@ -111,36 +146,62 @@ export class ReplyWorkerService {
   }
 
   private release({ id, lease }: ClaimedConversation) {
-    return this.deps.unitOfWork.run(({ replyQueue }) => replyQueue.release(id, lease));
+    return this.deps.unitOfWork.run(({ replyQueue }) =>
+      replyQueue.releaseConversation(id, lease),
+    );
   }
 
-  private skipForHuman(conversation: ClaimedConversation, group: GroupMessage[], now: Date) {
+  private skipForHuman(
+    conversation: ClaimedConversation,
+    group: GroupMessage[],
+    now: Date,
+  ) {
     return this.deps.unitOfWork.run(async ({ replyQueue }) => {
-      await replyQueue.markAnswered(ids(group), now);
-      await replyQueue.release(conversation.id, conversation.lease);
+      await replyQueue.markMessagesAnswered(ids(group), now);
+      await replyQueue.releaseConversation(conversation.id, conversation.lease);
     });
   }
 
-  private async retryLater(conversation: ClaimedConversation, group: GroupMessage[], error: unknown, now: Date) {
+  private async retryLater(
+    conversation: ClaimedConversation,
+    group: GroupMessage[],
+    error: unknown,
+    now: Date,
+  ) {
     const attempts = Math.max(...group.map((message) => message.attempts)) + 1;
     const delay = RETRY_DELAYS_MS[attempts - 1];
-    if (delay === undefined) return this.giveUp(conversation, group, error, now);
+    if (delay === undefined)
+      return this.giveUp(conversation, group, error, now);
 
-    console.error(`Reply attempt ${attempts} failed for conversation ${conversation.id}: ${describe(error)}`);
+    console.error(
+      `Reply attempt ${attempts} failed for conversation ${conversation.id}: ${describe(error)}`,
+    );
     await this.deps.unitOfWork.run(async ({ replyQueue }) => {
-      await replyQueue.recordAttempt(ids(group), attempts);
-      await replyQueue.reschedule(conversation.id, conversation.lease, new Date(now.getTime() + delay));
+      await replyQueue.recordDeliverMessageAttempt(ids(group), attempts);
+      await replyQueue.rescheduleConversation(
+        conversation.id,
+        conversation.lease,
+        new Date(now.getTime() + delay),
+      );
     });
   }
 
-  private async giveUp(conversation: ClaimedConversation, group: GroupMessage[], error: unknown, now: Date) {
-    console.error(`Reply failed for conversation ${conversation.id}, no more attempts: ${describe(error)}`);
+  private async giveUp(
+    conversation: ClaimedConversation,
+    group: GroupMessage[],
+    error: unknown,
+    now: Date,
+  ) {
+    console.error(
+      `Reply failed for conversation ${conversation.id}, no more attempts: ${describe(error)}`,
+    );
     await this.deps.unitOfWork.run(async ({ replyQueue }) => {
-      await replyQueue.markFailed(ids(group), now);
-      await replyQueue.release(conversation.id, conversation.lease);
+      await replyQueue.markMessasgesFailed(ids(group), now);
+      await replyQueue.releaseConversation(conversation.id, conversation.lease);
     });
   }
 }
 
 const ids = (group: GroupMessage[]) => group.map(({ id }) => id);
-const describe = (error: unknown) => (error instanceof Error ? error.message : "unknown error");
+const describe = (error: unknown) =>
+  error instanceof Error ? error.message : "unknown error";
