@@ -28,3 +28,8 @@ export async function conversationOf(db: Db, id: string) {
   const [conversation] = await db.select().from(conversations).where(eq(conversations.id, id));
   return conversation!;
 }
+
+export async function contactById(db: Db, id: string) {
+  const [contact] = await db.select().from(contacts).where(eq(contacts.id, id));
+  return contact!;
+}
