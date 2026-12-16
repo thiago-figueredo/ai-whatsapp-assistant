@@ -6,12 +6,15 @@ import { createTestDb } from "./db.utils";
 import {
   buildWorker,
   conversationRow,
+  crashDuringSend,
   createDueConversation,
   createFakeGemini,
   MODEL_OUTPUT,
   messagesOf,
   NOW,
+  receiveCustomerMessage,
   SECOND_MS,
+  unscheduleAllConversations,
 } from "./reply-worker.utils";
 import { createFakeDatafy } from "./webhook.utils";
 import { createMessage } from "./factories";
@@ -30,7 +33,8 @@ afterAll(async () => {
   datafy.close();
   await testDb.close();
 });
-beforeEach(() => {
+beforeEach(async () => {
+  await unscheduleAllConversations(testDb.db);
   datafy.reset();
   gemini.calls.length = 0;
   gemini.output = MODEL_OUTPUT;
@@ -130,22 +134,17 @@ describe("ReplyWorkerService.processDue", () => {
 
     const pending = during.find((m) => m.sender === "bot");
     expect(pending).toMatchObject({ status: "pending", externalId: null, body: "We open at 9." });
-    expect(during.find((m) => m.id === customerMessages[0]!.id)!.answeredAt).toBeNull();
+    expect(during.find((m) => m.id === customerMessages[0]!.id)!.answeredAt).toEqual(NOW);
     const bot = (await messagesOf(testDb.db, conversation.id)).find((m) => m.sender === "bot");
     expect(bot).toMatchObject({ id: pending!.id, status: "sent", externalId: "wamid.after" });
   });
 
   it("does not send again when a pending bot message is left by a crash", async () => {
     const { conversation, customerMessages } = await createDueConversation(testDb.db);
-    await createMessage(testDb.db, {
-      conversationId: conversation.id,
-      sender: "bot",
-      externalId: null,
-      status: "pending",
-      body: "left behind",
-    });
+    await crashDuringSend(testDb.db, { baseUrl, generate: gemini.generate });
+    gemini.calls.length = 0;
 
-    await worker().processDue(NOW);
+    await worker().processDue(after(1000));
 
     expect(datafy.requests).toHaveLength(0);
     expect(gemini.calls).toHaveLength(0);
@@ -154,6 +153,21 @@ describe("ReplyWorkerService.processDue", () => {
     expect(rows.find((m) => m.id === customerMessages[0]!.id)!.answeredAt).toEqual(NOW);
     expect((await conversationRow(testDb.db, conversation.id)).processAt).toBeNull();
     expect(console.error).toHaveBeenCalled();
+  });
+
+  it("answers a customer message that arrives after an interrupted send", async () => {
+    const due = await createDueConversation(testDb.db, { bodies: ["first"] });
+    await crashDuringSend(testDb.db, { baseUrl, generate: gemini.generate });
+    await receiveCustomerMessage(testDb.db, due, "second");
+
+    await worker().processDue(after(1000));
+
+    expect(datafy.requests).toHaveLength(1);
+    const rows = await messagesOf(testDb.db, due.conversation.id);
+    expect(rows.find((m) => m.body === "first")!.answeredAt).toEqual(NOW);
+    expect(rows.find((m) => m.body === "second")!.answeredAt).toEqual(after(1000));
+    expect(rows.filter((m) => m.sender === "bot").map((m) => m.status).sort()).toEqual(["sent", "unconfirmed"]);
+    expect((await conversationRow(testDb.db, due.conversation.id)).processAt).toBeNull();
   });
 
   it("leases a conversation only when its turn comes", async () => {
@@ -230,11 +244,37 @@ describe("ReplyWorkerService.processDue", () => {
       expect(console.error).toHaveBeenCalled();
     });
 
-    it("removes the pending bot message when the send is refused", async () => {
+    it("removes the pending bot message and reopens the group when the send is refused", async () => {
       const { conversation } = await createDueConversation(testDb.db);
       datafy.status = 500;
       await worker().processDue(NOW);
       expect((await messagesOf(testDb.db, conversation.id)).some((m) => m.sender === "bot")).toBe(false);
+      expect((await failedGroup(conversation.id))[0]!.answeredAt).toBeNull();
+    });
+
+    it("sends the reply on the retry after a refused send", async () => {
+      const { conversation } = await createDueConversation(testDb.db);
+      datafy.status = 500;
+      await worker().processDue(NOW);
+      datafy.reset();
+
+      await worker().processDue(after(30));
+
+      expect(datafy.requests).toHaveLength(1);
+      expect((await failedGroup(conversation.id))[0]!.answeredAt).toEqual(after(30));
+    });
+
+    it("does not send again after an error that does not prove the message was not sent", async () => {
+      const { conversation } = await createDueConversation(testDb.db);
+      const provider = new DatafyProvider({ baseUrl, webhookSecret: "x" });
+      vi.spyOn(provider, "sendText").mockRejectedValue(new Error("unexpected"));
+
+      await buildWorker(testDb.db, { baseUrl, generate: gemini.generate, provider }).processDue(NOW);
+
+      const rows = await messagesOf(testDb.db, conversation.id);
+      expect(rows.find((m) => m.sender === "bot")!.status).toBe("unconfirmed");
+      expect(rows.find((m) => m.sender === "customer")!.answeredAt).toEqual(NOW);
+      expect((await conversationRow(testDb.db, conversation.id)).processAt).toBeNull();
     });
 
     it.each([
@@ -250,7 +290,7 @@ describe("ReplyWorkerService.processDue", () => {
       await worker().processDue(NOW);
 
       const [message] = await failedGroup(conversation.id);
-      expect(message).toMatchObject({ failedAt: NOW, errorCode: code, attempts: 0 });
+      expect(message).toMatchObject({ answeredAt: null, failedAt: NOW, errorCode: code, attempts: 0 });
       expect((await conversationRow(testDb.db, conversation.id)).processAt).toBeNull();
       expect((await messagesOf(testDb.db, conversation.id)).some((m) => m.sender === "bot")).toBe(false);
       expect(console.error).toHaveBeenCalled();
@@ -275,7 +315,7 @@ describe("ReplyWorkerService.processDue", () => {
       await worker().processDue(NOW);
 
       expect((await conversationRow(testDb.db, conversation.id)).processAt).toEqual(after(600));
-      expect((await failedGroup(conversation.id))[0]).toMatchObject({ attempts: 0, failedAt: null });
+      expect((await failedGroup(conversation.id))[0]).toMatchObject({ answeredAt: null, attempts: 0, failedAt: null });
       expect(console.error).toHaveBeenCalled();
     });
 
@@ -298,6 +338,7 @@ describe("ReplyWorkerService.processDue", () => {
       expect(sends).toHaveLength(1);
       const rows = await messagesOf(testDb.db, conversation.id);
       expect(rows.find((m) => m.id === customerMessages[0]!.id)).toMatchObject({ answeredAt: NOW, failedAt: null });
+      expect(rows.find((m) => m.status === "unconfirmed")).toMatchObject({ sender: "bot", externalId: null });
       expect((await conversationRow(testDb.db, conversation.id)).processAt).toBeNull();
       expect(console.error).toHaveBeenCalledWith(expect.stringContaining("wamid.taken"));
     });

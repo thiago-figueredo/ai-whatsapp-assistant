@@ -125,6 +125,13 @@ export class ReplyQueueRepository {
       .where(inArray(messages.id, ids));
   }
 
+  async markMessagesUnanswered(ids: string[]) {
+    await this.db
+      .update(messages)
+      .set({ answeredAt: null })
+      .where(inArray(messages.id, ids));
+  }
+
   async markMessagesFailed(
     ids: string[],
     failedAt: Date,
