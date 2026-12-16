@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { UnitOfWork } from "../db/repositories/unit-of-work";
+import { TransactionRunner } from "../db/repositories/transaction-runner";
 import { InboundMessageService } from "../services/inbound-message.service";
 import { createTestDb } from "./db.utils";
 import { createChannel, createContact, createConversation, createMessage } from "./factories";
@@ -17,7 +17,7 @@ let service: InboundMessageService;
 
 beforeAll(async () => {
   testDb = await createTestDb();
-  service = new InboundMessageService(new UnitOfWork(testDb.db));
+  service = new InboundMessageService(new TransactionRunner(testDb.db));
 });
 
 afterAll(() => testDb.close());

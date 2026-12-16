@@ -1,4 +1,4 @@
-import type { UnitOfWork } from "../db/repositories/unit-of-work";
+import type { TransactionRunner } from "../db/repositories/transaction-runner";
 import type { WhatsappEvent } from "../src/whatsapp/provider";
 
 const PROVIDER = "datafy";
@@ -8,7 +8,7 @@ const REPLY_DELAY_MS = 10_000;
 export type SaveResult = "saved" | "duplicate" | "unknown_channel" | "ignored";
 
 export class InboundMessageService {
-  constructor(private readonly unitOfWork: UnitOfWork) {}
+  constructor(private readonly transactions: TransactionRunner) {}
 
   async processEvents(events: WhatsappEvent[], now = new Date()) {
     let saved = 0;
@@ -25,7 +25,7 @@ export class InboundMessageService {
   saveEvent(event: WhatsappEvent, now = new Date()): Promise<SaveResult> {
     if (event.sender !== "customer") return Promise.resolve("ignored");
 
-    return this.unitOfWork.run(async ({ channels, contacts, conversations, messages }) => {
+    return this.transactions.run(async ({ channels, contacts, conversations, messages }) => {
       const channelId = await channels.findId({
         provider: PROVIDER,
         externalId: event.channelExternalId,

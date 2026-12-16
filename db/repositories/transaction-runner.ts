@@ -24,7 +24,7 @@ export class Repositories {
   }
 }
 
-export class UnitOfWork {
+export class TransactionRunner {
   constructor(private readonly db: Db) {}
 
   run<T>(work: (repositories: Repositories) => Promise<T>): Promise<T> {

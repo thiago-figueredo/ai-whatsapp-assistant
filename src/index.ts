@@ -1,7 +1,7 @@
 import { Elysia } from "elysia";
 import { db } from "../db/instance";
 import { env } from "../lib/env";
-import { UnitOfWork } from "../db/repositories/unit-of-work";
+import { TransactionRunner } from "../db/repositories/transaction-runner";
 import { InboundMessageService } from "../services/inbound-message.service";
 import { MessageStatusService } from "../services/message-status.service";
 import { WebhookService } from "../services/webhook.service";
@@ -13,8 +13,8 @@ const provider = new DatafyProvider({
   webhookSecret: env.WHATSAPP_WEBHOOK_SECRET,
 });
 
-const unitOfWork = new UnitOfWork(db);
-const webhooks = new WebhookService(new InboundMessageService(unitOfWork), new MessageStatusService(unitOfWork));
+const transactions = new TransactionRunner(db);
+const webhooks = new WebhookService(new InboundMessageService(transactions), new MessageStatusService(transactions));
 
 export const app = new Elysia().post(
   "/whatsapp/webhook",

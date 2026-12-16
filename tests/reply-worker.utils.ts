@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { ChannelRepository } from "../db/repositories/channel.repository";
-import { UnitOfWork } from "../db/repositories/unit-of-work";
+import { TransactionRunner } from "../db/repositories/transaction-runner";
 import { contacts, conversations, messages } from "../db/schema";
 import type { Generate } from "../services/assistant-reply.service";
 import {
@@ -68,7 +68,7 @@ export function buildWorker(
   props: { baseUrl: string; generate: Generate; provider?: DatafyProvider; config?: BusinessConfigSource },
 ) {
   return new ReplyWorkerService({
-    unitOfWork: new UnitOfWork(db),
+    transactions: new TransactionRunner(db),
     provider: props.provider ?? new DatafyProvider({ baseUrl: props.baseUrl, webhookSecret: SECRET }),
     businessConfig: props.config ?? businessConfig,
     generate: props.generate,

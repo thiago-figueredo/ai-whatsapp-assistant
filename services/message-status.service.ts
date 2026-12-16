@@ -1,14 +1,14 @@
-import type { UnitOfWork } from "../db/repositories/unit-of-work";
+import type { TransactionRunner } from "../db/repositories/transaction-runner";
 import type { WhatsappStatusEvent } from "../src/whatsapp/provider";
 import { classifySendError } from "../src/whatsapp/send-error";
 
 export class MessageStatusService {
-  constructor(private readonly unitOfWork: UnitOfWork) {}
+  constructor(private readonly transactions: TransactionRunner) {}
 
   async processStatuses(statuses: WhatsappStatusEvent[], now = new Date()) {
     let applied = 0;
     for (const status of statuses) {
-      const wasApplied = await this.unitOfWork.run(({ outbox }) => outbox.applyStatus({ ...status, at: now }));
+      const wasApplied = await this.transactions.run(({ outbox }) => outbox.applyStatus({ ...status, at: now }));
       if (!wasApplied) continue;
       applied++;
       if (status.status === "failed") this.logFailure(status);

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { UnitOfWork } from "../db/repositories/unit-of-work";
+import { TransactionRunner } from "../db/repositories/transaction-runner";
 import { MessageStatusService } from "../services/message-status.service";
 import type { WhatsappStatusEvent } from "../src/whatsapp/provider";
 import { createTestDb } from "./db.utils";
@@ -16,7 +16,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
-const service = () => new MessageStatusService(new UnitOfWork(testDb.db));
+const service = () => new MessageStatusService(new TransactionRunner(testDb.db));
 
 async function sentBotMessage(status: "sent" | "delivered" = "sent") {
   const { conversation, channel } = await createDueConversation(testDb.db);
