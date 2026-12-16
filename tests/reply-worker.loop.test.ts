@@ -17,4 +17,17 @@ describe("startReplyLoop", () => {
 
     expect(processDue).toHaveBeenCalledTimes(3);
   });
+
+  it("does not queue a new tick while one is still running", async () => {
+    vi.useFakeTimers();
+    let finish = () => {};
+    const processDue = vi.fn().mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
+
+    const stop = startReplyLoop({ processDue } as unknown as ReplyWorkerService, 1000);
+    await vi.advanceTimersByTimeAsync(5000);
+    finish();
+    await stop();
+
+    expect(processDue).toHaveBeenCalledTimes(1);
+  });
 });
