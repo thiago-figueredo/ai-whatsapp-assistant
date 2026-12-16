@@ -37,7 +37,11 @@ describe("DatafyProvider.sendText outcome", () => {
   });
 
   it.each([
-    [500, {}, SendErrorKind.Transient, "500"],
+    [500, {}, SendErrorKind.OutcomeUnknown, "500"],
+    [502, "<html>Bad gateway</html>", SendErrorKind.OutcomeUnknown, "502"],
+    [504, {}, SendErrorKind.OutcomeUnknown, "504"],
+    [503, {}, SendErrorKind.Transient, "503"],
+    [500, { error: { code: 131016, message: "(#131016) Service unavailable" } }, SendErrorKind.Transient, "131016"],
     [400, { error: { code: 131047, message: "(#131047) Re-engagement" } }, SendErrorKind.WindowClosed, "131047"],
     [401, { statusCode: 401, message: "Token invalido." }, SendErrorKind.ChannelBlocked, "401"],
     [409, { statusCode: 409, message: "Canal pausado." }, SendErrorKind.ChannelBlocked, "409"],

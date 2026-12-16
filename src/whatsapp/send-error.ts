@@ -61,8 +61,18 @@ const META_CODES: Record<number, SendErrorKind> = {
 
 const CHANNEL_BLOCKED_STATUSES = new Set([401, 402, 403, 409]);
 
+// Datafy is a proxy: these statuses can come back after Meta accepted the message.
+const AMBIGUOUS_STATUSES = new Set([500, 502, 504]);
+// Meta gives these codes for a generic server fault, so they do not say if the message was accepted.
+const GENERIC_META_CODES = new Set([1, 2]);
+
 function kindOf({ httpStatus, metaCode, networkCode }: SendErrorInput): SendErrorKind {
-  if (metaCode !== undefined && META_CODES[metaCode]) return META_CODES[metaCode];
+  const metaKind = metaCode === undefined ? undefined : META_CODES[metaCode];
+  const provesNotSent = metaKind !== undefined && !GENERIC_META_CODES.has(metaCode!);
+  if (httpStatus !== undefined && AMBIGUOUS_STATUSES.has(httpStatus) && !provesNotSent) {
+    return SendErrorKind.OutcomeUnknown;
+  }
+  if (metaKind) return metaKind;
   if (networkCode) return SendErrorKind.Transient;
   if (httpStatus === undefined) return SendErrorKind.Unknown;
   if (httpStatus === 429) return SendErrorKind.RateLimited;

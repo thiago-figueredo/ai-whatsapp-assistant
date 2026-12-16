@@ -224,7 +224,7 @@ describe("ReplyWorkerService.processDue", () => {
 
     it("retries when the send is refused", async () => {
       const { conversation } = await createDueConversation(testDb.db);
-      datafy.status = 500;
+      datafy.status = 503;
       await worker().processDue(NOW);
       expect((await conversationRow(testDb.db, conversation.id)).processAt).toEqual(after(30));
     });
@@ -244,9 +244,23 @@ describe("ReplyWorkerService.processDue", () => {
       expect(console.error).toHaveBeenCalled();
     });
 
+    it.each([500, 502, 504])("does not send again after HTTP %i, because Meta may have the message", async (status) => {
+      const { conversation } = await createDueConversation(testDb.db);
+      datafy.status = status;
+
+      await worker().processDue(NOW);
+      await worker().processDue(after(1000));
+
+      expect(datafy.requests).toHaveLength(1);
+      const rows = await messagesOf(testDb.db, conversation.id);
+      expect(rows.find((m) => m.sender === "bot")).toMatchObject({ status: "unconfirmed", externalId: null });
+      expect(rows.find((m) => m.sender === "customer")).toMatchObject({ answeredAt: NOW, failedAt: null, attempts: 0 });
+      expect((await conversationRow(testDb.db, conversation.id)).processAt).toBeNull();
+    });
+
     it("removes the pending bot message and reopens the group when the send is refused", async () => {
       const { conversation } = await createDueConversation(testDb.db);
-      datafy.status = 500;
+      datafy.status = 503;
       await worker().processDue(NOW);
       expect((await messagesOf(testDb.db, conversation.id)).some((m) => m.sender === "bot")).toBe(false);
       expect((await failedGroup(conversation.id))[0]!.answeredAt).toBeNull();
@@ -254,7 +268,7 @@ describe("ReplyWorkerService.processDue", () => {
 
     it("sends the reply on the retry after a refused send", async () => {
       const { conversation } = await createDueConversation(testDb.db);
-      datafy.status = 500;
+      datafy.status = 503;
       await worker().processDue(NOW);
       datafy.reset();
 
