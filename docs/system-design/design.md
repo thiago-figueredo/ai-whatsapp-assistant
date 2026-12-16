@@ -23,7 +23,7 @@ Status: decisions confirmed on 2026-12-15. The build plan is in `implementation-
 
 ## Tables
 ```
-businesses:    id, name, email, summary, services (text[]), assistant {language, guardrails[]}
+businesses:    id, name, email, summary, services (text[]), ai_assistant {language, guardrails[]}
 channels:      id, businessId, provider, externalId (phone_number_id), phoneNumber, providerToken (bytea, encrypted)
 workflows:     id, businessId, slug, whenToUse, intakeFields[], completionMessage
                unique (businessId, slug)

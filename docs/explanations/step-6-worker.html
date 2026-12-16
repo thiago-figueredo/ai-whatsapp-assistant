@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step 6: worker (claim, LLM, send)</title>
+<style>
+  :root {
+    --bg: #fafaf7; --ink: #1d2327; --muted: #5d6a72; --line: #d9ddd8;
+    --card: #ffffff; --accent: #1f6f5c; --accent-soft: #e3f1ed;
+    --warn: #8a5a00; --warn-soft: #fbf1dc; --code: #f1f2ee; --head2: #5b6f8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181a; --ink: #e6e9e7; --muted: #9aa7ad; --line: #2c3438;
+      --card: #1b2023; --accent: #5fc2a8; --accent-soft: #19332c;
+      --warn: #e5b659; --warn-soft: #33290f; --code: #23292c; --head2: #7a8fae;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); padding-bottom: 72px;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .page { display: none; max-width: 920px; margin: 0 auto; padding: 40px 24px 32px; }
+  .page.active { display: block; }
+  .kicker { color: var(--accent); font-size: 0.8rem; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; margin: 0 0 6px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px;
+    font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre code { background: none; padding: 0; }
+  .goal { background: var(--accent-soft); border-left: 4px solid var(--accent);
+    padding: 14px 18px; border-radius: 6px; }
+  .goal b { color: var(--accent); }
+  .note { background: var(--warn-soft); border-left: 4px solid var(--warn);
+    padding: 12px 16px; border-radius: 6px; margin-top: 16px; }
+  .note b { color: var(--warn); }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--code); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  svg { width: 100%; height: auto; display: block; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  svg text { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink); }
+  svg .title { font-weight: 700; font-size: 13.5px; fill: #fff; }
+  svg .dim, svg .legend { fill: var(--muted); }
+  svg .legend { font-size: 12px; }
+  svg .type { fill: var(--muted); text-anchor: end; }
+  svg .key { fill: var(--accent); font-weight: 700; }
+  svg .rel { fill: var(--accent); font-weight: 700; font-size: 12px; }
+  svg .group { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .edge-soft { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .head { fill: var(--accent); }
+  svg .head2 { fill: var(--head2); }
+  svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .comment { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 12px 0 0; }
+  .comment p { margin: 6px 0; }
+  .comment b { color: var(--accent); }
+  .ok::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+  ul.checks { list-style: none; padding-left: 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem;
+    min-width: 0; overflow-wrap: anywhere; }
+  .arrow { color: var(--muted); }
+  ul { padding-left: 22px; } li { margin: 5px 0; }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--warn-soft); color: var(--warn); vertical-align: middle; margin-left: 8px; }
+  .two { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .next-page { display: block; margin-top: 48px; padding: 16px 20px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer; }
+  .next-page small { display: block; color: var(--muted); }
+  .next-page strong { color: var(--accent); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: var(--card); border-top: 1px solid var(--line); }
+  nav button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); cursor: pointer; }
+  nav button:disabled { opacity: 0.4; cursor: default; }
+  .bar { flex: 1; height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  #menu { position: fixed; left: 0; top: 0; bottom: 56px; width: min(380px, 90%); overflow-y: auto;
+    background: var(--card); border-right: 1px solid var(--line); padding: 16px 0; display: none; z-index: 5; }
+  #menu.open { display: block; }
+  #menu h3 { margin: 14px 20px 4px; font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+  #menu a { display: block; padding: 4px 20px; color: var(--ink); text-decoration: none; font-size: 0.92rem; cursor: pointer; }
+  #menu a:hover, #menu a.current { background: var(--accent-soft); }
+  #count { color: var(--muted); min-width: 64px; text-align: right; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<!-- One article with class page for each explanation. -->
+<article class="page active" data-title="Step 6: worker (claim, LLM, send)">
+<h1>Step 6: worker (claim, LLM, send)</h1>
+<p class="sub">Branch <code>feature/step-6-worker</code> · ready for review · 2026-12-15</p>
+<div class="goal"><b>Goal.</b> A second process, <code>src/worker.ts</code>, answers customers. Every second it claims conversations that are due, asks Gemini for a reply, sends it with Datafy and saves it as a bot message.</div>
+
+<h2>How it works</h2>
+<div class="flow">
+<div class="step">claim due conversations</div><span class="arrow">→</span>
+<div class="step">read unanswered group</div><span class="arrow">→</span>
+<div class="step">human stage? skip</div><span class="arrow">→</span>
+<div class="step">history + Gemini</div><span class="arrow">→</span>
+<div class="step">send + save bot message</div>
+</div>
+<div class="grid">
+<div class="card"><h3>Entry point</h3><p><code>src/worker.ts</code> builds the service and starts <code>startReplyLoop</code>. The loop runs <code>processDue</code> each second, logs errors and never overlaps two ticks. Start command: <code>bun run start:worker</code>.</p></div>
+<div class="card"><h3>Service</h3><p><code>ReplyWorkerService</code> holds the rules: human stage, retries, no resend. It gets a <code>UnitOfWork</code>, a <code>WhatsappProvider</code>, a business config source and a model function.</p></div>
+<div class="card"><h3>Repository</h3><p><code>ReplyQueueRepository</code> (new file) holds the claim query and the message updates. <code>Repositories</code> has one new field for it.</p></div>
+<div class="card"><h3>Provider</h3><p><code>sendText</code> now throws <code>SendOutcomeUnknownError</code> when Datafy gave no answer (timeout, reset) or a 200 without a message id. The worker never resends after it.</p></div>
+</div>
+
+<h2>Flow, step by step</h2>
+<p>This is the path of one tick for one claimed conversation. Steps 2 to 3 and 7 to 11 use short transactions. Steps 7 to 11 share one transaction.</p>
+<svg viewBox="0 0 900 1094" role="img" aria-label="Flow of the worker"><defs><marker id="f6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5d6a72"/></marker></defs><rect class="box" x="20" y="20" width="380" height="50" rx="8"/><text x="32" y="41" style="font-weight:700">1. Worker loop tick (every 1 s)</text><text class="dim" x="32" y="59">startReplyLoop calls processDue(now)</text><path class="edge" d="M210 70V96" marker-end="url(#f6)"/><rect class="box" x="20" y="96" width="380" height="114" rx="8"/><text x="32" y="117" style="font-weight:700">2. ReplyQueueRepository.claimDue</text><text class="dim" x="32" y="135">UPDATE conversations SET processAt = now + 5 min</text><text class="dim" x="32" y="151">WHERE id IN (SELECT id FROM conversations</text><text class="dim" x="32" y="167">WHERE processAt is set AND processAt &lt;= now</text><text class="dim" x="32" y="183">ORDER BY processAt LIMIT batch size</text><text class="dim" x="32" y="199">FOR UPDATE SKIP LOCKED)</text><text class="rel" x="410" y="116">none due</text><path class="edge-soft" d="M400 121H570" marker-end="url(#f6)"/><rect class="box" x="570" y="96" width="310" height="50" rx="8"/><rect class="head2" x="570" y="96" width="6" height="50" rx="3"/><text x="586" y="117" style="font-weight:700">result: nothing to do</text><text class="dim" x="586" y="135">wait for the next tick</text><path class="edge" d="M210 210V236" marker-end="url(#f6)"/><rect class="box" x="20" y="236" width="380" height="66" rx="8"/><text x="32" y="257" style="font-weight:700">3. Read the unanswered customer group</text><text class="dim" x="32" y="275">customer messages with answeredAt and</text><text class="dim" x="32" y="291">failedAt empty</text><text class="rel" x="410" y="256">empty group</text><path class="edge-soft" d="M400 261H570" marker-end="url(#f6)"/><rect class="box" x="570" y="236" width="310" height="50" rx="8"/><rect class="head2" x="570" y="236" width="6" height="50" rx="3"/><text x="586" y="257" style="font-weight:700">release the lease</text><text class="dim" x="586" y="275">processAt = null</text><path class="edge" d="M210 302V328" marker-end="url(#f6)"/><rect class="box" x="20" y="328" width="380" height="50" rx="8"/><text x="32" y="349" style="font-weight:700">4. Contact in the human stage?</text><text class="dim" x="32" y="367">humanTakeoverAt is set</text><text class="rel" x="410" y="348">yes</text><path class="edge-soft" d="M400 353H570" marker-end="url(#f6)"/><rect class="box" x="570" y="328" width="310" height="50" rx="8"/><rect class="head2" x="570" y="328" width="6" height="50" rx="3"/><text x="586" y="349" style="font-weight:700">mark group answered</text><text class="dim" x="586" y="367">no LLM, no send, release</text><path class="edge" d="M210 378V404" marker-end="url(#f6)"/><rect class="box" x="20" y="404" width="380" height="66" rx="8"/><text x="32" y="425" style="font-weight:700">5. Load business config, build history</text><text class="dim" x="32" y="443">BusinessConfigSource.load</text><text class="dim" x="32" y="459">+ all messages up to the group</text><text class="rel" x="410" y="424">fails</text><path class="edge-soft" d="M400 429H570" marker-end="url(#f6)"/><rect class="box" x="570" y="404" width="310" height="50" rx="8"/><rect class="head2" x="570" y="404" width="6" height="50" rx="3"/><text x="586" y="425" style="font-weight:700">retry schedule</text><text class="dim" x="586" y="443">step 12</text><path class="edge" d="M210 470V496" marker-end="url(#f6)"/><rect class="box" x="20" y="496" width="380" height="66" rx="8"/><text x="32" y="517" style="font-weight:700">6. AssistantReplyService.generateReply</text><text class="dim" x="32" y="535">Default model, then fallback once;</text><text class="dim" x="32" y="551">config and output checks</text><text class="rel" x="410" y="516">fails</text><path class="edge-soft" d="M400 521H570" marker-end="url(#f6)"/><rect class="box" x="570" y="496" width="310" height="50" rx="8"/><rect class="head2" x="570" y="496" width="6" height="50" rx="3"/><text x="586" y="517" style="font-weight:700">retry schedule</text><text class="dim" x="586" y="535">step 12</text><path class="edge" d="M210 562V588" marker-end="url(#f6)"/><rect class="box" x="20" y="588" width="380" height="50" rx="8"/><text x="32" y="609" style="font-weight:700">7. BEGIN, lock the contact row</text><text class="dim" x="32" y="627">findForUpdate: an echo of this reply waits here</text><path class="edge" d="M210 638V664" marker-end="url(#f6)"/><rect class="box" x="20" y="664" width="380" height="50" rx="8"/><text x="32" y="685" style="font-weight:700">8. provider.sendText</text><text class="dim" x="32" y="703">Datafy POST with the decrypted token</text><text class="rel" x="410" y="684">refused (HTTP error)</text><path class="edge-soft" d="M400 689H570" marker-end="url(#f6)"/><rect class="box" x="570" y="664" width="310" height="50" rx="8"/><rect class="head2" x="570" y="664" width="6" height="50" rx="3"/><text x="586" y="685" style="font-weight:700">ROLLBACK, retry schedule</text><text class="dim" x="586" y="703">step 12</text><path class="edge" d="M210 714V740" marker-end="url(#f6)"/><rect class="box" x="20" y="740" width="380" height="50" rx="8"/><text x="32" y="761" style="font-weight:700">9. Insert the bot message</text><text class="dim" x="32" y="779">sender bot, externalId = wamid from Datafy</text><path class="edge" d="M210 790V816" marker-end="url(#f6)"/><rect class="box" x="20" y="816" width="380" height="50" rx="8"/><text x="32" y="837" style="font-weight:700">10. Mark the group answered</text><text class="dim" x="32" y="855">answeredAt = now, on the sent group only</text><path class="edge" d="M210 866V892" marker-end="url(#f6)"/><rect class="box" x="20" y="892" width="380" height="66" rx="8"/><text x="32" y="913" style="font-weight:700">11. Release the lease, COMMIT</text><text class="dim" x="32" y="931">processAt = null only if it still equals</text><text class="dim" x="32" y="947">the lease</text><path class="edge" d="M210 958V984" marker-end="url(#f6)"/><rect class="box" x="20" y="984" width="380" height="66" rx="8"/><text x="32" y="1005" style="font-weight:700">12. Retry schedule (on failure)</text><text class="dim" x="32" y="1023">attempt 1: +30 s, 2: +2 min, 3: +10 min,</text><text class="dim" x="32" y="1039">then failedAt</text><text class="legend" x="12" y="1078">Main path runs down. Grey dashed arrows leave the main path. Step 12 is the target of every retry exit.</text></svg>
+<div class="comment"><p><b>Claim</b> The claim is one <code>UPDATE</code> that moves <code>processAt</code> 5 minutes ahead for the rows it picks. The inner <code>SELECT ... FOR UPDATE SKIP LOCKED</code> makes two workers pick different rows. If a worker crashes, the lease ends and the conversation is due again.</p><p><b>Next group</b> The worker clears <code>processAt</code> only if it still equals its lease. A message that arrives during the Gemini call sets a new <code>processAt</code>, so it stays unanswered and the conversation is claimed again for it.</p><p><b>Echo of the bot reply</b> Step 7 locks the contact row before the send, and step 11 commits the bot message with the wamid. An echo of this reply runs the same lock in the webhook, so it waits and then finds the bot message (Step 5 note).</p></div>
+<table><tr><th>Failure</th><th>What the worker does</th></tr>
+<tr><td>Config, Gemini or output check fails</td><td>Retry schedule. No send.</td></tr>
+<tr><td>Datafy refuses (HTTP error, connection refused)</td><td>Retry schedule. The message was not sent.</td></tr>
+<tr><td>Send timeout, reset, or 200 without id</td><td>Set <code>failedAt</code> at once. Log. No resend, because the customer may have the message.</td></tr>
+<tr><td>A database write fails after the send</td><td>Log the <code>wamid</code>. Mark the group answered. No resend. The bot message is not saved.</td></tr>
+<tr><td>4th failure</td><td>Set <code>failedAt</code> on the group. Log. <code>processAt</code> = null.</td></tr></table>
+
+<h2>Choices worth knowing</h2>
+<table><tr><th>Choice</th><th>Why</th></tr>
+<tr><td>Claim sets a lease, not a held lock</td><td>The Gemini call and the send take seconds. A held row lock would last that long, and the transaction would need the same connection.</td></tr>
+<tr><td>Attempts live on the messages of the group</td><td>No schema change. All messages of one group share the count.</td></tr>
+<tr><td>Contact row stays locked during the send</td><td>The send is one HTTP call (30 s limit). Messages of this one customer wait. This closes the echo race.</td></tr>
+<tr><td>A <code>BusinessConfigSource</code> interface</td><td>The loader is another PR. <code>src/worker.ts</code> uses a stub that throws, so replies retry until Step 7b wires the loader.</td></tr>
+<tr><td>State is minimal: no workflow, collected data from the row</td><td>Step 7b adds <code>humanTakeoverAt</code> and workflow changes.</td></tr>
+<tr><td>History bound is last group message + 1 ms</td><td>Postgres keeps microseconds, a JS Date keeps milliseconds.</td></tr>
+<tr><td>Default model <code>gemini-3-flash-preview</code> (<code>GEMINI_MODEL</code>), fallback <code>gemini-2.5-flash</code> (<code>GEMINI_FALLBACK_MODEL</code>)</td><td>Decided by the user. <code>withFallback</code> calls the fallback once when the default call fails. If both fail, the retry schedule applies.</td></tr>
+</table>
+
+<h2>Test cases</h2>
+<table><tr><th>File</th><th>Case</th></tr>
+<tr><td>reply-worker.service.test.ts</td><td>Sends the reply, saves the bot message with the wamid, marks the group answered</td></tr>
+<tr><td></td><td>Gives the model the whole history</td></tr>
+<tr><td></td><td>Ignores a conversation that is not due</td></tr>
+<tr><td></td><td>Human stage: no LLM, no send, group answered</td></tr>
+<tr><td></td><td>Two workers at once send once</td></tr>
+<tr><td></td><td>A message during the LLM call goes to the next group</td></tr>
+<tr><td></td><td>Contact row is locked during the send</td></tr>
+<tr><td></td><td>Retry after 30 s, 2 min, 10 min; <code>failedAt</code> after the last</td></tr>
+<tr><td>gemini-fallback.test.ts</td><td>Fallback is not called on success, is called once on failure, and its error is thrown when both fail</td></tr>
+<tr><td>reply-worker.service.test.ts</td><td>Refused send retries; invalid output retries; unknown outcome does not resend</td></tr>
+<tr><td>datafy-send-outcome.test.ts</td><td>Dropped connection and 200 without id give an unknown outcome; an HTTP error does not</td></tr>
+<tr><td>reply-worker.loop.test.ts</td><td>Loop runs each interval, survives an error and stops; a slow tick does not queue more ticks</td></tr>
+<tr><td>reply-worker.service.test.ts</td><td>One lease at a time; a failed save after the send does not send again</td></tr></table>
+
+<h2>Review fixes</h2>
+<table><tr><th>Problem</th><th>Fix</th></tr>
+<tr><td>A database write failed after the send. The rollback caused a new send.</td><td>The worker knows that Datafy accepted the message. It logs the <code>wamid</code>, marks the group answered and does not send again.</td></tr>
+<tr><td>One claim took 10 conversations. The last lease could end before its turn.</td><td>The worker claims one conversation at a time, at most 10 in one tick.</td></tr>
+<tr><td>Ticks queued behind a slow tick.</td><td>The loop starts a tick only if no tick runs.</td></tr></table>
+
+<h2>Open points</h2>
+<div class="note"><b>Still open</b> If the database stays down after a successful send, the worker cannot close the group. The lease then ends and the customer gets a second reply. A pending row before the send closes this gap (PR #14).</div>
+</article>
+
+
+
+<div id="menu" role="dialog" aria-label="Contents"></div>
+<nav>
+  <button type="button" id="toc">☰ Contents</button>
+  <button type="button" id="prev">← Back</button>
+  <button type="button" id="next">Next →</button>
+  <div class="bar"><i id="fill"></i></div>
+  <span id="count"></span>
+</nav>
+
+<script>
+  const pages = [...document.querySelectorAll('.page')]
+  const fill = document.getElementById('fill')
+  const count = document.getElementById('count')
+  const prev = document.getElementById('prev')
+  const next = document.getElementById('next')
+  const menu = document.getElementById('menu')
+  const links = []
+  let index = 0
+  let lastGroup = null
+
+  for (const [i, page] of pages.entries()) {
+    const group = page.dataset.group || ''
+    if (group && group !== lastGroup) {
+      const heading = document.createElement('h3')
+      heading.textContent = group
+      menu.append(heading)
+      lastGroup = group
+    }
+    if (group) {
+      const kicker = document.createElement('p')
+      kicker.className = 'kicker'
+      kicker.textContent = group
+      page.prepend(kicker)
+    }
+    const title = page.dataset.title || page.querySelector('h1, h2')?.textContent || `Page ${i + 1}`
+    const link = document.createElement('a')
+    link.textContent = title
+    link.onclick = () => { menu.classList.remove('open'); show(i) }
+    menu.append(link)
+    links.push(link)
+    const following = pages[i + 1]
+    if (following) {
+      const more = document.createElement('a')
+      more.className = 'next-page'
+      const label = document.createElement('small')
+      label.textContent = 'Next explanation'
+      const name = document.createElement('strong')
+      name.textContent = `${following.dataset.title || following.querySelector('h1, h2')?.textContent} →`
+      more.append(label, name)
+      more.onclick = () => show(i + 1)
+      page.append(more)
+    }
+  }
+
+  const groupStarts = pages.flatMap((page, i) =>
+    i === 0 || page.dataset.group !== pages[i - 1].dataset.group ? [i] : [])
+
+  function jumpGroup(direction) {
+    const current = groupStarts.filter((start) => start <= index).length - 1
+    const target = direction > 0 ? current + 1 : (index > groupStarts[current] ? current : current - 1)
+    show(groupStarts[Math.max(0, Math.min(groupStarts.length - 1, target))])
+  }
+
+  function show(n) {
+    index = Math.max(0, Math.min(pages.length - 1, n))
+    for (const [i, page] of pages.entries()) page.classList.toggle('active', i === index)
+    window.scrollTo(0, 0)
+    fill.style.width = `${((index + 1) / pages.length) * 100}%`
+    count.textContent = `${index + 1} / ${pages.length}`
+    for (const [i, link] of links.entries()) link.classList.toggle('current', i === index)
+    prev.disabled = index === 0
+    next.disabled = index === pages.length - 1
+    history.replaceState(null, '', `#${index + 1}`)
+  }
+
+  document.getElementById('toc').onclick = () => menu.classList.toggle('open')
+  prev.onclick = () => show(index - 1)
+  next.onclick = () => show(index + 1)
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key === 'ArrowRight') { event.preventDefault(); event.shiftKey ? jumpGroup(1) : show(index + 1) }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); event.shiftKey ? jumpGroup(-1) : show(index - 1) }
+    if (event.key === 'm') menu.classList.toggle('open')
+    if (event.key === 'Escape') menu.classList.remove('open')
+  })
+  show((Number.parseInt(location.hash.slice(1), 10) || 1) - 1)
+</script>
+</body>
+</html>

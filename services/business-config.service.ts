@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { BusinessConfigRepository } from "../db/repositories/business-config.repository";
-import type { PromptInput } from "../prompts/generic-assistant.prompt";
+import type { PromptInput } from "../prompts/generic-ai-assistant.prompt";
 import {
   PROMPT_BUSINESS_SCHEMA,
   PROMPT_WORKFLOW_SCHEMA,

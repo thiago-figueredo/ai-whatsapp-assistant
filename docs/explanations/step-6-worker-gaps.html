@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reply worker gaps</title>
+<style>
+  :root {
+    --bg: #fafaf7; --ink: #1d2327; --muted: #5d6a72; --line: #d9ddd8;
+    --card: #ffffff; --accent: #1f6f5c; --accent-soft: #e3f1ed;
+    --warn: #8a5a00; --warn-soft: #fbf1dc; --code: #f1f2ee; --head2: #5b6f8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181a; --ink: #e6e9e7; --muted: #9aa7ad; --line: #2c3438;
+      --card: #1b2023; --accent: #5fc2a8; --accent-soft: #19332c;
+      --warn: #e5b659; --warn-soft: #33290f; --code: #23292c; --head2: #7a8fae;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); padding-bottom: 72px;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .page { display: none; max-width: 920px; margin: 0 auto; padding: 40px 24px 32px; }
+  .page.active { display: block; }
+  .kicker { color: var(--accent); font-size: 0.8rem; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; margin: 0 0 6px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .page a:not(.next-page) { color: inherit; text-decoration: underline; text-decoration-color: #3b82f6;
+    text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px;
+    font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre code { background: none; padding: 0; }
+  .goal { background: var(--accent-soft); border-left: 4px solid var(--accent);
+    padding: 14px 18px; border-radius: 6px; }
+  .goal b { color: var(--accent); }
+  .note { background: var(--warn-soft); border-left: 4px solid var(--warn);
+    padding: 12px 16px; border-radius: 6px; margin-top: 16px; }
+  .note b { color: var(--warn); }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--code); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  svg { width: 100%; height: auto; display: block; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  svg text { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink); }
+  svg .title { font-weight: 700; font-size: 13.5px; fill: #fff; }
+  svg .dim, svg .legend { fill: var(--muted); }
+  svg .legend { font-size: 12px; }
+  svg .type { fill: var(--muted); text-anchor: end; }
+  svg .key { fill: var(--accent); font-weight: 700; }
+  svg .rel { fill: var(--accent); font-weight: 700; font-size: 12px; }
+  svg .group { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .edge-soft { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .head { fill: var(--accent); }
+  svg .head2 { fill: var(--head2); }
+  svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .comment { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 12px 0 0; }
+  .comment p { margin: 6px 0; }
+  .comment b { color: var(--accent); }
+  .ok::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+  ul.checks { list-style: none; padding-left: 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem;
+    min-width: 0; overflow-wrap: anywhere; }
+  .arrow { color: var(--muted); }
+  ul { padding-left: 22px; } li { margin: 5px 0; }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--warn-soft); color: var(--warn); vertical-align: middle; margin-left: 8px; }
+  .two { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .next-page { display: block; margin-top: 48px; padding: 16px 20px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer; }
+  .next-page small { display: block; color: var(--muted); }
+  .next-page strong { color: var(--accent); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: var(--card); border-top: 1px solid var(--line); }
+  nav button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); cursor: pointer; }
+  nav button:disabled { opacity: 0.4; cursor: default; }
+  .bar { flex: 1; height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  #menu { position: fixed; left: 0; top: 0; bottom: 56px; width: min(380px, 90%); overflow-y: auto;
+    background: var(--card); border-right: 1px solid var(--line); padding: 16px 0; display: none; z-index: 5; }
+  #menu.open { display: block; }
+  #menu h3 { margin: 14px 20px 4px; font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+  #menu a { display: block; padding: 4px 20px; color: var(--ink); text-decoration: none; font-size: 0.92rem; cursor: pointer; }
+  #menu a:hover, #menu a.current { background: var(--accent-soft); }
+  #count { color: var(--muted); min-width: 64px; text-align: right; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<!-- One article with class page for each explanation. -->
+<article class="page" data-title="Reply worker gaps">
+<h1>Reply worker: 3 problems and the gaps that stay</h1>
+<p class="sub">PR #13 <code>feature/step-6-worker</code> at 87796a3 · compared with PR #14 <code>feature/outbox-and-send-errors</code> at afcace4 · 2026-12-16</p>
+<div class="goal"><b>Goal:</b> show when a customer gets a double reply or no reply, why the worker is slow to stop, and which fix closes each case.</div>
+<h2>How the worker works</h2><p>The worker looks for due conversations each second. It reserves them for 5 minutes. This reservation is the <b>lease</b>.</p>
+<div class="flow"><span class="step">Claim up to 10 conversations</span><span class="arrow">→</span><span class="step">Read unanswered messages</span><span class="arrow">→</span><span class="step">Ask Gemini</span><span class="arrow">→</span><span class="step">Send on WhatsApp</span><span class="arrow">→</span><span class="step">Save in the database</span></div>
+<div class="comment"><p><b>The weak point</b> WhatsApp and the database are two systems. One database transaction cannot undo a sent message.</p></div>
+<h2>The status of each problem</h2>
+<table><tr><th>Problem</th><th>PR #13</th><th>PR #13 + Graphite fix</th><th>PR #14</th></tr><tr><td>1. Second reply after a database failure</td><td>Open</td><td>Partly closed</td><td>Closed</td></tr><tr><td>1a. Database down after the send</td><td>Open</td><td><b>Open</b></td><td>Closed</td></tr><tr><td>1b. Worker crash after the send</td><td>Open</td><td><b>Open</b></td><td>Closed</td></tr><tr><td>2. Lease ends during a batch</td><td>Open</td><td>Partly closed</td><td><b>Open</b></td></tr><tr><td>3. Runs pile up in the loop</td><td>Open</td><td>Closed</td><td><b>Open</b></td></tr></table>
+<div class="comment"><p><b>How we know</b> We read the code of both branches. We did not reproduce these failures with a test.</p><p><b>PR #14</b> It is stacked on PR #13. It saves the reply before the send. It does not change the claim or the loop.</p></div>
+<h2>Problem 1: a second reply after a database failure</h2><p>PR #13 sends inside a database transaction. A later write fails.</p>
+<svg viewBox="0 0 860 506" role="img" aria-label="Solid arrow: request. Dashed arrow: answer. Orange border: the problem."><defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs><line class="edge-soft" x1="160" y1="44" x2="160" y2="468"/><rect class="head" x="70" y="14" width="180" height="30" rx="8"/><text class="title" x="160" y="34" text-anchor="middle">Worker</text><line class="edge-soft" x1="440" y1="44" x2="440" y2="468"/><rect class="head" x="350" y="14" width="180" height="30" rx="8"/><text class="title" x="440" y="34" text-anchor="middle">Database</text><line class="edge-soft" x1="720" y1="44" x2="720" y2="468"/><rect class="head" x="630" y="14" width="180" height="30" rx="8"/><text class="title" x="720" y="34" text-anchor="middle">WhatsApp</text><text x="300.0" y="80" text-anchor="middle">BEGIN, lock the contact</text><line class="edge" x1="160" y1="90" x2="440" y2="90" marker-end="url(#a1)"/><text x="440.0" y="120" text-anchor="middle">send the reply</text><line class="edge" x1="160" y1="130" x2="720" y2="130" marker-end="url(#a1)"/><text x="440.0" y="160" text-anchor="middle">accepted</text><line class="edge-soft" x1="720" y1="170" x2="160" y2="170" marker-end="url(#a1)"/><text x="300.0" y="200" text-anchor="middle">save the reply: FAILS</text><line class="edge" x1="160" y1="210" x2="440" y2="210" marker-end="url(#a1)"/><rect class="box" x="308.2" y="230" width="263.6" height="32" rx="8" style="stroke:var(--warn);stroke-width:2.5"/><text x="322.2" y="251">ROLLBACK. No trace of the send.</text><text x="300.0" y="284" text-anchor="middle">try again in 30 s</text><line class="edge" x1="160" y1="294" x2="440" y2="294" marker-end="url(#a1)"/><text class="rel" x="8" y="326">30 seconds later</text><text x="300.0" y="348" text-anchor="middle">messages are still unanswered</text><line class="edge" x1="160" y1="358" x2="440" y2="358" marker-end="url(#a1)"/><text x="440.0" y="388" text-anchor="middle">send a new reply</text><line class="edge" x1="160" y1="398" x2="720" y2="398" marker-end="url(#a1)"/><rect class="box" x="618.6" y="418" width="202.79999999999998" height="32" rx="8" style="stroke:var(--warn);stroke-width:2.5"/><text x="632.6" y="439">Customer has 2 replies.</text><text class="legend" x="8" y="492">Solid arrow: request. Dashed arrow: answer. Orange border: the problem.</text></svg>
+<div class="comment"><p><b>How often</b> If the save fails each time, the customer can get 4 replies. That is 1 send and 3 retries.</p><p><b>Also</b> Gemini runs again. Thus the second reply can have different text.</p></div>
+<h3>Graphite's fix: remember that the send was successful</h3><p>After a successful send, a failure marks the messages as failed. The worker does not send again.</p>
+<div class="comment"><p><b>What it closes</b> One write fails, but the database still works.</p><p><b>New side effect</b> The database says “failed”, but the customer has the reply. The history does not contain that reply.</p></div>
+<h3>Gap 1a: the database is down</h3><p>The fix needs one more database write. That write also fails.</p>
+<svg viewBox="0 0 860 466" role="img" aria-label="Solid arrow: request. Dashed arrow: answer. Orange border: the problem."><defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs><line class="edge-soft" x1="160" y1="44" x2="160" y2="428"/><rect class="head" x="70" y="14" width="180" height="30" rx="8"/><text class="title" x="160" y="34" text-anchor="middle">Worker</text><line class="edge-soft" x1="440" y1="44" x2="440" y2="428"/><rect class="head" x="350" y="14" width="180" height="30" rx="8"/><text class="title" x="440" y="34" text-anchor="middle">Database</text><line class="edge-soft" x1="720" y1="44" x2="720" y2="428"/><rect class="head" x="630" y="14" width="180" height="30" rx="8"/><text class="title" x="720" y="34" text-anchor="middle">WhatsApp</text><text x="440.0" y="80" text-anchor="middle">send the reply</text><line class="edge" x1="160" y1="90" x2="720" y2="90" marker-end="url(#a2)"/><text x="440.0" y="120" text-anchor="middle">accepted</text><line class="edge-soft" x1="720" y1="130" x2="160" y2="130" marker-end="url(#a2)"/><rect class="box" x="353.8" y="150" width="172.4" height="32" rx="8" style="stroke:var(--warn);stroke-width:2.5"/><text x="367.8" y="171">Database goes down.</text><text x="300.0" y="204" text-anchor="middle">save the reply: FAILS</text><line class="edge" x1="160" y1="214" x2="440" y2="214" marker-end="url(#a2)"/><text x="300.0" y="244" text-anchor="middle">mark as failed: FAILS</text><line class="edge" x1="160" y1="254" x2="440" y2="254" marker-end="url(#a2)"/><text class="rel" x="8" y="286">Database returns. The 5 minute lease ends.</text><text x="300.0" y="308" text-anchor="middle">claim the conversation again</text><line class="edge" x1="160" y1="318" x2="440" y2="318" marker-end="url(#a2)"/><text x="440.0" y="348" text-anchor="middle">send a new reply</text><line class="edge" x1="160" y1="358" x2="720" y2="358" marker-end="url(#a2)"/><rect class="box" x="618.6" y="378" width="202.79999999999998" height="32" rx="8" style="stroke:var(--warn);stroke-width:2.5"/><text x="632.6" y="399">Customer has 2 replies.</text><text class="legend" x="8" y="452">Solid arrow: request. Dashed arrow: answer. Orange border: the problem.</text></svg>
+<div class="comment"><p><b>No limit</b> The attempt count is not saved. Thus this can occur again.</p><p><b>Batch</b> The error also stops the current batch. The other claimed conversations wait for their lease to end.</p></div>
+<h3>Gap 1b: the worker crashes after the send</h3><p>A crash, a deploy or a forced stop can occur. No error handling runs.</p>
+<svg viewBox="0 0 860 404" role="img" aria-label="Solid arrow: request. Dashed arrow: answer. Orange border: the problem."><defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs><line class="edge-soft" x1="160" y1="44" x2="160" y2="366"/><rect class="head" x="70" y="14" width="180" height="30" rx="8"/><text class="title" x="160" y="34" text-anchor="middle">Worker</text><line class="edge-soft" x1="440" y1="44" x2="440" y2="366"/><rect class="head" x="350" y="14" width="180" height="30" rx="8"/><text class="title" x="440" y="34" text-anchor="middle">Database</text><line class="edge-soft" x1="720" y1="44" x2="720" y2="366"/><rect class="head" x="630" y="14" width="180" height="30" rx="8"/><text class="title" x="720" y="34" text-anchor="middle">WhatsApp</text><text x="440.0" y="80" text-anchor="middle">send the reply</text><line class="edge" x1="160" y1="90" x2="720" y2="90" marker-end="url(#a3)"/><text x="440.0" y="120" text-anchor="middle">accepted</text><line class="edge-soft" x1="720" y1="130" x2="160" y2="130" marker-end="url(#a3)"/><rect class="box" x="70.0" y="150" width="180.0" height="50" rx="8" style="stroke:var(--warn);stroke-width:2.5"/><text x="84.0" y="171">Process stops here.</text><text x="84.0" y="189">No catch block runs.</text><text class="rel" x="8" y="224">Restart. The 5 minute lease ends.</text><text x="300.0" y="246" text-anchor="middle">messages are still unanswered</text><line class="edge" x1="160" y1="256" x2="440" y2="256" marker-end="url(#a3)"/><text x="440.0" y="286" text-anchor="middle">send a new reply</text><line class="edge" x1="160" y1="296" x2="720" y2="296" marker-end="url(#a3)"/><rect class="box" x="618.6" y="316" width="202.79999999999998" height="32" rx="8" style="stroke:var(--warn);stroke-width:2.5"/><text x="632.6" y="337">Customer has 2 replies.</text><text class="legend" x="8" y="390">Solid arrow: request. Dashed arrow: answer. Orange border: the problem.</text></svg>
+<div class="comment"><p><b>Why the flag does not help</b> The flag is in memory. A crash removes it.</p></div>
+<h3>How PR #14 closes gaps 1a and 1b</h3><p>The worker saves the reply as <code>pending</code> <b>before</b> the send. A later run finds the row and does not send again. This design is an <b>outbox</b>.</p>
+<svg viewBox="0 0 860 466" role="img" aria-label="Solid arrow: request. Dashed arrow: answer. Orange border: the failure."><defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs><line class="edge-soft" x1="160" y1="44" x2="160" y2="428"/><rect class="head" x="70" y="14" width="180" height="30" rx="8"/><text class="title" x="160" y="34" text-anchor="middle">Worker</text><line class="edge-soft" x1="440" y1="44" x2="440" y2="428"/><rect class="head" x="350" y="14" width="180" height="30" rx="8"/><text class="title" x="440" y="34" text-anchor="middle">Database</text><line class="edge-soft" x1="720" y1="44" x2="720" y2="428"/><rect class="head" x="630" y="14" width="180" height="30" rx="8"/><text class="title" x="720" y="34" text-anchor="middle">WhatsApp</text><text x="300.0" y="80" text-anchor="middle">save the reply as pending</text><line class="edge" x1="160" y1="90" x2="440" y2="90" marker-end="url(#a4)"/><text x="440.0" y="120" text-anchor="middle">send the reply</text><line class="edge" x1="160" y1="130" x2="720" y2="130" marker-end="url(#a4)"/><text x="440.0" y="160" text-anchor="middle">accepted</text><line class="edge-soft" x1="720" y1="170" x2="160" y2="170" marker-end="url(#a4)"/><rect class="box" x="54.80000000000001" y="190" width="210.39999999999998" height="32" rx="8" style="stroke:var(--warn);stroke-width:2.5"/><text x="68.80000000000001" y="211">Crash, or database down.</text><text class="rel" x="8" y="246">Later run</text><text x="300.0" y="268" text-anchor="middle">is there a pending reply?</text><line class="edge" x1="160" y1="278" x2="440" y2="278" marker-end="url(#a4)"/><text x="300.0" y="308" text-anchor="middle">yes</text><line class="edge-soft" x1="440" y1="318" x2="160" y2="318" marker-end="url(#a4)"/><text x="300.0" y="348" text-anchor="middle">mark it unconfirmed</text><line class="edge" x1="160" y1="358" x2="440" y2="358" marker-end="url(#a4)"/><rect class="box" x="293.0" y="378" width="294.0" height="32" rx="8"/><text x="307.0" y="399">No second send. A person checks it.</text><text class="legend" x="8" y="452">Solid arrow: request. Dashed arrow: answer. Orange border: the failure.</text></svg>
+<svg viewBox="0 0 860 270" role="img" aria-label="States of a saved bot reply"><defs><marker id="st" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs><rect class="box" x="20" y="110" width="260" height="54" rx="8"/><text x="34" y="132" style="font-weight:700">pending</text><text class="dim" x="34" y="152">saved, not yet confirmed</text><rect class="box" x="440" y="20" width="260" height="54" rx="8"/><text x="454" y="42" style="font-weight:700">sent</text><text class="dim" x="454" y="62">WhatsApp gave an id</text><rect class="box" x="440" y="110" width="260" height="54" rx="8"/><text x="454" y="132" style="font-weight:700">unconfirmed</text><text class="dim" x="454" y="152">a person must check</text><rect class="box" x="440" y="200" width="260" height="54" rx="8"/><text x="454" y="222" style="font-weight:700">row deleted</text><text class="dim" x="454" y="242">WhatsApp refused it</text><path class="edge" d="M280 137 L360 137 L360 47 L438 47" marker-end="url(#st)"/><path class="edge" d="M280 137 L360 137 L360 137 L438 137" marker-end="url(#st)"/><path class="edge" d="M280 137 L360 137 L360 227 L438 227" marker-end="url(#st)"/><text class="legend" x="8" y="262">PR #14: state of one bot reply after the send attempt.</text></svg>
+<div class="comment"><p><b>The trade</b> PR #14 prefers no reply to a double reply.</p><p><b>Lost reply</b> A crash after the save but before the send gives no reply. The same is true if a refused row cannot be deleted.</p><p><b>Who sees it</b> The worker only writes an error log. A person must read that log.</p></div>
+<h2>Problem 2: the lease ends during a batch</h2><p>One worker claims 10 conversations and processes them one at a time. A second worker can take the last ones.</p>
+<svg viewBox="0 0 860 540" role="img" aria-label="Arrows: database requests. Orange border: the problem."><defs><marker id="b1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs><line class="edge-soft" x1="160" y1="44" x2="160" y2="502"/><rect class="head" x="70" y="14" width="180" height="30" rx="8"/><text class="title" x="160" y="34" text-anchor="middle">Worker A</text><line class="edge-soft" x1="440" y1="44" x2="440" y2="502"/><rect class="head" x="350" y="14" width="180" height="30" rx="8"/><text class="title" x="440" y="34" text-anchor="middle">Database</text><line class="edge-soft" x1="720" y1="44" x2="720" y2="502"/><rect class="head" x="630" y="14" width="180" height="30" rx="8"/><text class="title" x="720" y="34" text-anchor="middle">Worker B</text><text class="rel" x="8" y="82">12:00</text><text x="300.0" y="104" text-anchor="middle">claim 10, lease until 12:05</text><line class="edge" x1="160" y1="114" x2="440" y2="114" marker-end="url(#b1)"/><rect class="box" x="66.2" y="134" width="187.6" height="50" rx="8"/><text x="80.2" y="155">Gemini is slow.</text><text x="80.2" y="173">Conversation 8 waits.</text><text class="rel" x="8" y="208">12:05, the lease ends</text><text x="580.0" y="230" text-anchor="middle">claim conversation 8</text><line class="edge" x1="720" y1="240" x2="440" y2="240" marker-end="url(#b1)"/><text x="580.0" y="270" text-anchor="middle">read: unanswered</text><line class="edge" x1="720" y1="280" x2="440" y2="280" marker-end="url(#b1)"/><text class="rel" x="8" y="312">B still works on it. A gets to it.</text><text x="300.0" y="334" text-anchor="middle">read: unanswered</text><line class="edge" x1="160" y1="344" x2="440" y2="344" marker-end="url(#b1)"/><rect class="box" x="85.2" y="364" width="149.6" height="32" rx="8"/><text x="99.2" y="385">A sends a reply.</text><rect class="box" x="645.2" y="408" width="149.6" height="32" rx="8"/><text x="659.2" y="429">B sends a reply.</text><rect class="box" x="338.6" y="452" width="202.79999999999998" height="32" rx="8" style="stroke:var(--warn);stroke-width:2.5"/><text x="352.6" y="473">Customer has 2 replies.</text><text class="legend" x="8" y="526">Arrows: database requests. Orange border: the problem.</text></svg>
+<div class="comment"><p><b>Two conditions</b> This needs 2 or more workers. It also needs both to work on the conversation at the same time.</p><p><b>Not a problem</b> If B is complete before A gets there, A reads no messages and stops. In PR #14, A also stops if B already saved a pending reply.</p><p><b>Old time</b> All 10 use the start time of the batch. Thus a retry time can already be in the past.</p></div>
+<h3>Graphite's fix, and what stays</h3><p>Claim one conversation at a time. Read a new time for each one.</p>
+<table><tr><th>Case</th><th>Result with the fix</th></tr><tr><td>A batch is slow</td><td>Closed. Each lease starts when the work starts.</td></tr><tr><td>One conversation takes more than 5 minutes</td><td><b>Open.</b> The code sets no timeout on Gemini. It does not check the lease before the send.</td></tr></table>
+<h3>A related case in PR #14: a new message gets no reply</h3><p>A new customer message makes the conversation due again, while worker A still sends.</p>
+<svg viewBox="0 0 860 366" role="img" aria-label="Arrows: database requests. Orange border: the problem."><defs><marker id="b2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs><line class="edge-soft" x1="160" y1="44" x2="160" y2="328"/><rect class="head" x="70" y="14" width="180" height="30" rx="8"/><text class="title" x="160" y="34" text-anchor="middle">Worker A</text><line class="edge-soft" x1="440" y1="44" x2="440" y2="328"/><rect class="head" x="350" y="14" width="180" height="30" rx="8"/><text class="title" x="440" y="34" text-anchor="middle">Database</text><line class="edge-soft" x1="720" y1="44" x2="720" y2="328"/><rect class="head" x="630" y="14" width="180" height="30" rx="8"/><text class="title" x="720" y="34" text-anchor="middle">Worker B</text><text x="300.0" y="80" text-anchor="middle">save reply 1 as pending</text><line class="edge" x1="160" y1="90" x2="440" y2="90" marker-end="url(#b2)"/><rect class="box" x="85.2" y="110" width="149.6" height="32" rx="8"/><text x="99.2" y="131">A sends reply 1.</text><rect class="box" x="327.2" y="154" width="225.6" height="32" rx="8"/><text x="341.2" y="175">Customer writes message 2.</text><text x="580.0" y="208" text-anchor="middle">claim, finds the pending reply</text><line class="edge" x1="720" y1="218" x2="440" y2="218" marker-end="url(#b2)"/><text x="580.0" y="248" text-anchor="middle">mark messages 1 and 2 answered</text><line class="edge" x1="720" y1="258" x2="440" y2="258" marker-end="url(#b2)"/><rect class="box" x="334.8" y="278" width="210.39999999999998" height="32" rx="8" style="stroke:var(--warn);stroke-width:2.5"/><text x="348.8" y="299">Message 2 gets no reply.</text><text class="legend" x="8" y="352">Arrows: database requests. Orange border: the problem.</text></svg>
+<div class="comment"><p><b>Source</b> We found this in the code. Graphite did not report it. No test covers it.</p><p><b>Condition</b> 2 workers can cause this during a send. 1 worker is also sufficient: a crash or database failure leaves a pending reply. Then a new message arrives before the next run.</p></div>
+<h2>Problem 3: runs pile up in the loop</h2><p>The timer adds one run each second to a chain. Here one run takes 5 seconds.</p>
+<svg viewBox="0 0 860 230" role="img" aria-label="Timer adds runs faster than the worker completes them"><text x="8" y="30">timer</text><rect class="head2" x="110" y="14" width="24" height="24" rx="5"/><text class="dim" x="110" y="56">0s</text><rect class="head2" x="202" y="14" width="24" height="24" rx="5"/><text class="dim" x="202" y="56">1s</text><rect class="head2" x="294" y="14" width="24" height="24" rx="5"/><text class="dim" x="294" y="56">2s</text><rect class="head2" x="386" y="14" width="24" height="24" rx="5"/><text class="dim" x="386" y="56">3s</text><rect class="head2" x="478" y="14" width="24" height="24" rx="5"/><text class="dim" x="478" y="56">4s</text><rect class="head2" x="570" y="14" width="24" height="24" rx="5"/><text class="dim" x="570" y="56">5s</text><rect class="head2" x="662" y="14" width="24" height="24" rx="5"/><text class="dim" x="662" y="56">6s</text><rect class="head2" x="754" y="14" width="24" height="24" rx="5"/><text class="dim" x="754" y="56">7s</text><text x="8" y="98">worker</text><rect class="head" x="110" y="80" width="460" height="28" rx="6"/><text class="title" x="122" y="99">run 1 (5 seconds)</text><rect class="box" x="580" y="80" width="260" height="28" rx="6"/><text x="592" y="99">run 2 starts at once</text><text x="8" y="160">queue</text><rect class="box" x="110" y="142" width="82" height="28" rx="6" style="stroke:var(--warn)"/><text x="128" y="161">run 2</text><rect class="box" x="202" y="142" width="82" height="28" rx="6" style="stroke:var(--warn)"/><text x="220" y="161">run 3</text><rect class="box" x="294" y="142" width="82" height="28" rx="6" style="stroke:var(--warn)"/><text x="312" y="161">run 4</text><rect class="box" x="386" y="142" width="82" height="28" rx="6" style="stroke:var(--warn)"/><text x="404" y="161">run 5</text><rect class="box" x="478" y="142" width="82" height="28" rx="6" style="stroke:var(--warn)"/><text x="496" y="161">run 6</text><rect class="box" x="570" y="142" width="82" height="28" rx="6" style="stroke:var(--warn)"/><text x="588" y="161">run 7</text><rect class="box" x="662" y="142" width="82" height="28" rx="6" style="stroke:var(--warn)"/><text x="680" y="161">run 8</text><text class="legend" x="8" y="212">The queue grows while a run is slow. Stop waits for the full chain.</text></svg>
+<div class="comment"><p><b>Effect</b> A run of 60 seconds adds about 60 runs to the chain. They then run one after the other. Shutdown waits for all of them.</p><p><b>Not a double reply</b> With one process, the runs never overlap.</p></div>
+<h3>Graphite's fix, and what stays</h3><p>Do not add a run while a run is in progress. The queue then holds at most 1 run.</p>
+<div class="comment"><p><b>Link to gap 1b</b> Shutdown still waits for the current batch of up to 10 conversations. If the host forces a stop, gap 1b occurs.</p></div>
+<h2>Does Datafy stop a second send?</h2><p><b>No idempotency is documented.</b> Expect that 2 send calls give 2 messages.</p><table><tr><th>Source</th><th>What it says</th></tr><tr><td><a href="https://developers.datafyapi.com.br/api-reference/whatsapp/mensagens/enviar-texto">Datafy: send text</a></td><td>No idempotency header. No client message ID.</td></tr><tr><td><a href="https://developers.datafyapi.com.br/api-reference/whatsapp/visao-geral/requisicoes">Datafy: limits and errors</a></td><td>We found no idempotency rule.</td></tr><tr><td><a href="https://developers.datafyapi.com.br/api-reference/whatsapp/webhooks/receber-eventos">Datafy: webhooks</a></td><td><code>x-datafy-delivery-id</code> is an idempotency key for events that you receive. It is not for sends.</td></tr><tr><td><a href="https://usetenashi.com/blog/whatsapp-api-idempotency">Third-party guide on the Meta API</a></td><td>Meta has no idempotency key.</td></tr><tr><td><a href="https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/reference/messages/status">Meta: status webhook</a></td><td><code>biz_opaque_callback_data</code> from the send comes back in the status event.</td></tr></table><div class="comment"><p><b>Not checked</b> Datafy does not document <code>biz_opaque_callback_data</code>. Test that Datafy passes it. We did not send a test message.</p><p><b>Lost events</b> Datafy tries a status event again after 2, 10 and 30 seconds. Then it drops the event. A missing status does not prove a failed send.</p></div><h2>Proposed solutions</h2><p>These are proposals. No code changed.</p><table><tr><th>Gap</th><th>Solution</th><th>Test that proves it</th></tr><tr><td>Second reply after a database failure or crash</td><td>Merge PR #14. It saves the reply before the send.</td><td>The save fails after the send. Expect 1 send.</td></tr><tr><td>PR #14: nobody knows if the reply was sent</td><td>Send the ID of the saved row in <code>biz_opaque_callback_data</code>. Find the row by this ID when the status arrives. Accept a status for an <code>unconfirmed</code> row.</td><td>A status arrives for an unconfirmed row. Expect <code>sent</code>.</td></tr><tr><td>PR #14: crash before the send, so no reply</td><td>Do not send again automatically. Alert a person.</td><td>A pending row stays. Expect 1 alert.</td></tr><tr><td>Lease ends too early</td><td>Claim 1 conversation at a time. Set a Gemini timeout. Renew the lease just before the send. Stop if the worker lost it.</td><td>A second worker takes the lease. Expect 1 send.</td></tr><tr><td>A new message gets no reply</td><td>Put the lease in a new column, <code>leased_until</code>. Save the last answered message on the pending row. Mark only the messages up to it.</td><td>A message arrives after a pending row. Expect a reply to it.</td></tr><tr><td>Runs pile up</td><td>Use <code>setTimeout</code>. Start the next run after the last run is complete.</td><td>A run takes 5 intervals. Expect no queue.</td></tr><tr><td>Slow shutdown</td><td>Check the stop signal between conversations. Release the ones that did not start.</td><td>Stop during a batch. Expect no new send.</td></tr></table><h3>How the reservation changes</h3><p>Today one field holds 2 facts. A new message can erase the lease.</p><svg viewBox="0 0 860 250" role="img" aria-label="One field today, two fields in the proposal"><text class="rel" x="8" y="20">Today</text><rect class="box" x="8" y="32" width="360" height="70" rx="8" style="stroke:var(--warn);stroke-width:2.5"/><text x="20" y="54" style="font-weight:700">process_at</text><text class="dim" x="20" y="76">when to reply AND who holds it</text><text class="dim" x="20" y="94">a new message writes over the lease</text><text class="rel" x="440" y="20">Proposal</text><rect class="box" x="440" y="32" width="412" height="70" rx="8"/><text x="452" y="54" style="font-weight:700">process_at</text><text class="dim" x="452" y="76">when to reply</text><text class="dim" x="452" y="94">a new message writes here</text><rect class="box" x="440" y="120" width="412" height="70" rx="8"/><text x="452" y="142" style="font-weight:700">leased_until</text><text class="dim" x="452" y="164">who holds it</text><text class="dim" x="452" y="182">only a worker writes here</text><text class="legend" x="8" y="238">Claim only if process_at is due and leased_until is empty or past.</text></svg><div class="comment"><p><b>Cost</b> This needs a migration.</p></div><h3>Order of work</h3><div class="flow"><span class="step">1. Fix the loop</span><span class="arrow">→</span><span class="step">2. Merge PR #14</span><span class="arrow">→</span><span class="step">3. Add leased_until and the lease check</span><span class="arrow">→</span><span class="step">4. Test and add the callback ID</span></div><h2>Data that decides the result</h2>
+<table><tr><th>Field</th><th>Meaning</th><th>Problem</th></tr><tr><td><code>conversations.process_at</code></td><td>When the conversation is due. Also holds the lease.</td><td>2</td></tr><tr><td><code>messages.answered_at</code></td><td>The customer message has a reply.</td><td>1, 2</td></tr><tr><td><code>messages.failed_at</code></td><td>The worker gave up.</td><td>1</td></tr><tr><td><code>messages.attempts</code></td><td>Number of failed tries. Limit: 3 retries.</td><td>1</td></tr><tr><td><code>messages.status</code> (PR #14 only)</td><td>State of a bot reply.</td><td>1</td></tr></table>
+<h2>Test cases</h2><h3>Acceptance criteria</h3>
+<table><tr><th>Criterion</th><th>PR #13</th><th>PR #14</th></tr><tr><td>One reply for each group of messages</td><td>Partly: only the case of 2 workers at the same moment</td><td>Partly: also the crash case</td></tr><tr><td>An unknown send result never causes a second send</td><td>Proved</td><td>Proved</td></tr><tr><td>A database failure after the send causes no second send</td><td><b>No test</b></td><td>No direct test. The leftover pending row has a test.</td></tr><tr><td>The loop does not build a queue</td><td><b>No test</b></td><td><b>No test</b></td></tr></table>
+<h3>Tests related to these problems</h3>
+<table><tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr><tr><td>sends the reply and saves it as a bot message with the wamid<br><span style="color:var(--muted)">reply-worker.service.test.ts</span></td><td>A successful send, then a successful save.</td><td>The normal path. It does not make the save fail.</td></tr><tr><td>does not answer twice when two workers run together<br><span style="color:var(--muted)">reply-worker.service.test.ts</span></td><td>Two runs start together. There is 1 send.</td><td>Guards the claim. It does not let a lease end.</td></tr><tr><td>keeps the contact row locked from the send to the save (PR #13)<br><span style="color:var(--muted)">reply-worker.service.test.ts</span></td><td>The row is locked during the send.</td><td>Stops a bot echo from looking like a team reply.</td></tr><tr><td>retries after attempt %i in %i seconds<br><span style="color:var(--muted)">reply-worker.service.test.ts</span></td><td>Waits of 30 s, 120 s and 600 s.</td><td>Guards the retry plan.</td></tr><tr><td>marks the group failed after the last retry<br><span style="color:var(--muted)">reply-worker.service.test.ts</span></td><td>The fourth failure stops the retries.</td><td>No endless retry. The database works in this test.</td></tr><tr><td>does not send again when the send outcome is unknown (PR #13)<br><span style="color:var(--muted)">reply-worker.service.test.ts</span></td><td>The send result is unknown.</td><td>No second send.</td></tr><tr><td>saves a pending bot message before the send and marks it sent after (PR #14)<br><span style="color:var(--muted)">reply-worker.service.test.ts</span></td><td>The row exists during the send.</td><td>The base of the outbox.</td></tr><tr><td>does not send again when a pending bot message is left by a crash (PR #14)<br><span style="color:var(--muted)">reply-worker.service.test.ts</span></td><td>A pending row exists before the run.</td><td>Guards gaps 1a and 1b.</td></tr><tr><td>reports an unknown outcome when the connection drops<br><span style="color:var(--muted)">datafy-send-outcome.test.ts</span></td><td>The connection closes with no answer.</td><td>The message can be on its way.</td></tr><tr><td>reports an unknown outcome when a 200 answer has no message id<br><span style="color:var(--muted)">datafy-send-outcome.test.ts</span></td><td>Success status with an empty body.</td><td>The message can be on its way.</td></tr><tr><td>reports a plain error when Datafy refuses the message<br><span style="color:var(--muted)">datafy-send-outcome.test.ts</span></td><td>Status 500.</td><td>PR #13 retries this case.</td></tr><tr><td>runs the worker every interval, survives an error and stops<br><span style="color:var(--muted)">reply-worker.loop.test.ts</span></td><td>3 runs, then stop. A fake clock.</td><td>Each run ends at once. Thus it cannot find problem 3.</td></tr></table>
+<div class="comment"><p><b>How the tests work</b> They use a test database, a fake Gemini and a fake WhatsApp server.</p></div>
+<h3>Tests to add</h3><ul><li>The save fails after a successful send. Expect 1 send.</li><li>A lease ends while a second worker runs. Expect 1 send.</li><li>A new message arrives during a send. Expect a reply to it.</li><li>A run takes 5 intervals. Expect no queue.</li></ul>
+<p><b>Result on 2026-12-16</b> (<code>bun run test</code>): PR #13 has 133 of 133 tests pass. PR #14 has 189 of 189 tests pass.</p>
+<h2>Open points</h2>
+<div class="note"><b>Fix problem 1 in PR #13, or merge PR #14 with it?</b><span class="tag">OPEN DECISION</span><p>PR #14 already closes problem 1 and its 2 gaps. We recommend no separate flag fix if both PRs merge before production use.</p></div>
+<div class="note"><b>Problems 2 and 3</b> are open on both branches. Run 1 worker only until problem 2 is fixed. This does not close the lost new message gap after a failure.</div>
+<div class="note"><b>Branch order.</b> PR #13 has 3 rename commits that PR #14 does not have. Expect merge conflicts. We did not try the merge.</div>
+<div class="note"><b>Outside this page.</b> Graphite also reported 1 problem on PR #14: an early status event can be lost. We did not check it.</div>
+</article>
+
+<div id="menu" role="dialog" aria-label="Contents"></div>
+<nav>
+  <button type="button" id="toc">☰ Contents</button>
+  <button type="button" id="prev">← Back</button>
+  <button type="button" id="next">Next →</button>
+  <div class="bar"><i id="fill"></i></div>
+  <span id="count"></span>
+</nav>
+
+<script>
+  const pages = [...document.querySelectorAll('.page')]
+  const fill = document.getElementById('fill')
+  const count = document.getElementById('count')
+  const prev = document.getElementById('prev')
+  const next = document.getElementById('next')
+  const menu = document.getElementById('menu')
+  const links = []
+  let index = 0
+  let lastGroup = null
+
+  for (const [i, page] of pages.entries()) {
+    const group = page.dataset.group || ''
+    if (group && group !== lastGroup) {
+      const heading = document.createElement('h3')
+      heading.textContent = group
+      menu.append(heading)
+      lastGroup = group
+    }
+    if (group) {
+      const kicker = document.createElement('p')
+      kicker.className = 'kicker'
+      kicker.textContent = group
+      page.prepend(kicker)
+    }
+    const title = page.dataset.title || page.querySelector('h1, h2')?.textContent || `Page ${i + 1}`
+    const link = document.createElement('a')
+    link.textContent = title
+    link.onclick = () => { menu.classList.remove('open'); show(i) }
+    menu.append(link)
+    links.push(link)
+    const following = pages[i + 1]
+    if (following) {
+      const more = document.createElement('a')
+      more.className = 'next-page'
+      const label = document.createElement('small')
+      label.textContent = 'Next explanation'
+      const name = document.createElement('strong')
+      name.textContent = `${following.dataset.title || following.querySelector('h1, h2')?.textContent} →`
+      more.append(label, name)
+      more.onclick = () => show(i + 1)
+      page.append(more)
+    }
+  }
+
+  const groupStarts = pages.flatMap((page, i) =>
+    i === 0 || page.dataset.group !== pages[i - 1].dataset.group ? [i] : [])
+
+  function jumpGroup(direction) {
+    const current = groupStarts.filter((start) => start <= index).length - 1
+    const target = direction > 0 ? current + 1 : (index > groupStarts[current] ? current : current - 1)
+    show(groupStarts[Math.max(0, Math.min(groupStarts.length - 1, target))])
+  }
+
+  function show(n) {
+    index = Math.max(0, Math.min(pages.length - 1, n))
+    for (const [i, page] of pages.entries()) page.classList.toggle('active', i === index)
+    window.scrollTo(0, 0)
+    fill.style.width = `${((index + 1) / pages.length) * 100}%`
+    count.textContent = `${index + 1} / ${pages.length}`
+    for (const [i, link] of links.entries()) link.classList.toggle('current', i === index)
+    prev.disabled = index === 0
+    next.disabled = index === pages.length - 1
+    history.replaceState(null, '', `#${index + 1}`)
+  }
+
+  document.getElementById('toc').onclick = () => menu.classList.toggle('open')
+  prev.onclick = () => show(index - 1)
+  next.onclick = () => show(index + 1)
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key === 'ArrowRight') { event.preventDefault(); event.shiftKey ? jumpGroup(1) : show(index + 1) }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); event.shiftKey ? jumpGroup(-1) : show(index - 1) }
+    if (event.key === 'm') menu.classList.toggle('open')
+    if (event.key === 'Escape') menu.classList.remove('open')
+  })
+  show((Number.parseInt(location.hash.slice(1), 10) || 1) - 1)
+</script>
+</body>
+</html>

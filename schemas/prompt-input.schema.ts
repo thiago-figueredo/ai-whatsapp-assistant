@@ -1,12 +1,12 @@
 import { z } from "zod";
 import { deduplicateIntakeFields } from "../utils/intake.utils";
-import { ASSISTANT_SCHEMA, INTAKE_FIELD_SCHEMA } from "./business-config.schema";
+import { AI_ASSISTANT_SCHEMA, INTAKE_FIELD_SCHEMA } from "./business-config.schema";
 
 export const PROMPT_BUSINESS_SCHEMA = z.object({
   name: z.string().min(1),
   summary: z.string().min(1),
   services: z.array(z.string().min(1)),
-  assistant: ASSISTANT_SCHEMA,
+  aiAssistant: AI_ASSISTANT_SCHEMA,
 });
 
 export const PROMPT_WORKFLOW_SCHEMA = z.object({

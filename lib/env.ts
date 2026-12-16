@@ -6,6 +6,8 @@ export const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
   CREDENTIALS_ENCRYPTION_KEY: z.string().min(32),
   DATAFY_BASE_URL: z.url(),
+  GEMINI_MODEL: z.string().min(1).default("gemini-3-flash-preview"),
+  GEMINI_FALLBACK_MODEL: z.string().min(1).default("gemini-2.5-flash"),
   PORT: z.coerce.number().default(3000),
 });
 

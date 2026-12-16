@@ -16,7 +16,7 @@ const COLLECTED_ENTRIES_SCHEMA = z
     message: "Collected data keys must be unique",
   });
 
-export const ASSISTANT_OUTPUT_SCHEMA = z.object({
+export const AI_ASSISTANT_OUTPUT_SCHEMA = z.object({
   primary_intent: INTENT_SCHEMA,
   intents: z.array(INTENT_SCHEMA),
   workflow: z.string().min(1).nullable(),
@@ -26,4 +26,4 @@ export const ASSISTANT_OUTPUT_SCHEMA = z.object({
   confidence: z.enum(["high", "low"]),
 });
 
-export type AssistantOutput = z.infer<typeof ASSISTANT_OUTPUT_SCHEMA>;
+export type AIAssistantOutput = z.infer<typeof AI_ASSISTANT_OUTPUT_SCHEMA>;

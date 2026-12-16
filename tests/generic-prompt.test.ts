@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { buildSystemPrompt, type PromptInput } from "../prompts/generic-assistant.prompt";
+import { buildSystemPrompt, type PromptInput } from "../prompts/generic-ai-assistant.prompt";
 
 const input: PromptInput = {
   business: {
     name: "Sol Clinic",
     summary: "A dental clinic in Imperatriz. Open Monday to Friday.",
     services: ["Cleaning", "Braces"],
-    assistant: { language: "pt-BR", guardrails: ["Never promise a price.", "Never give medical advice."] },
+    aiAssistant: { language: "pt-BR", guardrails: ["Never promise a price.", "Never give medical advice."] },
   },
   workflows: [
     {
@@ -66,7 +66,7 @@ describe("buildSystemPrompt", () => {
     expect(prompt).toContain("This is not the first message");
   });
 
-  it("introduce the assistant only on the first message", () => {
+  it("introduce the AI assistant only on the first message", () => {
     expect(buildSystemPrompt(input)).toContain("This is the first message");
   });
 
