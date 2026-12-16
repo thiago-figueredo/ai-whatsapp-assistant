@@ -3,7 +3,6 @@ import type {
   GroupMessage,
 } from "../db/repositories/reply-queue.repository";
 import type { UnitOfWork } from "../db/repositories/unit-of-work";
-import type { PromptInput } from "../prompts/generic-ai-assistant.prompt";
 import {
   SendOutcomeUnknownError,
   type WhatsappProvider,
@@ -12,19 +11,16 @@ import {
   AIAssistantReplyService,
   type Generate,
 } from "./ai-assistant-reply.service";
+import type { BusinessConfigService } from "./business-config.service";
 
 const LEASE_MS = 5 * 60 * 1000;
 const CLAIM_LIMIT = 10;
 const RETRY_DELAYS_MS = [30_000, 120_000, 600_000];
 
-export type BusinessConfigSource = {
-  load(channelId: string): Promise<Pick<PromptInput, "business" | "workflows">>;
-};
-
 type Dependencies = {
   unitOfWork: UnitOfWork;
   provider: WhatsappProvider;
-  businessConfig: BusinessConfigSource;
+  businessConfig: Pick<BusinessConfigService, "loadForChannel">;
   generate: Generate;
   encryptionKey: string;
 };
@@ -125,11 +121,12 @@ export class ReplyWorkerService {
     const history = await unitOfWork.run(({ replyQueue }) =>
       replyQueue.history(conversation.id, upTo),
     );
-    const config = await businessConfig.load(conversation.channel.id);
+    const config = await businessConfig.loadForChannel(conversation.channel.id);
+    if (!config.ok) throw new Error("The business config is invalid");
 
     const result = await this.aiAssistant.generateReply(
       {
-        ...config,
+        ...config.value,
         state: {
           workflowSlug: null,
           collectedData: conversation.collectedData,
