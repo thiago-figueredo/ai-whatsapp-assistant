@@ -129,6 +129,7 @@
 <tr><td>Config, Gemini or output check fails</td><td>Retry schedule. No send.</td></tr>
 <tr><td>Datafy refuses (HTTP error, connection refused)</td><td>Retry schedule. The message was not sent.</td></tr>
 <tr><td>Send timeout, reset, or 200 without id</td><td>Set <code>failedAt</code> at once. Log. No resend, because the customer may have the message.</td></tr>
+<tr><td>A database write fails after the send</td><td>Log the <code>wamid</code>. Mark the group answered. No resend. The bot message is not saved.</td></tr>
 <tr><td>4th failure</td><td>Set <code>failedAt</code> on the group. Log. <code>processAt</code> = null.</td></tr></table>
 
 <h2>Choices worth knowing</h2>
@@ -155,10 +156,17 @@
 <tr><td>gemini-fallback.test.ts</td><td>Fallback is not called on success, is called once on failure, and its error is thrown when both fail</td></tr>
 <tr><td>reply-worker.service.test.ts</td><td>Refused send retries; invalid output retries; unknown outcome does not resend</td></tr>
 <tr><td>datafy-send-outcome.test.ts</td><td>Dropped connection and 200 without id give an unknown outcome; an HTTP error does not</td></tr>
-<tr><td>reply-worker.loop.test.ts</td><td>Loop runs each interval, survives an error and stops</td></tr></table>
+<tr><td>reply-worker.loop.test.ts</td><td>Loop runs each interval, survives an error and stops; a slow tick does not queue more ticks</td></tr>
+<tr><td>reply-worker.service.test.ts</td><td>One lease at a time; a failed save after the send does not send again</td></tr></table>
+
+<h2>Review fixes</h2>
+<table><tr><th>Problem</th><th>Fix</th></tr>
+<tr><td>A database write failed after the send. The rollback caused a new send.</td><td>The worker knows that Datafy accepted the message. It logs the <code>wamid</code>, marks the group answered and does not send again.</td></tr>
+<tr><td>One claim took 10 conversations. The last lease could end before its turn.</td><td>The worker claims one conversation at a time, at most 10 in one tick.</td></tr>
+<tr><td>Ticks queued behind a slow tick.</td><td>The loop starts a tick only if no tick runs.</td></tr></table>
 
 <h2>Open points</h2>
-<div class="note"><b>Review gate</b> Read the claim query and the failure paths. A database error after a successful send rolls back the bot message, and the lease then makes the conversation due again, so the customer can get a second reply. This is rare. A fix needs a pending row before the send.</div>
+<div class="note"><b>Still open</b> If the database stays down after a successful send, the worker cannot close the group. The lease then ends and the customer gets a second reply. A pending row before the send closes this gap (PR #14).</div>
 </article>
 
 

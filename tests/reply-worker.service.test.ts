@@ -135,6 +135,23 @@ describe("ReplyWorkerService.processDue", () => {
     expect((await messagesOf(testDb.db, conversation.id)).some((m) => m.externalId === "wamid.locked")).toBe(true);
   });
 
+  it("leases a conversation only when its turn comes", async () => {
+    const first = await createDueConversation(testDb.db);
+    const second = await createDueConversation(testDb.db);
+    const leased: number[] = [];
+    gemini.during = async () => {
+      const rows = await Promise.all(
+        [first, second].map(({ conversation }) => conversationRow(testDb.db, conversation.id)),
+      );
+      leased.push(rows.filter(({ processAt }) => processAt && processAt > NOW).length);
+    };
+
+    await worker().processDue(NOW);
+
+    expect(leased[0]).toBe(1);
+    expect(datafy.requests).toHaveLength(2);
+  });
+
   describe("failures", () => {
     const failedGroup = (conversationId: string) =>
       testDb.db
@@ -188,6 +205,29 @@ describe("ReplyWorkerService.processDue", () => {
       const [message] = await failedGroup(conversation.id);
       expect(message!.failedAt).toEqual(NOW);
       expect((await conversationRow(testDb.db, conversation.id)).processAt).toBeNull();
+    });
+
+    it("does not send again when the save fails after the send", async () => {
+      const { channel, conversation, customerMessages } = await createDueConversation(testDb.db);
+      await createMessage(testDb.db, {
+        conversationId: conversation.id,
+        externalId: "wamid.taken",
+        sender: "bot",
+        answeredAt: NOW,
+      });
+      const provider = new DatafyProvider({ baseUrl, webhookSecret: "x" });
+      const send = vi.spyOn(provider, "sendText").mockResolvedValue({ externalId: "wamid.taken" });
+      const failingSave = buildWorker(testDb.db, { baseUrl, generate: gemini.generate, provider });
+
+      await failingSave.processDue(NOW);
+      await failingSave.processDue(after(1000));
+
+      const sends = send.mock.calls.filter(([props]) => props.phoneNumberId === channel.externalId);
+      expect(sends).toHaveLength(1);
+      const rows = await messagesOf(testDb.db, conversation.id);
+      expect(rows.find((m) => m.id === customerMessages[0]!.id)).toMatchObject({ answeredAt: NOW, failedAt: null });
+      expect((await conversationRow(testDb.db, conversation.id)).processAt).toBeNull();
+      expect(console.error).toHaveBeenCalledWith(expect.stringContaining("wamid.taken"));
     });
 
     it("retries when the model output is invalid", async () => {

@@ -21,6 +21,12 @@ export type BusinessConfigSource = {
   load(channelId: string): Promise<Pick<PromptInput, "business" | "workflows">>;
 };
 
+class SentButNotSavedError extends Error {
+  constructor(externalId: string, cause: unknown) {
+    super(`Message ${externalId} was sent but not saved: ${describe(cause)}`);
+  }
+}
+
 type Dependencies = {
   unitOfWork: UnitOfWork;
   provider: WhatsappProvider;
@@ -34,20 +40,24 @@ export class ReplyWorkerService {
 
   constructor(private readonly deps: Dependencies) {}
 
-  async processDue(now = new Date()) {
-    const claimed = await this.deps.unitOfWork.run(({ replyQueue }) =>
-      replyQueue.claimDueConversations({
-        now,
-        leaseMs: LEASE_MS,
-        limit: CLAIM_LIMIT,
-      }),
-    );
-
-    for (const conversation of claimed) {
-      await this.process(conversation, now);
+  async processDue(now?: Date) {
+    const clock = () => now ?? new Date();
+    let processed = 0;
+    while (processed < CLAIM_LIMIT) {
+      const conversation = await this.claimNext(clock());
+      if (!conversation) break;
+      await this.process(conversation, clock());
+      processed++;
     }
+    return processed;
+  }
 
-    return claimed.length;
+  // One claim at a time, so a lease never runs out while its conversation waits behind others.
+  private async claimNext(now: Date) {
+    const [claimed] = await this.deps.unitOfWork.run(({ replyQueue }) =>
+      replyQueue.claimDueConversations({ now, leaseMs: LEASE_MS, limit: 1 }),
+    );
+    return claimed;
   }
 
   private async process(conversation: ClaimedConversation, now: Date) {
@@ -56,7 +66,7 @@ export class ReplyWorkerService {
     );
     if (group.length === 0) return this.release(conversation);
     if (conversation.contact.humanTakeoverAt)
-      return this.skipForHuman(conversation, group, now);
+      return this.closeGroup(conversation, group, now);
 
     let reply: string;
     try {
@@ -68,6 +78,8 @@ export class ReplyWorkerService {
     try {
       await this.sendAndSave(conversation, group, reply, now);
     } catch (error) {
+      if (error instanceof SentButNotSavedError)
+        return this.stopAfterSend(conversation, group, error, now);
       if (error instanceof SendOutcomeUnknownError)
         return this.giveUp(conversation, group, error, now);
       return this.retryLater(conversation, group, error, now);
@@ -92,28 +104,35 @@ export class ReplyWorkerService {
     );
     if (!withToken) throw new Error("The channel no longer exists");
 
-    await unitOfWork.run(async ({ contacts, messages, replyQueue }) => {
-      await contacts.findForUpdate({
-        channelId: channel.id,
-        customerId: contact.customerId,
+    let sentId: string | undefined;
+    try {
+      await unitOfWork.run(async ({ contacts, messages, replyQueue }) => {
+        await contacts.findForUpdate({
+          channelId: channel.id,
+          customerId: contact.customerId,
+        });
+        const { externalId } = await provider.sendText({
+          phoneNumberId: channel.externalId,
+          token: withToken.providerToken,
+          to: contact.phone ?? contact.customerId,
+          body: reply,
+        });
+        sentId = externalId;
+        await messages.insert({
+          conversationId: conversation.id,
+          externalId,
+          sender: "bot",
+          fromPhone: channel.phoneNumber,
+          toPhone: contact.phone,
+          body: reply,
+        });
+        await replyQueue.markMessagesAnswered(ids(group), now);
+        await replyQueue.releaseConversation(conversation.id, conversation.lease);
       });
-      const { externalId } = await provider.sendText({
-        phoneNumberId: channel.externalId,
-        token: withToken.providerToken,
-        to: contact.phone ?? contact.customerId,
-        body: reply,
-      });
-      await messages.insert({
-        conversationId: conversation.id,
-        externalId,
-        sender: "bot",
-        fromPhone: channel.phoneNumber,
-        toPhone: contact.phone,
-        body: reply,
-      });
-      await replyQueue.markMessagesAnswered(ids(group), now);
-      await replyQueue.releaseConversation(conversation.id, conversation.lease);
-    });
+    } catch (error) {
+      if (sentId === undefined) throw error;
+      throw new SentButNotSavedError(sentId, error);
+    }
   }
 
   private async writeReply(
@@ -151,7 +170,17 @@ export class ReplyWorkerService {
     );
   }
 
-  private skipForHuman(
+  private stopAfterSend(
+    conversation: ClaimedConversation,
+    group: GroupMessage[],
+    error: SentButNotSavedError,
+    now: Date,
+  ) {
+    console.error(`No resend for conversation ${conversation.id}. ${error.message}`);
+    return this.closeGroup(conversation, group, now);
+  }
+
+  private closeGroup(
     conversation: ClaimedConversation,
     group: GroupMessage[],
     now: Date,
