@@ -1,14 +1,13 @@
 import { eq } from "drizzle-orm";
 import type { Db } from "../db/client";
+import { BusinessConfigRepository } from "../db/repositories/business-config.repository";
 import { ChannelRepository } from "../db/repositories/channel.repository";
 import { UnitOfWork } from "../db/repositories/unit-of-work";
 import { contacts, conversations, messages } from "../db/schema";
 import type { Generate } from "../services/ai-assistant-reply.service";
+import { BusinessConfigService } from "../services/business-config.service";
 import { InboundMessageService } from "../services/inbound-message.service";
-import {
-  ReplyWorkerService,
-  type BusinessConfigSource,
-} from "../services/reply-worker.service";
+import { ReplyWorkerService } from "../services/reply-worker.service";
 import { DatafyProvider } from "../src/whatsapp/datafy.provider";
 import { KEY } from "./channels.utils";
 import { buildNewChannel, createBusiness, createContact, createConversation, createMessage } from "./factories";
@@ -17,18 +16,6 @@ import { SECRET } from "./webhook.utils";
 
 export const NOW = new Date("2026-12-15T12:00:00Z");
 export const SECOND_MS = 1000;
-
-export const BUSINESS_CONFIG = {
-  business: {
-    name: "Sol Clinic",
-    summary: "A clinic.",
-    services: ["Cleaning"],
-    aiAssistant: { language: "en", guardrails: [] },
-  },
-  workflows: [],
-};
-
-export const businessConfig: BusinessConfigSource = { load: async () => BUSINESS_CONFIG };
 
 export const MODEL_OUTPUT = {
   primary_intent: "question",
@@ -67,12 +54,12 @@ export function createFakeGemini() {
 
 export function buildWorker(
   db: Db,
-  props: { baseUrl: string; generate: Generate; provider?: DatafyProvider; config?: BusinessConfigSource },
+  props: { baseUrl: string; generate: Generate; provider?: DatafyProvider },
 ) {
   return new ReplyWorkerService({
     unitOfWork: new UnitOfWork(db),
     provider: props.provider ?? new DatafyProvider({ baseUrl: props.baseUrl, webhookSecret: SECRET }),
-    businessConfig: props.config ?? businessConfig,
+    businessConfig: new BusinessConfigService(new BusinessConfigRepository(db)),
     generate: props.generate,
     encryptionKey: KEY,
   });
@@ -80,9 +67,14 @@ export function buildWorker(
 
 export async function createDueConversation(
   db: Db,
-  props: { bodies?: string[]; processAt?: Date | null; humanTakeoverAt?: Date } = {},
+  props: {
+    bodies?: string[];
+    processAt?: Date | null;
+    humanTakeoverAt?: Date;
+    business?: Parameters<typeof createBusiness>[1];
+  } = {},
 ) {
-  const business = await createBusiness(db);
+  const business = await createBusiness(db, props.business);
   const channelProps = buildNewChannel({ businessId: business.id });
   await new ChannelRepository(db).insert(KEY, channelProps);
   const channel = await new ChannelRepository(db).findWithToken(KEY, channelProps);
@@ -97,7 +89,7 @@ export async function createDueConversation(
   for (const body of props.bodies ?? ["hi"]) {
     customerMessages.push(await createMessage(db, { conversationId: conversation.id, body }));
   }
-  return { channel: channel!, contact, conversation, customerMessages };
+  return { business, channel: channel!, contact, conversation, customerMessages };
 }
 
 export const messagesOf = (db: Db, conversationId: string) =>

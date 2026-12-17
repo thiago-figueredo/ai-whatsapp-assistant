@@ -17,7 +17,7 @@ import {
   unscheduleAllConversations,
 } from "./reply-worker.utils";
 import { createFakeDatafy } from "./webhook.utils";
-import { createMessage } from "./factories";
+import { createMessage, createWorkflow } from "./factories";
 import { DatafyProvider } from "../src/whatsapp/datafy.provider";
 
 const datafy = createFakeDatafy();
@@ -76,6 +76,16 @@ describe("ReplyWorkerService.processDue", () => {
     await worker().processDue(NOW);
 
     expect(gemini.calls[0]!.prompt).toBe("bot: old answer\ncustomer: new question");
+  });
+
+  it("gives the model the business and the workflows of the channel", async () => {
+    const { business } = await createDueConversation(testDb.db, { business: { name: "Sol Clinic" } });
+    await createWorkflow(testDb.db, { businessId: business.id, slug: "booking" });
+
+    await worker().processDue(NOW);
+
+    expect(gemini.calls[0]!.system).toContain("Sol Clinic");
+    expect(gemini.calls[0]!.system).toContain("booking");
   });
 
   it("does nothing for a conversation that is not due", async () => {
@@ -331,6 +341,16 @@ describe("ReplyWorkerService.processDue", () => {
       expect((await conversationRow(testDb.db, conversation.id)).processAt).toEqual(after(600));
       expect((await failedGroup(conversation.id))[0]).toMatchObject({ answeredAt: null, attempts: 0, failedAt: null });
       expect(console.error).toHaveBeenCalled();
+    });
+
+    it("retries and does not call the model when the business config is invalid", async () => {
+      const { conversation } = await createDueConversation(testDb.db, { business: { summary: "" } });
+
+      await worker().processDue(NOW);
+
+      expect((await conversationRow(testDb.db, conversation.id)).processAt).toEqual(after(30));
+      expect(gemini.calls).toHaveLength(0);
+      expect(datafy.requests).toHaveLength(0);
     });
 
     it("does not send again when the save fails after the send", async () => {
