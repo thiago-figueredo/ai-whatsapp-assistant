@@ -8,8 +8,10 @@ import {
   type SendTextProps,
   type VerifySignatureProps,
   type WhatsappEvent,
+  type WhatsappStatusEvent,
   type WhatsappProvider,
 } from "./provider";
+import { classifySendError, SendFailedError } from "./send-error";
 
 const MESSAGE = z.object({
   id: z.string(),
@@ -20,6 +22,14 @@ const MESSAGE = z.object({
   to_user_id: z.string().optional(),
   text: z.object({ body: z.string() }).optional(),
 });
+
+const STATUS = z.object({
+  id: z.string(),
+  status: z.string(),
+  errors: z.array(z.object({ code: z.number() })).optional(),
+});
+
+const DELIVERY_STATUSES = new Set(["sent", "delivered", "read", "failed"]);
 
 const WEBHOOK = z.object({
   entry: z.array(
@@ -35,6 +45,7 @@ const WEBHOOK = z.object({
               .optional(),
             messages: z.array(MESSAGE).optional(),
             message_echoes: z.array(MESSAGE).optional(),
+            statuses: z.array(z.unknown()).optional(),
           }),
         }),
       ),
@@ -47,6 +58,26 @@ const SEND_RESPONSE = z.object({
 });
 
 const NOT_SENT_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"]);
+const MAX_TEXT_LENGTH = 4096;
+
+const ERROR_BODY = z.object({
+  statusCode: z.number().optional(),
+  message: z.string().optional(),
+  error: z.object({ code: z.number().optional(), message: z.string().optional() }).optional(),
+});
+
+function sendFailure(httpStatus: number, data: unknown) {
+  const body = ERROR_BODY.safeParse(data);
+  const metaCode = body.success ? body.data.error?.code : undefined;
+  const detail = (body.success && (body.data.error?.message ?? body.data.message)) || "no detail";
+  const seconds = httpStatus === 429 ? /(\d+)s\b/.exec(detail)?.[1] : undefined;
+  const classification = classifySendError({
+    httpStatus,
+    metaCode,
+    retryAfterSeconds: seconds === undefined ? undefined : Number(seconds),
+  });
+  return new SendFailedError(classification, String(metaCode ?? httpStatus), detail);
+}
 
 type Message = z.infer<typeof MESSAGE>;
 
@@ -121,7 +152,32 @@ export class DatafyProvider implements WhatsappProvider {
       });
   }
 
+  parseStatuses(rawBody: string): WhatsappStatusEvent[] {
+    const webhook = WEBHOOK.safeParse(parseJson(rawBody));
+    if (!webhook.success) throw new InvalidWebhookError();
+
+    return webhook.data.entry
+      .flatMap(({ changes }) => changes)
+      .flatMap(({ value: { metadata, statuses = [] } }) => {
+        if (!metadata) return [];
+        return statuses
+          .flatMap((entry) => {
+            const parsed = STATUS.safeParse(entry);
+            return parsed.success && DELIVERY_STATUSES.has(parsed.data.status) ? [parsed.data] : [];
+          })
+          .map(({ id, status, errors }) => ({
+            channelExternalId: metadata.phone_number_id,
+            externalId: id,
+            status: status as WhatsappStatusEvent["status"],
+            errorCode: errors?.[0] ? String(errors[0].code) : null,
+          }));
+      });
+  }
+
   async sendText({ phoneNumberId, token, to, body }: SendTextProps) {
+    if (body.length > MAX_TEXT_LENGTH) {
+      throw new SendFailedError(classifySendError({ httpStatus: 400 }), "text_too_long", `${body.length} characters`);
+    }
     try {
       const { data } = await this.http.post(
         `/${encodeURIComponent(phoneNumberId)}/messages`,
@@ -141,10 +197,10 @@ export class DatafyProvider implements WhatsappProvider {
       return { externalId: response.data.messages[0].id };
     } catch (error) {
       if (!axios.isAxiosError(error)) throw error;
-      if (error.response) {
-        throw new Error(`Datafy send failed: ${error.response.status} ${JSON.stringify(error.response.data)}`);
+      if (error.response) throw sendFailure(error.response.status, error.response.data);
+      if (error.code && NOT_SENT_CODES.has(error.code)) {
+        throw new SendFailedError(classifySendError({ networkCode: error.code }), error.code, "not sent");
       }
-      if (error.code && NOT_SENT_CODES.has(error.code)) throw new Error(`Datafy send failed: ${error.code}`);
       throw new SendOutcomeUnknownError(error.code ?? error.message);
     }
   }

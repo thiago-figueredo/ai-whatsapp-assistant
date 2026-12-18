@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outbox flow and send errors</title>
+<style>
+  :root {
+    --bg: #fafaf7; --ink: #1d2327; --muted: #5d6a72; --line: #d9ddd8;
+    --card: #ffffff; --accent: #1f6f5c; --accent-soft: #e3f1ed;
+    --warn: #8a5a00; --warn-soft: #fbf1dc; --code: #f1f2ee; --head2: #5b6f8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181a; --ink: #e6e9e7; --muted: #9aa7ad; --line: #2c3438;
+      --card: #1b2023; --accent: #5fc2a8; --accent-soft: #19332c;
+      --warn: #e5b659; --warn-soft: #33290f; --code: #23292c; --head2: #7a8fae;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); padding-bottom: 72px;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .page { display: none; max-width: 920px; margin: 0 auto; padding: 40px 24px 32px; }
+  .page.active { display: block; }
+  .kicker { color: var(--accent); font-size: 0.8rem; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; margin: 0 0 6px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px;
+    font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre code { background: none; padding: 0; }
+  .goal { background: var(--accent-soft); border-left: 4px solid var(--accent);
+    padding: 14px 18px; border-radius: 6px; }
+  .goal b { color: var(--accent); }
+  .note { background: var(--warn-soft); border-left: 4px solid var(--warn);
+    padding: 12px 16px; border-radius: 6px; margin-top: 16px; }
+  .note b { color: var(--warn); }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--code); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  svg { width: 100%; height: auto; display: block; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  svg text { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink); }
+  svg .title { font-weight: 700; font-size: 13.5px; fill: #fff; }
+  svg .dim, svg .legend { fill: var(--muted); }
+  svg .legend { font-size: 12px; }
+  svg .type { fill: var(--muted); text-anchor: end; }
+  svg .key { fill: var(--accent); font-weight: 700; }
+  svg .rel { fill: var(--accent); font-weight: 700; font-size: 12px; }
+  svg .group { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .edge-soft { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .head { fill: var(--accent); }
+  svg .head2 { fill: var(--head2); }
+  svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .comment { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 12px 0 0; }
+  .comment p { margin: 6px 0; }
+  .comment b { color: var(--accent); }
+  .ok::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+  ul.checks { list-style: none; padding-left: 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem; }
+  .arrow { color: var(--muted); }
+  ul { padding-left: 22px; } li { margin: 5px 0; }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--warn-soft); color: var(--warn); vertical-align: middle; margin-left: 8px; }
+  .two { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .next-page { display: block; margin-top: 48px; padding: 16px 20px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer; }
+  .next-page small { display: block; color: var(--muted); }
+  .next-page strong { color: var(--accent); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: var(--card); border-top: 1px solid var(--line); }
+  nav button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); cursor: pointer; }
+  nav button:disabled { opacity: 0.4; cursor: default; }
+  .bar { flex: 1; height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  #menu { position: fixed; left: 0; top: 0; bottom: 56px; width: min(380px, 90%); overflow-y: auto;
+    background: var(--card); border-right: 1px solid var(--line); padding: 16px 0; display: none; z-index: 5; }
+  #menu.open { display: block; }
+  #menu h3 { margin: 14px 20px 4px; font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+  #menu a { display: block; padding: 4px 20px; color: var(--ink); text-decoration: none; font-size: 0.92rem; cursor: pointer; }
+  #menu a:hover, #menu a.current { background: var(--accent-soft); }
+  #count { color: var(--muted); min-width: 64px; text-align: right; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<!-- One article with class page for each explanation. -->
+<article class="page active" data-title="Outbox flow and send errors">
+<h1>Outbox flow and send errors</h1>
+<p class="sub">Branch <code>feature/outbox-and-send-errors</code> · into <code>dev</code>, after PR #13 (Step 6) · ready for review · 2026-12-16</p>
+<div class="goal"><b>Goal.</b> A bot reply must never be sent twice and must never be lost without a trace. The worker now stores the reply as <code>pending</code> before it sends. Every send error has a kind, and each kind has one treatment. Datafy status events confirm delivery.</div>
+
+<h2>How it works</h2>
+<div class="flow">
+<div class="step">store reply as pending</div><span class="arrow">→</span>
+<div class="step">send with Datafy</div><span class="arrow">→</span>
+<div class="step">sent + wamid</div><span class="arrow">→</span>
+<div class="step">status events: delivered, read, failed</div>
+</div>
+<div class="grid">
+<div class="card"><h3>Outbox</h3><p>The reply is a <code>messages</code> row with status <code>pending</code> before the HTTP call. The same transaction marks the customer messages of the group as answered. A crash after the send leaves this row. The next claim sees it and does not send again.</p></div>
+<div class="card"><h3>Error map</h3><p><code>classifySendError</code> turns an HTTP status, a Meta code or a network code into a kind and an action: retry, fail, hold or reconcile. No other code reads raw codes.</p></div>
+<div class="card"><h3>Status events</h3><p>Datafy sends <code>sent</code>, <code>delivered</code>, <code>read</code> or <code>failed</code> with the same id as the wamid. <code>MessageStatusService</code> applies them. A status never moves back.</p></div>
+<div class="card"><h3>No echo lock</h3><p>The Datafy docs say a message sent by the API does not make an echo. The contact row lock of Step 6 guarded an event that does not exist. It is removed, so no transaction stays open during the HTTP call.</p></div>
+</div>
+
+<h2>Flow of the send, step by step</h2>
+<p>This is one tick for one claimed conversation. Steps 4, 6a and 7 use their own short transactions. The HTTP call in step 5 uses none.</p>
+<svg viewBox="0 0 900 586" role="img" aria-label="flow"><defs><marker id="fo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5d6a72"/></marker></defs><rect class="box" x="110" y="20" width="380" height="50" rx="8"/><text x="122" y="41" style="font-weight:700">1. Claim the conversation</text><text class="dim" x="122" y="59">Lease of 5 minutes, one conversation at a time</text><path class="edge" d="M300 70V96" marker-end="url(#fo)"/><rect class="box" x="110" y="96" width="380" height="50" rx="8"/><text x="122" y="117" style="font-weight:700">2. Pending bot message from a crash?</text><text class="dim" x="122" y="135">outbox.pendingIds(conversation)</text><text class="rel" x="498" y="116">yes</text><path class="edge-soft" d="M490 121H560" marker-end="url(#fo)"/><rect class="box" x="560" y="96" width="320" height="50" rx="8"/><rect class="head2" x="560" y="96" width="6" height="50" rx="3"/><text x="576" y="117" style="font-weight:700">mark it unconfirmed, log</text><text class="dim" x="576" y="135">then go on to step 3. No resend</text><path class="edge" d="M300 146V172" marker-end="url(#fo)"/><rect class="box" x="110" y="172" width="380" height="50" rx="8"/><text x="122" y="193" style="font-weight:700">3. Read the unanswered group, write the reply</text><text class="dim" x="122" y="211">human stage, history, model</text><text class="rel" x="498" y="192">empty</text><path class="edge-soft" d="M490 197H560" marker-end="url(#fo)"/><rect class="box" x="560" y="172" width="320" height="50" rx="8"/><rect class="head2" x="560" y="172" width="6" height="50" rx="3"/><text x="576" y="193" style="font-weight:700">release the lease</text><text class="dim" x="576" y="211">nothing new to answer</text><path class="edge" d="M300 222V248" marker-end="url(#fo)"/><rect class="box" x="110" y="248" width="380" height="50" rx="8"/><text x="122" y="269" style="font-weight:700">4. Insert pending, answer the group</text><text class="dim" x="122" y="287">one transaction, commits before the send</text><path class="edge" d="M300 298V324" marker-end="url(#fo)"/><rect class="box" x="110" y="324" width="380" height="50" rx="8"/><text x="122" y="345" style="font-weight:700">5. provider.sendText</text><text class="dim" x="122" y="363">no transaction open during the HTTP call</text><text class="rel" x="498" y="344">no proof</text><path class="edge-soft" d="M490 349H560" marker-end="url(#fo)"/><rect class="box" x="560" y="324" width="320" height="50" rx="8"/><rect class="head2" x="560" y="324" width="6" height="50" rx="3"/><text x="576" y="345" style="font-weight:700">step 5a: keep unconfirmed</text><text class="dim" x="576" y="363">group stays answered. No resend</text><path class="edge" d="M300 374V400" marker-end="url(#fo)"/><rect class="box" x="110" y="400" width="380" height="50" rx="8"/><text x="122" y="421" style="font-weight:700">6. Send surely refused?</text><text class="dim" x="122" y="439">SendFailedError, action is not reconcile</text><text class="rel" x="498" y="420">yes</text><path class="edge-soft" d="M490 425H560" marker-end="url(#fo)"/><rect class="box" x="560" y="400" width="320" height="50" rx="8"/><rect class="head2" x="560" y="400" width="6" height="50" rx="3"/><text x="576" y="421" style="font-weight:700">step 6a: delete row, open group</text><text class="dim" x="576" y="439">then follow the action of the kind</text><path class="edge" d="M300 450V476" marker-end="url(#fo)"/><rect class="box" x="110" y="476" width="380" height="50" rx="8"/><text x="122" y="497" style="font-weight:700">7. Mark sent, release</text><text class="dim" x="122" y="515">externalId = wamid, status sent</text><text class="rel" x="498" y="496">write fails</text><path class="edge-soft" d="M490 501H560" marker-end="url(#fo)"/><rect class="box" x="560" y="476" width="320" height="50" rx="8"/><rect class="head2" x="560" y="476" width="6" height="50" rx="3"/><text x="576" y="497" style="font-weight:700">step 7a: log the wamid</text><text class="dim" x="576" y="515">row unconfirmed. No resend</text><text class="legend" x="12" y="566">Main path runs down. Grey dashed arrows leave the main path.</text></svg>
+<div class="comment"><p><b>Why this order</b> The pending row and the answered group are committed before the send. If the process dies during the send, the row proves that a send may have happened. The worker marks it unconfirmed and does not resend.</p>
+<p><b>New messages</b> A customer message that arrives after step 4 is still unanswered. The next claim answers it. The recovery does not guess which messages the lost reply covered.</p>
+<p><b>Undo</b> The worker opens the group again only when the message was surely not sent. Then retry, fail and hold work on it as before. Any other error keeps the group closed.</p>
+<p><b>Safe direction</b> A doubt ends in “no reply plus a log line”, not in a second reply to the customer.</p>
+<p><b>Unconfirmed</b> The row has no wamid, so no status event can match it. A person checks it. The log line names the conversation. In step 7a it also gives the wamid.</p></div>
+
+<h2>Error map</h2>
+<p>Each kind comes from the Datafy docs and the Meta error codes. The same code arrives in two ways: in the send answer, or later in a <code>failed</code> status.</p>
+<table><tr><th>Kind</th><th>Source codes</th><th>Action</th><th>Treatment</th></tr><tr><td><code>RATE_LIMITED</code></td><td>HTTP 429; Meta 130429</td><td><code>retry</code></td><td>Wait the seconds from the Datafy message. Else the schedule.</td></tr><tr><td><code>TRANSIENT</code></td><td>Meta 1, 2, 131016; HTTP 503 and other 5xx; connection refused</td><td><code>retry</code></td><td>Schedule 30 s, 2 min, 10 min, then failedAt.</td></tr><tr><td><code>OUTCOME_UNKNOWN</code></td><td>HTTP 500, 502, 504; timeout, dropped connection, 200 without id</td><td><code>reconcile</code></td><td>Never resend. Row unconfirmed. Group answered. Log for review.</td></tr><tr><td><code>WINDOW_CLOSED</code></td><td>Meta 131047 (async)</td><td><code>fail</code></td><td>failedAt and errorCode. A template or a new customer message is needed.</td></tr><tr><td><code>RECIPIENT_UNREACHABLE</code></td><td>Meta 131026, 131021, 131030</td><td><code>fail</code></td><td>failedAt and errorCode. Datafy: do not repeat automatically.</td></tr><tr><td><code>DELIVERY_THROTTLED</code></td><td>Meta 131049</td><td><code>fail</code></td><td>failedAt and errorCode. No retry (decided by the user).</td></tr><tr><td><code>CHANNEL_BLOCKED</code></td><td>HTTP 401, 402, 403, 409; Meta 0, 131005, 131042, 368, 131031, 130497</td><td><code>hold</code></td><td>Wait 10 min. No attempt counted. Error log.</td></tr><tr><td><code>INVALID_REQUEST</code></td><td>Meta 100, 131008, 131009; HTTP 400; text over 4096</td><td><code>fail</code></td><td>failedAt and errorCode. Error log: a bug on our side.</td></tr><tr><td><code>UNKNOWN</code></td><td>Any other code</td><td><code>retry</code></td><td>Same as TRANSIENT. The code is logged.</td></tr></table>
+<div class="comment"><p><b>Code first</b> A Meta code wins over the HTTP status. Meta says to build handling on the code.</p>
+<p><b>500, 502, 504</b> Datafy is a proxy. It can fail after Meta accepted the message. These statuses give <code>OUTCOME_UNKNOWN</code>, unless the Meta code in the body proves that Meta refused the message.</p>
+<p><b>Proof</b> Every Meta code of this map is proof, except 1 and 2. Meta uses them for a generic server fault. With 500, 502 or 504 they give <code>OUTCOME_UNKNOWN</code>. To count 131016 (service unavailable) as proof is our reading of the Meta docs.</p>
+<p><b>Not verified</b> Meta 131056 (pair rate limit) and 133010 (number not registered) are not in the map. They give <code>UNKNOWN</code>, so they retry. I could not read them in the cut-off Meta table.</p></div>
+
+<h2>Database change</h2>
+<p>Migration <code>0010_add_message_delivery_status.sql</code> changes only <code>messages</code>. It has 14 columns now. Three are new or changed.</p>
+<svg viewBox="0 0 760 428" role="img" aria-label="messages table"><defs><marker id="tb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5d6a72"/></marker></defs><rect class="box" x="30" y="30" width="370" height="348" rx="8"/><rect class="head" x="30" y="30" width="370" height="28" rx="8"/><text class="title" x="42" y="49">messages (changed, migration 0010)</text><text x="42" y="78">id</text><text class="key" x="250" y="78">PK</text><text class="type" x="388" y="78">uuid</text><text x="42" y="98">conversationId</text><text class="key" x="250" y="98">FK</text><text class="type" x="388" y="98">uuid</text><text x="42" y="118" style="font-weight:700">externalId</text><text class="key" x="250" y="118">UQ*</text><text class="type" x="388" y="118">text?</text><text x="42" y="138">sender</text><text class="key" x="250" y="138"></text><text class="type" x="388" y="138">message_sender</text><text x="42" y="158">fromPhone</text><text class="key" x="250" y="158"></text><text class="type" x="388" y="158">text?</text><text x="42" y="178">toPhone</text><text class="key" x="250" y="178"></text><text class="type" x="388" y="178">text?</text><text x="42" y="198">body</text><text class="key" x="250" y="198"></text><text class="type" x="388" y="198">text</text><text x="42" y="218">createdAt</text><text class="key" x="250" y="218"></text><text class="type" x="388" y="218">timestamptz</text><text x="42" y="238">updatedAt</text><text class="key" x="250" y="238"></text><text class="type" x="388" y="238">timestamptz</text><text x="42" y="258">answeredAt</text><text class="key" x="250" y="258"></text><text class="type" x="388" y="258">timestamptz?</text><text x="42" y="278">failedAt</text><text class="key" x="250" y="278"></text><text class="type" x="388" y="278">timestamptz?</text><text x="42" y="298">attempts</text><text class="key" x="250" y="298"></text><text class="type" x="388" y="298">integer</text><text x="42" y="318" style="font-weight:700">status</text><text class="key" x="250" y="318">NEW</text><text class="type" x="388" y="318">message_status?</text><text x="42" y="338" style="font-weight:700">errorCode</text><text class="key" x="250" y="338">NEW</text><text class="type" x="388" y="338">text?</text><text class="dim" x="42" y="366">UNIQUE (conversationId, externalId), several NULL allowed</text><rect class="box" x="500" y="30" width="230" height="84" rx="8"/><rect class="head2" x="500" y="30" width="230" height="28" rx="8"/><text class="title" x="512" y="49">conversations (Step 1)</text><text x="512" y="78">id</text><text class="key" x="640" y="78">PK</text><text class="type" x="718" y="78">uuid</text><path class="edge" d="M400 120H460V70H500" marker-end="url(#tb)"/><text class="rel" x="406" y="114">N</text><text class="rel" x="470" y="64">1</text><rect class="box" x="450" y="150" width="280" height="150" rx="8"/><rect class="head2" x="450" y="150" width="280" height="28" rx="8"/><text class="title" x="462" y="169">enum message_status (new)</text><text x="462" y="198">pending</text><text x="462" y="218">sent</text><text x="462" y="238">delivered</text><text x="462" y="258">read</text><text x="462" y="278">failed</text><text x="462" y="298">unconfirmed</text><text class="legend" x="30" y="402">Bold names are new or changed. externalId lost NOT NULL. UQ*: the unique pair already existed.</text></svg>
+<div class="comment"><p><b>externalId</b> A pending row has no wamid yet, so the column allows NULL. The unique pair allows several NULL values in Postgres.</p>
+<p><b>status</b> Only bot messages use it. Customer and team messages keep NULL.</p>
+<p><b>errorCode</b> The Meta code as text, or the HTTP status when no Meta code exists. Failed customer messages (the group) also store it.</p></div>
+<table><tr><th>Field</th><th>Type</th><th>Null</th><th>Key</th><th>Meaning</th></tr><tr><td>status</td><td>message_status</td><td>yes</td><td>—</td><td>pending, sent, delivered, read, failed, unconfirmed</td></tr><tr><td>errorCode</td><td>text</td><td>yes</td><td>—</td><td>Code of the failure, for example 131047</td></tr><tr><td>externalId</td><td>text</td><td>yes (was no)</td><td>UQ with conversationId</td><td>wamid. Empty while pending</td></tr></table>
+
+<h2>Status events, step by step</h2>
+<svg viewBox="0 0 900 574" role="img" aria-label="flow"><defs><marker id="fs" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5d6a72"/></marker></defs><rect class="box" x="110" y="20" width="380" height="50" rx="8"/><text x="122" y="41" style="font-weight:700">1. POST /whatsapp/webhook</text><text class="dim" x="122" y="59">Signature check, then parseWebhook and parseStatuses</text><text class="rel" x="498" y="40">bad body</text><path class="edge-soft" d="M490 45H560" marker-end="url(#fs)"/><rect class="box" x="560" y="20" width="320" height="50" rx="8"/><rect class="head2" x="560" y="20" width="6" height="50" rx="3"/><text x="576" y="41" style="font-weight:700">400 Invalid webhook body</text><text class="dim" x="576" y="59">nothing saved</text><path class="edge" d="M300 70V96" marker-end="url(#fs)"/><rect class="box" x="110" y="96" width="380" height="50" rx="8"/><text x="122" y="117" style="font-weight:700">2. WebhookService.process</text><text class="dim" x="122" y="135">Saves customer and team events first</text><path class="edge" d="M300 146V172" marker-end="url(#fs)"/><rect class="box" x="110" y="172" width="380" height="50" rx="8"/><text x="122" y="193" style="font-weight:700">3. MessageStatusService.processStatuses</text><text class="dim" x="122" y="211">One transaction for each status event</text><path class="edge" d="M300 222V248" marker-end="url(#fs)"/><rect class="box" x="110" y="248" width="380" height="50" rx="8"/><text x="122" y="269" style="font-weight:700">4. outbox.applyStatus: find the bot message</text><text class="dim" x="122" y="287">Join channel, wamid, sender bot. Row lock</text><text class="rel" x="498" y="268">not found</text><path class="edge-soft" d="M490 273H560" marker-end="url(#fs)"/><rect class="box" x="560" y="248" width="320" height="50" rx="8"/><rect class="head2" x="560" y="248" width="6" height="50" rx="3"/><text x="576" y="269" style="font-weight:700">ignore the event</text><text class="dim" x="576" y="287">other channel or unknown id</text><path class="edge" d="M300 298V324" marker-end="url(#fs)"/><rect class="box" x="110" y="324" width="380" height="50" rx="8"/><text x="122" y="345" style="font-weight:700">5. Is the new status ahead of the old one?</text><text class="dim" x="122" y="363">pending &lt; sent &lt; delivered &lt; read</text><text class="rel" x="498" y="344">no</text><path class="edge-soft" d="M490 349H560" marker-end="url(#fs)"/><rect class="box" x="560" y="324" width="320" height="50" rx="8"/><rect class="head2" x="560" y="324" width="6" height="50" rx="3"/><text x="576" y="345" style="font-weight:700">ignore the event</text><text class="dim" x="576" y="363">no move back</text><path class="edge" d="M300 374V400" marker-end="url(#fs)"/><rect class="box" x="110" y="400" width="380" height="50" rx="8"/><text x="122" y="421" style="font-weight:700">6. Update status</text><text class="dim" x="122" y="439">failed also sets failedAt and errorCode</text><path class="edge" d="M300 450V476" marker-end="url(#fs)"/><rect class="box" x="110" y="476" width="380" height="50" rx="8"/><text x="122" y="497" style="font-weight:700">7. Log a failed status</text><text class="dim" x="122" y="515">Kind from classifySendError, plus the code</text><text class="legend" x="12" y="564">A failed status applies only to a pending or sent message. Delivered and read cannot become failed.</text></svg>
+<div class="comment"><p><b>Order</b> <code>WebhookService</code> exists so the controller calls one service. It saves customer and team events first, then applies the statuses.</p>
+<p><b>Lenient parse</b> A malformed status entry is skipped. It does not give a 400, because Datafy would retry the whole webhook.</p>
+<p><b>Race</b> A status can arrive before the worker stores the wamid. It finds no row and is ignored. The next status (delivered, read) fixes the row.</p></div>
+
+<h2>Choices worth knowing</h2>
+<table><tr><th>Choice</th><th>Why</th></tr><tr><td>Delete the pending row after a refused send</td><td>A refused send did not happen. The same transaction opens the group. The retry inserts a new row.</td></tr><tr><td>The group is answered with the pending row</td><td>A crash cannot cause a second reply, and a later customer message is not closed by mistake.</td></tr><tr><td>Recovery at claim time, not a timer</td><td>The lease (5 min) already gives a safe time for one worker process. See the open point on two workers.</td></tr><tr><td>Unconfirmed is a final state for a person</td><td>No id means no match. A match by phone and time would be a guess.</td></tr><tr><td>Async failures do not resend</td><td>The message was accepted. The window or the recipient decides, not a retry.</td></tr><tr><td>WebhookService for two calls</td><td>AGENTS.md: the controller calls one service.</td></tr></table>
+
+<h2>Test cases</h2>
+<h3>Acceptance criteria</h3>
+<table><tr><th>Criterion</th><th>Tests that prove it</th></tr><tr><td>No second reply after a crash</td><td>interrupted send; unknown outcome; HTTP 500, 502, 504; save fails after the send</td></tr><tr><td>Every send error has a kind and one treatment</td><td>send-error map (36 cases); provider classified error; permanent, rate limit, blocked tests</td></tr><tr><td>Permanent errors are not retried</td><td>fails the group at once (4 cases)</td></tr><tr><td>Delivery is tracked by status events</td><td>message-status service tests; parseStatuses; webhook status test</td></tr></table>
+<h3>Cases</h3>
+<table><tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr><tr><td><code>tests/send-error.test.ts · maps … (36 cases)</code></td><td>Every Meta code and HTTP status of the map gives the right kind and action. Includes a network refusal.</td><td>Guards the whole treatment table. A wrong row would retry a permanent error or fail a transient one.</td></tr><tr><td><code>tests/send-error.test.ts · prefers the Meta code over the HTTP status</code></td><td>400 with code 131047 gives WINDOW_CLOSED.</td><td>Meta says to build handling on the code, not on the status.</td></tr><tr><td><code>tests/send-error.test.ts · reads the wait time of a rate limit</code></td><td>retryAfterSeconds 12 gives 12000 ms.</td><td>The worker must wait as long as Datafy asks.</td></tr><tr><td><code>tests/datafy-send-outcome.test.ts · throws a classified error for status … (9 cases)</code></td><td>Status 500, 502, 503, 504, Meta 131016, 131047, 131026, Datafy 401 and 409 give the right kind and code.</td><td>The provider must read both error body formats (Datafy and Meta).</td></tr><tr><td><code>tests/datafy-send-outcome.test.ts · reads the wait time of a Datafy rate limit</code></td><td>429 message “… em 12s.” gives 12000 ms.</td><td>Datafy puts the wait time only in the text.</td></tr><tr><td><code>tests/datafy-send-outcome.test.ts · refuses a text over 4096 characters</code></td><td>No request goes out. Kind INVALID_REQUEST.</td><td>WhatsApp limit. A retry cannot fix it.</td></tr><tr><td><code>tests/datafy-send-outcome.test.ts · two unknown-outcome tests (old)</code></td><td>Dropped connection and 200 without id still give SendOutcomeUnknownError.</td><td>These cases must never become a retry.</td></tr><tr><td><code>tests/reply-worker.service.test.ts · saves a pending bot message before the send and marks it sent after</code></td><td>During the send the row is pending, has no externalId, and the group is answered. After it the row is sent with the wamid.</td><td>The core of the outbox: the intent is stored before the send.</td></tr><tr><td><code>tests/reply-worker.service.test.ts · does not send again when a pending bot message is left by a crash</code></td><td>The first worker never gets an answer from the send. The next one sends nothing, calls no model and sets unconfirmed.</td><td>A crash after the send must not cause a second reply.</td></tr><tr><td><code>tests/reply-worker.service.test.ts · answers a customer message that arrives after an interrupted send</code></td><td>A new message after the crash gets a reply. The old group is not answered again.</td><td>The recovery must not close new messages.</td></tr><tr><td><code>tests/reply-worker.service.test.ts · does not send again after HTTP … (500, 502, 504)</code></td><td>One request only. Row unconfirmed, group answered, no attempt counted.</td><td>Meta may have the message.</td></tr><tr><td><code>tests/reply-worker.service.test.ts · does not send again after an error that does not prove the message was not sent</code></td><td>An unexpected error keeps the row unconfirmed.</td><td>Only a proven refusal opens the group.</td></tr><tr><td><code>tests/reply-worker.service.test.ts · does not send again when the save fails after the send</code></td><td>The write that marks the row sent fails. No second send. The log has the wamid.</td><td>The message is already with the customer.</td></tr><tr><td><code>tests/reply-worker.service.test.ts · sends the reply on the retry after a refused send</code></td><td>A 503, then a good answer 30 s later.</td><td>The undo must not lose the reply.</td></tr><tr><td><code>tests/reply-worker.service.test.ts · keeps the bot message unconfirmed and does not send again when the send outcome is unknown</code></td><td>SendOutcomeUnknownError: row unconfirmed, group answered not failed, lease released.</td><td>Replaces the old rule that set failedAt. The reply may have been sent.</td></tr><tr><td><code>tests/reply-worker.service.test.ts · removes the pending bot message and reopens the group when the send is refused</code></td><td>A 503 leaves no bot row and an unanswered group.</td><td>A refused send did not happen. The retry inserts a new row.</td></tr><tr><td><code>tests/reply-worker.service.test.ts · fails the group at once for a permanent error (4 cases)</code></td><td>Codes 131047, 131026, 131049, 100: failedAt set, errorCode saved, no attempt, no bot row, no retry.</td><td>Permanent errors must not use the retry schedule.</td></tr><tr><td><code>tests/reply-worker.service.test.ts · waits the time that Datafy asks for after a rate limit</code></td><td>429 with 90 s: processAt is now + 90 s, one attempt counted.</td><td>The wait time from Datafy replaces the schedule delay.</td></tr><tr><td><code>tests/reply-worker.service.test.ts · holds the conversation without counting an attempt when the channel is blocked</code></td><td>402: processAt is now + 10 min, attempts stay 0, error logged.</td><td>A blocked channel is not the fault of the message.</td></tr><tr><td><code>tests/reply-worker.service.test.ts · retries when the send is refused</code></td><td>A 503 gives processAt now + 30 s.</td><td>Transient errors keep the old schedule.</td></tr><tr><td><code>tests/message-status.service.test.ts · moves a bot message from sent to delivered to read</code></td><td>Two events move the status forward.</td><td>Status tracking is the proof of delivery.</td></tr><tr><td><code>tests/message-status.service.test.ts · does not move a status back</code></td><td>sent after delivered changes nothing.</td><td>Webhooks can arrive out of order.</td></tr><tr><td><code>tests/message-status.service.test.ts · saves the error code and the time of a failed message</code></td><td>failed with 131047 sets status, errorCode, failedAt and logs WINDOW_CLOSED.</td><td>An async failure needs the code to group failures.</td></tr><tr><td><code>tests/message-status.service.test.ts · ignores a failed status for a message that was delivered</code></td><td>Status stays delivered.</td><td>A delivered message did not fail.</td></tr><tr><td><code>tests/message-status.service.test.ts · ignores a status for an unknown message or another channel</code></td><td>Unknown wamid and other channel: 0 applied, row unchanged.</td><td>A status must not touch the row of another channel.</td></tr><tr><td><code>tests/datafy.provider.test.ts · parseStatuses (6 cases)</code></td><td>Reads sent, delivered, read, failed with the first error code. Does not read a status as a message, nor a message as a status.</td><td>Both lists share one field in the webhook.</td></tr><tr><td><code>tests/datafy.provider.test.ts · ignores a status event (old, parseWebhook)</code></td><td>A malformed status entry still gives no events and no error.</td><td>A bad entry must not cause a 400 and a Datafy retry.</td></tr><tr><td><code>tests/webhook.test.ts · accepts a status event and saves no message</code></td><td>Status payload gives 200 and {received: 0}.</td><td>The controller must accept status events.</td></tr></table>
+<div class="comment"><p><b>How they are built</b> Worker and status tests use a real Postgres database for each file, the fake Datafy server and a fake Gemini. Time is a fixed <code>NOW</code> passed to <code>processDue</code>.</p>
+<p><b>What they cannot catch</b> A real Datafy or Meta answer. The codes come from the docs. A crash is simulated by a send that never returns, not by a killed process.</p></div>
+<h3>Gaps</h3>
+<ul>
+<li>No test for status events of Instagram. Out of scope.</li>
+<li>Not run against real Datafy.</li>
+</ul>
+<h3>Result</h3>
+<p>Run on 2026-12-16 with <code>bun run test</code>: 17 test files and 215 tests passed. <code>bunx tsc --noEmit -p .</code> is clean. The new worker, status and map tests failed first (red run), then passed. The classifier test was written together with its code, so it had no red run.</p>
+
+<h2>Open points</h2>
+<div class="note"><b>Two worker processes</b><span class="tag">OPEN DECISION</span> A new customer message sets a new <code>processAt</code>, also during a send. A second worker can then claim the conversation and mark the live pending row as unconfirmed. The first worker sets it to <code>sent</code> after a good answer. If the first send is refused, the old group can stay open until the next customer message. One worker process does not have this problem.</div>
+<div class="note"><b>Review of unconfirmed rows</b><span class="tag">OPEN DECISION</span> Today the worker only writes an error log. A person must find these rows. A report or an alert channel needs more work.</div>
+<div class="note"><b>Match unconfirmed rows</b><span class="tag">OPEN DECISION</span> A status event has <code>recipient_id</code> and a time. A match with an unconfirmed row is possible but is a guess. Not built.</div>
+<div class="note"><b>Template reply</b><span class="tag">OPEN DECISION</span> WINDOW_CLOSED only fails the message. Sending an approved template is a later step.</div>
+</article>
+
+
+
+<div id="menu" role="dialog" aria-label="Contents"></div>
+<nav>
+  <button type="button" id="toc">☰ Contents</button>
+  <button type="button" id="prev">← Back</button>
+  <button type="button" id="next">Next →</button>
+  <div class="bar"><i id="fill"></i></div>
+  <span id="count"></span>
+</nav>
+
+<script>
+  const pages = [...document.querySelectorAll('.page')]
+  const fill = document.getElementById('fill')
+  const count = document.getElementById('count')
+  const prev = document.getElementById('prev')
+  const next = document.getElementById('next')
+  const menu = document.getElementById('menu')
+  const links = []
+  let index = 0
+  let lastGroup = null
+
+  for (const [i, page] of pages.entries()) {
+    const group = page.dataset.group || ''
+    if (group && group !== lastGroup) {
+      const heading = document.createElement('h3')
+      heading.textContent = group
+      menu.append(heading)
+      lastGroup = group
+    }
+    if (group) {
+      const kicker = document.createElement('p')
+      kicker.className = 'kicker'
+      kicker.textContent = group
+      page.prepend(kicker)
+    }
+    const title = page.dataset.title || page.querySelector('h1, h2')?.textContent || `Page ${i + 1}`
+    const link = document.createElement('a')
+    link.textContent = title
+    link.onclick = () => { menu.classList.remove('open'); show(i) }
+    menu.append(link)
+    links.push(link)
+    const following = pages[i + 1]
+    if (following) {
+      const more = document.createElement('a')
+      more.className = 'next-page'
+      const label = document.createElement('small')
+      label.textContent = 'Next explanation'
+      const name = document.createElement('strong')
+      name.textContent = `${following.dataset.title || following.querySelector('h1, h2')?.textContent} →`
+      more.append(label, name)
+      more.onclick = () => show(i + 1)
+      page.append(more)
+    }
+  }
+
+  const groupStarts = pages.flatMap((page, i) =>
+    i === 0 || page.dataset.group !== pages[i - 1].dataset.group ? [i] : [])
+
+  function jumpGroup(direction) {
+    const current = groupStarts.filter((start) => start <= index).length - 1
+    const target = direction > 0 ? current + 1 : (index > groupStarts[current] ? current : current - 1)
+    show(groupStarts[Math.max(0, Math.min(groupStarts.length - 1, target))])
+  }
+
+  function show(n) {
+    index = Math.max(0, Math.min(pages.length - 1, n))
+    for (const [i, page] of pages.entries()) page.classList.toggle('active', i === index)
+    window.scrollTo(0, 0)
+    fill.style.width = `${((index + 1) / pages.length) * 100}%`
+    count.textContent = `${index + 1} / ${pages.length}`
+    for (const [i, link] of links.entries()) link.classList.toggle('current', i === index)
+    prev.disabled = index === 0
+    next.disabled = index === pages.length - 1
+    history.replaceState(null, '', `#${index + 1}`)
+  }
+
+  document.getElementById('toc').onclick = () => menu.classList.toggle('open')
+  prev.onclick = () => show(index - 1)
+  next.onclick = () => show(index + 1)
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key === 'ArrowRight') { event.preventDefault(); event.shiftKey ? jumpGroup(1) : show(index + 1) }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); event.shiftKey ? jumpGroup(-1) : show(index - 1) }
+    if (event.key === 'm') menu.classList.toggle('open')
+    if (event.key === 'Escape') menu.classList.remove('open')
+  })
+  show((Number.parseInt(location.hash.slice(1), 10) || 1) - 1)
+</script>
+</body>
+</html>

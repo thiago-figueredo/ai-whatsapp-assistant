@@ -3,7 +3,7 @@ import { ChannelRepository } from "../db/repositories/channel.repository";
 import { createTestDb } from "./db.utils";
 import { buildNewChannel, createBusiness } from "./factories";
 import { allConversations, allMessages } from "./inbound-message.utils";
-import { metadata, SECRET, signedRequest, textMessage, webhook, type PostOptions } from "./webhook.utils";
+import { metadata, SECRET, signedRequest, statusEvent, textMessage, webhook, type PostOptions } from "./webhook.utils";
 
 const ENCRYPTION_KEY = "webhook-test-key-0123456789-abcdefghij";
 
@@ -43,6 +43,16 @@ const messageWith = (id: string, phoneNumberId = "PNID") =>
   });
 
 describe("POST /whatsapp/webhook", () => {
+  it("accepts a status event and saves no message", async () => {
+    const before = (await allMessages(testDb.db)).length;
+
+    const response = await post(statusEvent("delivered"));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ received: 0 });
+    expect(await allMessages(testDb.db)).toHaveLength(before);
+  });
+
   it.each([
     ["a wrong secret", { secret: "wrong" }],
     ["an old timestamp", { ageSeconds: 600 }],

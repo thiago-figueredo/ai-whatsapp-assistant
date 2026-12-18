@@ -3,6 +3,7 @@ import { ChannelRepository } from "./channel.repository";
 import { ContactRepository } from "./contact.repository";
 import { ConversationRepository } from "./conversation.repository";
 import { MessageRepository } from "./message.repository";
+import { OutboxRepository } from "./outbox.repository";
 import { ReplyQueueRepository } from "./reply-queue.repository";
 
 export class Repositories {
@@ -10,6 +11,7 @@ export class Repositories {
   readonly contacts: ContactRepository;
   readonly conversations: ConversationRepository;
   readonly messages: MessageRepository;
+  readonly outbox: OutboxRepository;
   readonly replyQueue: ReplyQueueRepository;
 
   constructor(executor: Executor) {
@@ -17,6 +19,7 @@ export class Repositories {
     this.contacts = new ContactRepository(executor);
     this.conversations = new ConversationRepository(executor);
     this.messages = new MessageRepository(executor);
+    this.outbox = new OutboxRepository(executor);
     this.replyQueue = new ReplyQueueRepository(executor);
   }
 }

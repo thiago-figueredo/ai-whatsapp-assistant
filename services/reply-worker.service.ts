@@ -3,10 +3,8 @@ import type {
   GroupMessage,
 } from "../db/repositories/reply-queue.repository";
 import type { UnitOfWork } from "../db/repositories/unit-of-work";
-import {
-  SendOutcomeUnknownError,
-  type WhatsappProvider,
-} from "../src/whatsapp/provider";
+import type { WhatsappProvider } from "../src/whatsapp/provider";
+import { SendFailedError } from "../src/whatsapp/send-error";
 import {
   AIAssistantReplyService,
   type Generate,
@@ -16,12 +14,9 @@ import type { BusinessConfigService } from "./business-config.service";
 const LEASE_MS = 5 * 60 * 1000;
 const CLAIM_LIMIT = 10;
 const RETRY_DELAYS_MS = [30_000, 120_000, 600_000];
+const CHANNEL_BLOCKED_DELAY_MS = 10 * 60 * 1000;
 
-class SentButNotSavedError extends Error {
-  constructor(externalId: string, cause: unknown) {
-    super(`Message ${externalId} was sent but not saved: ${describe(cause)}`);
-  }
-}
+type PendingReply = { id: string; token: string; body: string };
 
 type Dependencies = {
   unitOfWork: UnitOfWork;
@@ -57,6 +52,7 @@ export class ReplyWorkerService {
   }
 
   private async process(conversation: ClaimedConversation, now: Date) {
+    await this.recoverInterruptedSend(conversation);
     const group = await this.deps.unitOfWork.run(({ replyQueue }) =>
       replyQueue.unansweredCustomerMessages(conversation.id),
     );
@@ -71,26 +67,39 @@ export class ReplyWorkerService {
       return this.retryLater(conversation, group, error, now);
     }
 
+    let pending: PendingReply;
     try {
-      await this.sendAndSave(conversation, group, reply, now);
+      pending = await this.savePendingReply(conversation, group, reply, now);
     } catch (error) {
-      if (error instanceof SentButNotSavedError)
-        return this.stopAfterSend(conversation, group, error, now);
-      if (error instanceof SendOutcomeUnknownError)
-        return this.giveUp(conversation, group, error, now);
       return this.retryLater(conversation, group, error, now);
     }
+
+    await this.deliver(conversation, group, pending, now);
   }
 
-  // The contact row stays locked from the send to the commit of the bot message.
-  // An echo of this reply waits on the same lock, so it finds the bot message and is not read as a team reply.
-  private async sendAndSave(
+  private async recoverInterruptedSend({ id }: ClaimedConversation) {
+    const pending = await this.deps.unitOfWork.run(({ outbox }) =>
+      outbox.pendingIds(id),
+    );
+    if (pending.length === 0) return;
+
+    console.error(
+      `Conversation ${id} has a reply with unknown send outcome. Check it by hand.`,
+    );
+    await this.deps.unitOfWork.run(({ outbox }) =>
+      outbox.markUnconfirmed(pending),
+    );
+  }
+
+  // The group is answered together with the pending row, so a crash during the send cannot answer it twice
+  // and the recovery does not have to guess which messages the reply covered.
+  private async savePendingReply(
     conversation: ClaimedConversation,
     group: GroupMessage[],
-    reply: string,
+    body: string,
     now: Date,
-  ) {
-    const { unitOfWork, provider, encryptionKey } = this.deps;
+  ): Promise<PendingReply> {
+    const { unitOfWork, encryptionKey } = this.deps;
     const { channel, contact } = conversation;
     const withToken = await unitOfWork.run(({ channels }) =>
       channels.findWithToken(encryptionKey, {
@@ -100,35 +109,90 @@ export class ReplyWorkerService {
     );
     if (!withToken) throw new Error("The channel no longer exists");
 
-    let sentId: string | undefined;
+    const id = await unitOfWork.run(async ({ outbox, replyQueue }) => {
+      await replyQueue.markMessagesAnswered(ids(group), now);
+      return outbox.insertPending({
+        conversationId: conversation.id,
+        fromPhone: channel.phoneNumber,
+        toPhone: contact.phone,
+        body,
+      });
+    });
+    return { id, token: withToken.providerToken, body };
+  }
+
+  private async deliver(
+    conversation: ClaimedConversation,
+    group: GroupMessage[],
+    pending: PendingReply,
+    now: Date,
+  ) {
+    const { unitOfWork, provider } = this.deps;
+    const { channel, contact } = conversation;
+
+    let externalId: string;
     try {
-      await unitOfWork.run(async ({ contacts, messages, replyQueue }) => {
-        await contacts.findForUpdate({
-          channelId: channel.id,
-          customerId: contact.customerId,
-        });
-        const { externalId } = await provider.sendText({
-          phoneNumberId: channel.externalId,
-          token: withToken.providerToken,
-          to: contact.phone ?? contact.customerId,
-          body: reply,
-        });
-        sentId = externalId;
-        await messages.insert({
-          conversationId: conversation.id,
-          externalId,
-          sender: "bot",
-          fromPhone: channel.phoneNumber,
-          toPhone: contact.phone,
-          body: reply,
-        });
-        await replyQueue.markMessagesAnswered(ids(group), now);
+      ({ externalId } = await provider.sendText({
+        phoneNumberId: channel.externalId,
+        token: pending.token,
+        to: contact.phone ?? contact.customerId,
+        body: pending.body,
+      }));
+    } catch (error) {
+      if (!provesNotSent(error))
+        return this.keepUnconfirmed(conversation, pending.id, describe(error));
+      await unitOfWork.run(async ({ outbox, replyQueue }) => {
+        await outbox.delete(pending.id);
+        await replyQueue.markMessagesUnanswered(ids(group));
+      });
+      return this.handleSendFailure(conversation, group, error, now);
+    }
+
+    try {
+      await unitOfWork.run(async ({ outbox, replyQueue }) => {
+        await outbox.markSent(pending.id, externalId);
         await replyQueue.releaseConversation(conversation.id, conversation.lease);
       });
     } catch (error) {
-      if (sentId === undefined) throw error;
-      throw new SentButNotSavedError(sentId, error);
+      const reason = `Message ${externalId} was sent but not saved: ${describe(error)}`;
+      await this.keepUnconfirmed(conversation, pending.id, reason);
     }
+  }
+
+  private async keepUnconfirmed(
+    conversation: ClaimedConversation,
+    pendingId: string,
+    reason: string,
+  ) {
+    console.error(`No resend for conversation ${conversation.id}. ${reason}`);
+    await this.deps.unitOfWork.run(async ({ outbox, replyQueue }) => {
+      await outbox.markUnconfirmed([pendingId]);
+      await replyQueue.releaseConversation(conversation.id, conversation.lease);
+    });
+  }
+
+  private async handleSendFailure(
+    conversation: ClaimedConversation,
+    group: GroupMessage[],
+    error: SendFailedError,
+    now: Date,
+  ) {
+    const { kind, action, retryAfterMs } = error.classification;
+    if (action === "fail")
+      return this.giveUp(conversation, group, error, now, error.code);
+    if (action === "hold") {
+      console.error(
+        `Channel of conversation ${conversation.id} cannot send (${kind}, ${error.code}): ${describe(error)}`,
+      );
+      return this.deps.unitOfWork.run(({ replyQueue }) =>
+        replyQueue.rescheduleConversation(
+          conversation.id,
+          conversation.lease,
+          new Date(now.getTime() + CHANNEL_BLOCKED_DELAY_MS),
+        ),
+      );
+    }
+    return this.retryLater(conversation, group, error, now, retryAfterMs);
   }
 
   private async writeReply(
@@ -167,16 +231,6 @@ export class ReplyWorkerService {
     );
   }
 
-  private stopAfterSend(
-    conversation: ClaimedConversation,
-    group: GroupMessage[],
-    error: SentButNotSavedError,
-    now: Date,
-  ) {
-    console.error(`No resend for conversation ${conversation.id}. ${error.message}`);
-    return this.closeGroup(conversation, group, now);
-  }
-
   private closeGroup(
     conversation: ClaimedConversation,
     group: GroupMessage[],
@@ -193,6 +247,7 @@ export class ReplyWorkerService {
     group: GroupMessage[],
     error: unknown,
     now: Date,
+    waitMs?: number,
   ) {
     const attempts = Math.max(...group.map((message) => message.attempts)) + 1;
     const delay = RETRY_DELAYS_MS[attempts - 1];
@@ -207,7 +262,7 @@ export class ReplyWorkerService {
       await replyQueue.rescheduleConversation(
         conversation.id,
         conversation.lease,
-        new Date(now.getTime() + delay),
+        new Date(now.getTime() + (waitMs ?? delay)),
       );
     });
   }
@@ -217,17 +272,23 @@ export class ReplyWorkerService {
     group: GroupMessage[],
     error: unknown,
     now: Date,
+    errorCode: string | null = error instanceof SendFailedError
+      ? error.code
+      : null,
   ) {
     console.error(
       `Reply failed for conversation ${conversation.id}, no more attempts: ${describe(error)}`,
     );
     await this.deps.unitOfWork.run(async ({ replyQueue }) => {
-      await replyQueue.markMessagesFailed(ids(group), now);
+      await replyQueue.markMessagesFailed(ids(group), now, errorCode);
       await replyQueue.releaseConversation(conversation.id, conversation.lease);
     });
   }
 }
 
+const provesNotSent = (error: unknown): error is SendFailedError =>
+  error instanceof SendFailedError &&
+  error.classification.action !== "reconcile";
 const ids = (group: GroupMessage[]) => group.map(({ id }) => id);
 const describe = (error: unknown) =>
   error instanceof Error ? error.message : "unknown error";

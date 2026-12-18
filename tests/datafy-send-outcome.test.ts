@@ -3,15 +3,18 @@ import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DatafyProvider } from "../src/whatsapp/datafy.provider";
 import { SendOutcomeUnknownError } from "../src/whatsapp/provider";
+import { SendErrorKind, SendFailedError } from "../src/whatsapp/send-error";
 
 const props = { phoneNumberId: "PNID", token: "t", to: "5599", body: "hi" };
 let mode: "drop" | "empty" | "error" = "drop";
+let reply: { status: number; body: unknown } = { status: 500, body: {} };
 let baseUrl: string;
 
 const server = createServer((request, response) => {
   if (mode === "drop") return request.socket.destroy();
-  response.writeHead(mode === "empty" ? 200 : 500, { "content-type": "application/json" });
-  response.end("{}");
+  const status = mode === "empty" ? 200 : reply.status;
+  response.writeHead(status, { "content-type": "application/json" });
+  response.end(JSON.stringify(mode === "empty" ? {} : reply.body));
 });
 
 beforeAll(async () => {
@@ -33,10 +36,37 @@ describe("DatafyProvider.sendText outcome", () => {
     await expect(send()).rejects.toBeInstanceOf(SendOutcomeUnknownError);
   });
 
-  it("reports a plain error when Datafy refuses the message", async () => {
+  it.each([
+    [500, {}, SendErrorKind.OutcomeUnknown, "500"],
+    [502, "<html>Bad gateway</html>", SendErrorKind.OutcomeUnknown, "502"],
+    [504, {}, SendErrorKind.OutcomeUnknown, "504"],
+    [503, {}, SendErrorKind.Transient, "503"],
+    [500, { error: { code: 131016, message: "(#131016) Service unavailable" } }, SendErrorKind.Transient, "131016"],
+    [400, { error: { code: 131047, message: "(#131047) Re-engagement" } }, SendErrorKind.WindowClosed, "131047"],
+    [401, { statusCode: 401, message: "Token invalido." }, SendErrorKind.ChannelBlocked, "401"],
+    [409, { statusCode: 409, message: "Canal pausado." }, SendErrorKind.ChannelBlocked, "409"],
+    [400, { error: { code: 131026, message: "(#131026) Undeliverable" } }, SendErrorKind.RecipientUnreachable, "131026"],
+  ])("throws a classified error for status %i", async (status, body, kind, code) => {
     mode = "error";
+    reply = { status, body };
     const error = await send().catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(Error);
-    expect(error).not.toBeInstanceOf(SendOutcomeUnknownError);
+    expect(error).toBeInstanceOf(SendFailedError);
+    expect((error as SendFailedError).classification.kind).toBe(kind);
+    expect((error as SendFailedError).code).toBe(code);
+  });
+
+  it("reads the wait time of a Datafy rate limit", async () => {
+    mode = "error";
+    reply = { status: 429, body: { statusCode: 429, message: "Rate limit excedido (60 req/min). Tente novamente em 12s." } };
+    const error = (await send().catch((e: unknown) => e)) as SendFailedError;
+    expect(error.classification).toMatchObject({ kind: SendErrorKind.RateLimited, retryAfterMs: 12_000 });
+  });
+
+  it("refuses a text over 4096 characters without a request", async () => {
+    mode = "drop";
+    const error = await new DatafyProvider({ baseUrl, webhookSecret: "x" })
+      .sendText({ ...props, body: "a".repeat(4097) })
+      .catch((e: unknown) => e);
+    expect((error as SendFailedError).classification.kind).toBe(SendErrorKind.InvalidRequest);
   });
 });

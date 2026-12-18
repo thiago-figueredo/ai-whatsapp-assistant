@@ -6,10 +6,12 @@ import { UnitOfWork } from "../db/repositories/unit-of-work";
 import { contacts, conversations, messages } from "../db/schema";
 import type { Generate } from "../services/ai-assistant-reply.service";
 import { BusinessConfigService } from "../services/business-config.service";
+import { InboundMessageService } from "../services/inbound-message.service";
 import { ReplyWorkerService } from "../services/reply-worker.service";
 import { DatafyProvider } from "../src/whatsapp/datafy.provider";
 import { KEY } from "./channels.utils";
 import { buildNewChannel, createBusiness, createContact, createConversation, createMessage } from "./factories";
+import { buildWhatsappEvent } from "./inbound-message.utils";
 import { SECRET } from "./webhook.utils";
 
 export const NOW = new Date("2026-12-15T12:00:00Z");
@@ -101,3 +103,29 @@ export async function conversationRow(db: Db, id: string) {
 export async function setHumanTakeover(db: Db, contactId: string, at: Date) {
   await db.update(contacts).set({ humanTakeoverAt: at }).where(eq(contacts.id, contactId));
 }
+
+export function crashDuringSend(db: Db, props: { baseUrl: string; generate: Generate }) {
+  const provider = new DatafyProvider({ baseUrl: props.baseUrl, webhookSecret: SECRET });
+  return new Promise<void>((crashed) => {
+    provider.sendText = () => {
+      crashed();
+      return new Promise<never>(() => {});
+    };
+    void buildWorker(db, { ...props, provider }).processDue(NOW);
+  });
+}
+
+export function receiveCustomerMessage(
+  db: Db,
+  { channel, contact }: Awaited<ReturnType<typeof createDueConversation>>,
+  body: string,
+) {
+  const event = buildWhatsappEvent({
+    channelExternalId: channel.externalId,
+    customerId: contact.customerId,
+    body,
+  });
+  return new InboundMessageService(new UnitOfWork(db)).saveEvent(event, NOW);
+}
+
+export const unscheduleAllConversations = (db: Db) => db.update(conversations).set({ processAt: null });

@@ -8,6 +8,7 @@ import {
   metadata,
   SECRET,
   signedRequest,
+  statusEvent,
   textMessage,
   webhook,
 } from "./webhook.utils";
@@ -180,7 +181,7 @@ describe("sendText", () => {
       (reason) => reason,
     );
 
-    expect(error.message).toMatch(/^Datafy send failed: 401/);
+    expect(error.message).toMatch(/^Send failed \(CHANNEL_BLOCKED, 401\)/);
     expect(inspect(error)).not.toContain("sk_channel");
   });
 
@@ -188,5 +189,27 @@ describe("sendText", () => {
     fakeDatafy.responseBody = {};
 
     await expect(send()).rejects.toThrow("Datafy response has no message id");
+  });
+});
+
+describe("parseStatuses", () => {
+  it.each(["sent", "delivered", "read"] as const)("reads a %s status", (status) => {
+    expect(provider.parseStatuses(JSON.stringify(statusEvent(status)))).toEqual([
+      { channelExternalId: "PNID", externalId: "wamid.sent", status, errorCode: null },
+    ]);
+  });
+
+  it("reads the error code of a failed status", () => {
+    expect(provider.parseStatuses(JSON.stringify(statusEvent("failed")))).toEqual([
+      { channelExternalId: "PNID", externalId: "wamid.sent", status: "failed", errorCode: "131047" },
+    ]);
+  });
+
+  it("does not read a status as a message", () => {
+    expect(provider.parseWebhook(JSON.stringify(statusEvent("sent")))).toEqual([]);
+  });
+
+  it("reads no status from a customer message", () => {
+    expect(provider.parseStatuses(JSON.stringify(textMessage))).toEqual([]);
   });
 });
