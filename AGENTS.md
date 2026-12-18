@@ -9,7 +9,8 @@
   - `hotfix/<short-name>` for urgent fixes (branch from `master`, PR into `master`, then merge into `dev`).
 - Steps of the implementation plan (`docs/system-design/implementation-plan.md`) use `feature/step-<n>-<name>`.
 - Steps run in sequence. Each step branches from the previous step until it merges into `dev`. Its PR targets the previous step's branch, then `dev` after that branch merges.
-- Work in a git worktree for each branch: `git worktree add ../worktrees/<name> -b <branch> <base>`. Use an absolute path.
+- For one task, work in the current repo folder: `git switch -c <branch> <base>`. Do not create a worktree.
+- Use git worktrees only for multiple tasks in parallel, one for each branch: `git worktree add ../worktrees/<name> -b <branch> <base>`. Use an absolute path.
 - One PR = one step or one change. Do not merge a PR unless the user approves it.
 
 ## Commits and PRs

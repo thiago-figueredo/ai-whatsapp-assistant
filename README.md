@@ -10,6 +10,8 @@ cp .env.example .env   # then set the real values
 bun run dev
 ```
 
+`bun run dev` starts an ngrok tunnel and then the API. It prints the public webhook URL. Register that URL in the Datafy panel. You need the `ngrok` CLI with an authtoken (`ngrok config add-authtoken <token>`). With `NODE_ENV=production` it does not start ngrok.
+
 ## Tests
 
 ```bash
