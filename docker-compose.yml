@@ -3,15 +3,15 @@ services:
   postgres:
     image: postgres:17
     environment:
-      POSTGRES_USER: app
-      POSTGRES_PASSWORD: app
-      POSTGRES_DB: app
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      POSTGRES_DB: ${POSTGRES_DB:-app}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U app -d app"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U ${POSTGRES_USER:-app} -d ${POSTGRES_DB:-app}"]
       interval: 2s
       timeout: 3s
       retries: 15
@@ -23,7 +23,7 @@ services:
     command: ["bun", "run", "start:api"]
     env_file: .env
     environment:
-      DATABASE_URL: postgres://app:app@postgres:5432/app
+      DATABASE_URL: postgres://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-app}@postgres:5432/${POSTGRES_DB:-app}
     ports:
       - "3000:3000"
     depends_on:
