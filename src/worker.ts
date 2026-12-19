@@ -8,9 +8,11 @@ import { startReplyLoop } from "../services/reply-worker.loop";
 import { ReplyWorkerService } from "../services/reply-worker.service";
 import { DatafyProvider } from "./whatsapp/datafy.provider";
 import { logger } from "../lib/logger";
+import { enableLlmTracing, flushTraces } from "../lib/tracing";
 import { logCrashes } from "../utils/crash-logger.utils";
 
 logCrashes(logger);
+enableLlmTracing();
 
 const worker = new ReplyWorkerService({
   unitOfWork: new UnitOfWork(db),
@@ -33,6 +35,7 @@ logger.info("Reply worker is running");
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, async () => {
     await stop();
+    await flushTraces();
     process.exit(0);
   });
 }

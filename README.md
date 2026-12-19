@@ -38,6 +38,10 @@ The cases and pass levels are in [evals/cases.md](evals/cases.md).
 
 The code is the source of the prompt. After a prompt change, run `bun run prompt:push`. It saves the prompt as a new commit of the private `whatsapp-ai-assistant` prompt in LangSmith, with placeholders in place of the business data. It needs `LANGSMITH_API_KEY`. Each eval run records the same id as `promptVersion` in its metadata. The app does not read the prompt from LangSmith.
 
+## Traces
+
+Set `LANGSMITH_TRACING=true`, `LANGSMITH_API_KEY` and `LANGSMITH_PROJECT` on the worker service. Each reply becomes a `whatsapp-reply` run in LangSmith, with one child run for each model call, the failed ones too. The runs of one conversation form a thread. The traces contain the system prompt and the customer messages.
+
 ## Webhook
 
 `POST /whatsapp/webhook`

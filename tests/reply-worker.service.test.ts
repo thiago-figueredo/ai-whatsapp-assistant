@@ -20,6 +20,7 @@ import { createFakeDatafy } from "./webhook.utils";
 import { createMessage, createWorkflow } from "./factories";
 import { DatafyProvider } from "../src/whatsapp/datafy.provider";
 import { logger } from "../lib/logger";
+import { captureRuns } from "./llm-tracing.utils";
 
 const datafy = createFakeDatafy();
 const gemini = createFakeGemini();
@@ -62,6 +63,16 @@ describe("ReplyWorkerService.processDue", () => {
       expect(rows.find((m) => m.id === id)!.answeredAt).toEqual(NOW);
     }
     expect((await conversationRow(testDb.db, conversation.id)).processAt).toBeNull();
+  });
+
+  it("traces the reply under the conversation", async () => {
+    const runs = captureRuns();
+    const { conversation } = await createDueConversation(testDb.db);
+
+    await worker().processDue(NOW);
+
+    expect(runs()[0]).toMatchObject({ name: "whatsapp-reply", extra: { metadata: { thread_id: conversation.id } } });
+    vi.unstubAllEnvs();
   });
 
   it("gives the model the whole history and the new messages", async () => {
