@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { logger } from "../lib/logger";
 
 export type ConfigResult<T> = { ok: true; value: T } | { ok: false };
 
@@ -10,7 +11,7 @@ export function parseConfig<T extends z.ZodType>(
 ): ConfigResult<z.infer<T>> {
   const result = schema.safeParse(value);
   if (!result.success) {
-    console.error(`Invalid config: ${context}`, result.error.issues);
+    logger.error({ issues: result.error.issues }, `Invalid config: ${context}`);
     return { ok: false };
   }
   return { ok: true, value: result.data };

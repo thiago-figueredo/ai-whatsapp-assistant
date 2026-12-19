@@ -9,6 +9,8 @@ import {
   type LanguageModelUsage,
 } from "ai";
 import type { Generate } from "./ai-assistant-reply.service";
+import { logger } from "../lib/logger";
+import { errorFields } from "../utils/error.utils";
 
 const MAX_RETRIES = 2;
 
@@ -87,9 +89,7 @@ export function withFallback<Schema>(primary: Generate<Schema>, fallback: Genera
     try {
       return await primary(args);
     } catch (error) {
-      console.error(
-        `Model failed, trying the fallback: ${error instanceof Error ? error.message : error}`,
-      );
+      logger.error(errorFields(error), "Model failed, trying the fallback");
       return fallback(args);
     }
   };

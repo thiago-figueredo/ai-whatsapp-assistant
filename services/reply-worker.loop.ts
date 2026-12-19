@@ -1,4 +1,6 @@
 import type { ReplyWorkerService } from "./reply-worker.service";
+import { logger } from "../lib/logger";
+import { errorFields } from "../utils/error.utils";
 
 export function startReplyLoop(worker: ReplyWorkerService, intervalMs = 1000) {
   let stopped = false;
@@ -9,7 +11,7 @@ export function startReplyLoop(worker: ReplyWorkerService, intervalMs = 1000) {
     try {
       await worker.processDue();
     } catch (error) {
-      console.error("Worker tick failed:", error instanceof Error ? error.message : error);
+      logger.error(errorFields(error), "Worker tick failed");
     }
   };
 

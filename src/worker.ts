@@ -7,6 +7,10 @@ import { createAssistantGenerate } from "../services/llm";
 import { startReplyLoop } from "../services/reply-worker.loop";
 import { ReplyWorkerService } from "../services/reply-worker.service";
 import { DatafyProvider } from "./whatsapp/datafy.provider";
+import { logger } from "../lib/logger";
+import { logCrashes } from "../utils/crash-logger.utils";
+
+logCrashes(logger);
 
 const worker = new ReplyWorkerService({
   unitOfWork: new UnitOfWork(db),
@@ -24,7 +28,7 @@ const worker = new ReplyWorkerService({
 });
 
 const stop = startReplyLoop(worker);
-console.log("Reply worker is running");
+logger.info("Reply worker is running");
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, async () => {

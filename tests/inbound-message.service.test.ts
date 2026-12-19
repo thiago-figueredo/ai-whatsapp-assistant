@@ -12,6 +12,7 @@ import {
   conversationOf,
   HOUR_MS,
 } from "./inbound-message.utils";
+import { logger } from "../lib/logger";
 
 let testDb: Awaited<ReturnType<typeof createTestDb>>;
 let service: InboundMessageService;
@@ -271,7 +272,7 @@ describe("InboundMessageService.processEvents", () => {
     const first = buildWhatsappEvent({ channelExternalId: channel.externalId });
     const echo = buildWhatsappEvent({ channelExternalId: channel.externalId, sender: "team" });
     const unknown = buildWhatsappEvent({ channelExternalId: "UNKNOWN" });
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = vi.spyOn(logger, "error").mockImplementation(() => {});
 
     const saved = await service.processEvents([first, first, echo, unknown], NOW);
 

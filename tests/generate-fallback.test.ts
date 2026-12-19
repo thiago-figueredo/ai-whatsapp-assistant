@@ -1,6 +1,7 @@
 import { AI_ASSISTANT_OUTPUT_SCHEMA } from "../schemas/ai-assistant-output.schema";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { withFallback } from "../services/llm";
+import { logger } from "../lib/logger";
 
 const args = {
   system: "s",
@@ -20,7 +21,7 @@ describe("withFallback", () => {
   });
 
   it("calls the fallback once when the default model fails", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(logger, "error").mockImplementation(() => {});
     const primary = vi.fn().mockRejectedValue(new Error("overloaded"));
     const fallback = vi.fn().mockResolvedValue("b");
 
@@ -31,7 +32,7 @@ describe("withFallback", () => {
   });
 
   it("throws the fallback error when both fail, so the retry rules apply", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(logger, "error").mockImplementation(() => {});
     const primary = vi.fn().mockRejectedValue(new Error("first"));
     const fallback = vi.fn().mockRejectedValue(new Error("second"));
 

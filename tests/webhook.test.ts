@@ -4,6 +4,7 @@ import { createTestDb } from "./db.utils";
 import { buildNewChannel, createBusiness } from "./factories";
 import { allConversations, allMessages } from "./inbound-message.utils";
 import { metadata, SECRET, signedRequest, statusEvent, textMessage, webhook, type PostOptions } from "./webhook.utils";
+import { logger } from "../lib/logger";
 
 const ENCRYPTION_KEY = "webhook-test-key-0123456789-abcdefghij";
 
@@ -25,7 +26,7 @@ beforeAll(async () => {
   vi.stubEnv("CREDENTIALS_ENCRYPTION_KEY", ENCRYPTION_KEY);
   vi.stubEnv("DATAFY_BASE_URL", "http://localhost:1/v1");
   vi.stubEnv("PORT", "3000");
-  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(logger, "error").mockImplementation(() => {});
 
   ({ app } = await import("../src/index"));
 });
@@ -112,6 +113,6 @@ describe("POST /whatsapp/webhook", () => {
 
     expect(response.status).toBe(200);
     expect((await allMessages(testDb.db)).filter((m) => m.externalId === "wamid.unknown")).toHaveLength(0);
-    expect(console.error).toHaveBeenCalledWith("No channel for phone number id UNKNOWN");
+    expect(logger.error).toHaveBeenCalledWith("No channel for phone number id UNKNOWN");
   });
 });

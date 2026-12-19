@@ -3,6 +3,7 @@ import { BusinessConfigRepository } from "../db/repositories/business-config.rep
 import { BusinessConfigService } from "../services/business-config.service";
 import { createTestDb } from "./db.utils";
 import { createBusiness, createChannel, createWorkflow } from "./factories";
+import { logger } from "../lib/logger";
 
 let testDb: Awaited<ReturnType<typeof createTestDb>>;
 let service: BusinessConfigService;
@@ -79,7 +80,7 @@ describe("BusinessConfigService.loadForChannel", () => {
   });
 
   it("logs and fails when the business config is invalid", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = vi.spyOn(logger, "error").mockImplementation(() => {});
     const business = await createBusiness(testDb.db, { summary: "" });
     const channel = await createChannel(testDb.db, { businessId: business.id });
 
@@ -88,7 +89,7 @@ describe("BusinessConfigService.loadForChannel", () => {
   });
 
   it("logs and fails when a workflow is invalid", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = vi.spyOn(logger, "error").mockImplementation(() => {});
     const business = await createBusiness(testDb.db);
     const channel = await createChannel(testDb.db, { businessId: business.id });
     await createWorkflow(testDb.db, { businessId: business.id, whenToUse: "" });
@@ -98,7 +99,7 @@ describe("BusinessConfigService.loadForChannel", () => {
   });
 
   it("fails when the channel does not exist", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = vi.spyOn(logger, "error").mockImplementation(() => {});
 
     const result = await service.loadForChannel("00000000-0000-0000-0000-000000000000");
 

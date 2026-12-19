@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildSystemPrompt } from "../prompts/generic-ai-assistant.prompt";
 import { AIAssistantReplyService, type ReplyInput } from "../services/ai-assistant-reply.service";
+import { logger } from "../lib/logger";
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -56,12 +57,12 @@ describe("AIAssistantReplyService", () => {
   });
 
   it("not call the model when the AI assistant config is invalid", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = vi.spyOn(logger, "error").mockImplementation(() => {});
     const generate = vi.fn();
     const bad = { ...base, business: { ...base.business, aiAssistant: { language: "" } } } as unknown as ReplyInput;
     expect(await service.generateReply(bad, generate)).toMatchObject({ ok: false });
     expect(generate).not.toHaveBeenCalled();
-    expect(error).toHaveBeenCalledWith(expect.stringContaining("Sol Clinic"), expect.anything());
+    expect(error).toHaveBeenCalledWith(expect.anything(), expect.stringContaining("Sol Clinic"));
   });
 
   it("remove a repeated intake key and then call the model", async () => {
@@ -92,14 +93,14 @@ describe("AIAssistantReplyService", () => {
   });
 
   it("log and return ok false when the model output is invalid", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = vi.spyOn(logger, "error").mockImplementation(() => {});
     const generate = vi.fn().mockResolvedValue({ ...output, reply: "" });
     expect(await service.generateReply(base, generate)).toMatchObject({ ok: false });
     expect(error).toHaveBeenCalled();
   });
 
   it("return ok false when the model chooses an unknown workflow", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(logger, "error").mockImplementation(() => {});
     const generate = vi.fn().mockResolvedValue({ ...output, workflow: "nope" });
     expect(await service.generateReply(base, generate)).toEqual({
       ok: false,

@@ -2,6 +2,7 @@ import { AI_ASSISTANT_OUTPUT_SCHEMA } from "../schemas/ai-assistant-output.schem
 import { generateText } from "ai";
 import { describe, expect, it, vi } from "vitest";
 import { createAssistantGenerate, createGeminiGenerate } from "../services/llm";
+import { logger } from "../lib/logger";
 
 vi.mock("ai", async (original) => ({
   ...(await original<object>()),
@@ -33,7 +34,7 @@ describe("createGeminiGenerate", () => {
 
 describe("createAssistantGenerate", () => {
   it("call Nemotron first and Gemini when Nemotron fails", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(logger, "error").mockImplementation(() => {});
     vi.mocked(generateText)
       .mockReset()
       .mockRejectedValueOnce(new Error("rate limit"))

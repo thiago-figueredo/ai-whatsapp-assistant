@@ -9,9 +9,11 @@ export function createLoggedApp() {
   const app = new Elysia()
     .use(requestLogger(logger))
     .post("/ok", () => ({ ok: true }))
+    .post("/echo", () => ({ ok: true }), { parse: "text" })
     .post("/denied", ({ status }) => status(401, { error: "no" }))
     .post("/broken", () => {
-      throw new Error("query with secret-param", { cause: new Error("relation does not exist") });
+      const cause = new Error("relation does not exist");
+      throw Object.assign(new Error("query with secret-param", { cause }), { params: ["secret-param"] });
     });
 
   const send = async (path: string, init: RequestInit = { method: "POST" }) => {

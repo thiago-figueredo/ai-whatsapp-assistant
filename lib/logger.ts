@@ -1,8 +1,9 @@
 import pino, { type DestinationStream } from "pino";
 
-export function createLogger(destination?: DestinationStream) {
+export function createLogger(destination?: DestinationStream, level = "info") {
   return pino(
     {
+      level,
       base: undefined,
       messageKey: "message",
       timestamp: pino.stdTimeFunctions.isoTime,
@@ -12,6 +13,6 @@ export function createLogger(destination?: DestinationStream) {
   );
 }
 
-export const logger = createLogger();
+export const logger = createLogger(undefined, process.env.LOG_LEVEL);
 
 export type Logger = ReturnType<typeof createLogger>;

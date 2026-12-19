@@ -37,7 +37,7 @@ export interface WhatsappProvider {
 }
 
 export class InvalidWebhookError extends Error {
-  constructor() {
+  constructor(readonly reason: string) {
     super("Invalid webhook body");
   }
 }

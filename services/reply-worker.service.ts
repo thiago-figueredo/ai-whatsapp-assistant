@@ -10,6 +10,8 @@ import {
   type Generate,
 } from "./ai-assistant-reply.service";
 import type { BusinessConfigService } from "./business-config.service";
+import { logger } from "../lib/logger";
+import { errorFields } from "../utils/error.utils";
 
 const LEASE_MS = 5 * 60 * 1000;
 const CLAIM_LIMIT = 10;
@@ -83,7 +85,7 @@ export class ReplyWorkerService {
     );
     if (pending.length === 0) return;
 
-    console.error(
+    logger.error(
       `Conversation ${id} has a reply with unknown send outcome. Check it by hand.`,
     );
     await this.deps.unitOfWork.run(({ outbox }) =>
@@ -164,7 +166,7 @@ export class ReplyWorkerService {
     pendingId: string,
     reason: string,
   ) {
-    console.error(`No resend for conversation ${conversation.id}. ${reason}`);
+    logger.error(`No resend for conversation ${conversation.id}. ${reason}`);
     await this.deps.unitOfWork.run(async ({ outbox, replyQueue }) => {
       await outbox.markUnconfirmed([pendingId]);
       await replyQueue.releaseConversation(conversation.id, conversation.lease);
@@ -181,7 +183,7 @@ export class ReplyWorkerService {
     if (action === "fail")
       return this.giveUp(conversation, group, error, now, error.code);
     if (action === "hold") {
-      console.error(
+      logger.error(
         `Channel of conversation ${conversation.id} cannot send (${kind}, ${error.code}): ${describe(error)}`,
       );
       return this.deps.unitOfWork.run(({ replyQueue }) =>
@@ -255,7 +257,7 @@ export class ReplyWorkerService {
     if (delay === undefined)
       return this.giveUp(conversation, group, error, now);
 
-    console.error(
+    logger.error(
       `Reply attempt ${attempts} failed for conversation ${conversation.id}: ${describe(error)}`,
     );
     await this.deps.unitOfWork.run(async ({ replyQueue }) => {
@@ -277,7 +279,7 @@ export class ReplyWorkerService {
       ? error.code
       : null,
   ) {
-    console.error(
+    logger.error(
       `Reply failed for conversation ${conversation.id}, no more attempts: ${describe(error)}`,
     );
     await this.deps.unitOfWork.run(async ({ replyQueue }) => {
@@ -292,4 +294,4 @@ const provesNotSent = (error: unknown): error is SendFailedError =>
   error.classification.action !== "reconcile";
 const ids = (group: GroupMessage[]) => group.map(({ id }) => id);
 const describe = (error: unknown) =>
-  error instanceof Error ? error.message : "unknown error";
+  errorFields(error).errorMessage;

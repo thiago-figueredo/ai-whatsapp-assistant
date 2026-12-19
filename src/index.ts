@@ -6,6 +6,7 @@ import { UnitOfWork } from "../db/repositories/unit-of-work";
 import { InboundMessageService } from "../services/inbound-message.service";
 import { MessageStatusService } from "../services/message-status.service";
 import { WebhookService } from "../services/webhook.service";
+import { logCrashes } from "../utils/crash-logger.utils";
 import { requestLogger } from "../utils/request-logger.utils";
 import { DatafyProvider } from "./whatsapp/datafy.provider";
 import { InvalidWebhookError } from "./whatsapp/provider";
@@ -34,7 +35,7 @@ export const app = new Elysia().use(requestLogger(logger)).post(
       statuses = provider.parseStatuses(rawBody);
     } catch (error) {
       if (!(error instanceof InvalidWebhookError)) throw error;
-      return status(400, { error: "Invalid webhook body" });
+      return status(400, { error: "Invalid webhook body", reason: error.reason });
     }
 
     const received = await webhooks.process({ events, statuses });
@@ -45,6 +46,7 @@ export const app = new Elysia().use(requestLogger(logger)).post(
 );
 
 if (import.meta.main) {
+  logCrashes(logger);
   app.listen(env.PORT);
   logger.info(`🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`);
 }

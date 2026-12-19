@@ -1,5 +1,6 @@
 import type { UnitOfWork } from "../db/repositories/unit-of-work";
 import type { WhatsappEvent } from "../src/whatsapp/provider";
+import { logger } from "../lib/logger";
 
 const PROVIDER = "datafy";
 const CONVERSATION_IDLE_LIMIT_MS = 24 * 60 * 60 * 1000;
@@ -16,7 +17,7 @@ export class InboundMessageService {
       const result = await this.saveEvent(event, now);
       if (result === "saved") saved++;
       if (result === "unknown_channel") {
-        console.error(`No channel for phone number id ${event.channelExternalId}`);
+        logger.error(`No channel for phone number id ${event.channelExternalId}`);
       }
     }
     return saved;

@@ -15,6 +15,7 @@ import {
 } from "../prompts/generic-ai-assistant.prompt";
 import { parseConfig } from "../utils/config.utils";
 import { z } from "zod";
+import { logger } from "../lib/logger";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
 
@@ -65,7 +66,7 @@ export class AIAssistantReplyService {
 
     if (!output.success) {
       const reason = z.prettifyError(output.error);
-      console.error(
+      logger.error(
         `Invalid model output for ${input.business.name}: ${reason}`,
       );
       return { ok: false, reason };
