@@ -6,10 +6,13 @@ const PROVIDER = "datafy";
 const CONVERSATION_IDLE_LIMIT_MS = 24 * 60 * 60 * 1000;
 const REPLY_DELAY_MS = 10_000;
 
-export type SaveResult = "saved" | "duplicate" | "unknown_channel";
+export type SaveResult = "saved" | "duplicate" | "unknown_channel" | "not_allowed";
 
 export class InboundMessageService {
-  constructor(private readonly unitOfWork: UnitOfWork) {}
+  constructor(
+    private readonly unitOfWork: UnitOfWork,
+    private readonly allowedPhones: string[] = [],
+  ) {}
 
   async processEvents(events: WhatsappEvent[], now = new Date()) {
     let saved = 0;
@@ -25,6 +28,8 @@ export class InboundMessageService {
 
   saveEvent(event: WhatsappEvent, now = new Date()): Promise<SaveResult> {
     const isTeam = event.sender === "team";
+    const customerPhone = isTeam ? event.toPhone : event.fromPhone;
+    if (!this.isAllowed(customerPhone)) return Promise.resolve("not_allowed");
 
     return this.unitOfWork.run(async ({ channels, contacts, conversations, messages }) => {
       const channelId = await channels.findId({
@@ -34,7 +39,7 @@ export class InboundMessageService {
       if (!channelId) return "unknown_channel";
 
       const key = { channelId, customerId: event.customerId };
-      await contacts.createIfMissing({ ...key, phone: isTeam ? event.toPhone : event.fromPhone });
+      await contacts.createIfMissing({ ...key, phone: customerPhone });
       // The row lock makes two messages of one customer run one after the other.
       const contact = await contacts.findForUpdate(key);
 
@@ -66,5 +71,9 @@ export class InboundMessageService {
       });
       return "saved";
     });
+  }
+
+  private isAllowed(phone: string | null) {
+    return this.allowedPhones.length === 0 || (phone !== null && this.allowedPhones.includes(phone));
   }
 }

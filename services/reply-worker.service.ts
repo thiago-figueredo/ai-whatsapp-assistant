@@ -155,7 +155,10 @@ export class ReplyWorkerService {
     try {
       await unitOfWork.run(async ({ outbox, replyQueue }) => {
         await outbox.markSent(pending.id, externalId);
-        await replyQueue.releaseConversation(conversation.id, conversation.lease);
+        await replyQueue.releaseConversation(
+          conversation.id,
+          conversation.lease,
+        );
       });
     } catch (error) {
       const reason = `Message ${externalId} was sent but not saved: ${describe(error)}`;
@@ -295,5 +298,4 @@ const provesNotSent = (error: unknown): error is SendFailedError =>
   error instanceof SendFailedError &&
   error.classification.action !== "reconcile";
 const ids = (group: GroupMessage[]) => group.map(({ id }) => id);
-const describe = (error: unknown) =>
-  errorFields(error).errorMessage;
+const describe = (error: unknown) => errorFields(error).errorMessage;

@@ -1,0 +1,81 @@
+%% Source: db/schema and db/migrations. Update this file when the schema changes.
+erDiagram
+    businesses ||--o{ channels : has
+    businesses ||--o{ workflows : has
+    channels ||--o{ contacts : has
+    contacts ||--o{ conversations : has
+    workflows |o--o{ conversations : guides
+    conversations ||--o{ messages : contains
+
+    businesses {
+        uuid id PK
+        text name
+        text email
+        text summary
+        text_array services
+        jsonb ai_assistant
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    channels {
+        uuid id PK
+        uuid business_id FK
+        text provider UK "unique with external_id"
+        text external_id UK "unique with provider"
+        text phone_number
+        bytea provider_token "encrypted with pgcrypto"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    workflows {
+        uuid id PK
+        uuid business_id FK, UK "unique with slug"
+        text slug UK "unique with business_id"
+        text when_to_use
+        jsonb intake_fields "default []"
+        text completion_message
+        text welcome_message "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    contacts {
+        uuid id PK
+        uuid channel_id FK, UK "unique with customer_id"
+        text customer_id UK "unique with channel_id"
+        text name "nullable"
+        text phone "nullable"
+        timestamptz human_takeover_at "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    conversations {
+        uuid id PK
+        uuid contact_id FK
+        uuid workflow_id FK "nullable"
+        jsonb collected_data "default {}"
+        timestamptz process_at "nullable, partial index"
+        timestamptz last_message_at
+        timestamptz created_at
+        timestamptz updated_at
+    }
+
+    messages {
+        uuid id PK
+        uuid conversation_id FK, UK "unique with external_id"
+        text external_id UK "nullable"
+        message_sender sender "customer, bot, team"
+        text from_phone "nullable"
+        text to_phone "nullable"
+        text body
+        message_status status "nullable: pending, sent, delivered, read, failed, unconfirmed"
+        text error_code "nullable"
+        int attempts "default 0"
+        timestamptz answered_at "nullable"
+        timestamptz failed_at "nullable"
+        timestamptz created_at
+        timestamptz updated_at
+    }

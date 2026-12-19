@@ -42,6 +42,14 @@ The code is the source of the prompt. After a prompt change, run `bun run prompt
 
 Set `LANGSMITH_TRACING=true`, `LANGSMITH_API_KEY` and `LANGSMITH_PROJECT` on the worker service. Each reply becomes a `whatsapp-reply` run in LangSmith, with one child run for each model call, the failed ones too. The runs of one conversation form a thread. The traces contain the system prompt and the customer messages.
 
+## Allowed phones
+
+Set `ALLOWED_PHONES` on the API service to answer only some phones. Separate the numbers with commas and include the country code. Empty or not set means that the assistant answers everyone.
+
+The API saves nothing for other phones: no contact, no conversation and no message. It still returns `200`, so Datafy does not send the message again.
+
+Write each number as WhatsApp sends it. Some Brazilian numbers arrive without the ninth digit, so check `contacts.phone` in the database.
+
 ## Webhook
 
 `POST /whatsapp/webhook`

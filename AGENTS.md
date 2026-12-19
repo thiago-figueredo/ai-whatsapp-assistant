@@ -36,6 +36,7 @@
 - Every table has `created_at` and `updated_at` (`timestamptz`, not null, default `now()`). Use the helpers in `db/schema/columns.ts`.
 - A trigger keeps `updated_at` current. Put the `CREATE TRIGGER <table>_set_updated_at ... EXECUTE FUNCTION set_updated_at()` statement in the migration of the table.
 - Never edit a migration that was merged. Add a new one.
+- Always update `db/erd.mermaid` in the same change when you change the database (a table, column, type, enum, key, index or relation).
 
 ## Layers
 - Controller (`src/index.ts`): parse and validate the request, call one service, build the response. No business logic. No counting or looping over events.
