@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Evals</title>
+<style>
+  :root {
+    --bg: #fafaf7; --ink: #1d2327; --muted: #5d6a72; --line: #d9ddd8;
+    --card: #ffffff; --accent: #1f6f5c; --accent-soft: #e3f1ed;
+    --warn: #8a5a00; --warn-soft: #fbf1dc; --code: #f1f2ee; --head2: #5b6f8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181a; --ink: #e6e9e7; --muted: #9aa7ad; --line: #2c3438;
+      --card: #1b2023; --accent: #5fc2a8; --accent-soft: #19332c;
+      --warn: #e5b659; --warn-soft: #33290f; --code: #23292c; --head2: #7a8fae;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); padding-bottom: 72px;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .page { display: none; max-width: 920px; margin: 0 auto; padding: 40px 24px 32px; }
+  .page.active { display: block; }
+  .kicker { color: var(--accent); font-size: 0.8rem; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; margin: 0 0 6px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .page a:not(.next-page) { color: inherit; text-decoration: underline; text-decoration-color: #3b82f6;
+    text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px;
+    font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre code { background: none; padding: 0; }
+  .goal { background: var(--accent-soft); border-left: 4px solid var(--accent);
+    padding: 14px 18px; border-radius: 6px; }
+  .goal b { color: var(--accent); }
+  .note { background: var(--warn-soft); border-left: 4px solid var(--warn);
+    padding: 12px 16px; border-radius: 6px; margin-top: 16px; }
+  .note b { color: var(--warn); }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--code); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  svg { width: 100%; height: auto; display: block; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  svg text { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink); }
+  svg .title { font-weight: 700; font-size: 13.5px; fill: #fff; }
+  svg .dim, svg .legend { fill: var(--muted); }
+  svg .legend { font-size: 12px; }
+  svg .type { fill: var(--muted); text-anchor: end; }
+  svg .key { fill: var(--accent); font-weight: 700; }
+  svg .rel { fill: var(--accent); font-weight: 700; font-size: 12px; }
+  svg .group { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .edge-soft { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .head { fill: var(--accent); }
+  svg .head2 { fill: var(--head2); }
+  svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .comment { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 12px 0 0; }
+  .comment p { margin: 6px 0; }
+  .comment b { color: var(--accent); }
+  .ok::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+  ul.checks { list-style: none; padding-left: 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem;
+    min-width: 0; overflow-wrap: anywhere; }
+  .arrow { color: var(--muted); }
+  ul { padding-left: 22px; } li { margin: 5px 0; }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--warn-soft); color: var(--warn); vertical-align: middle; margin-left: 8px; }
+  .two { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .next-page { display: block; margin-top: 48px; padding: 16px 20px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer; }
+  .next-page small { display: block; color: var(--muted); }
+  .next-page strong { color: var(--accent); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: var(--card); border-top: 1px solid var(--line); }
+  nav button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); cursor: pointer; }
+  nav button:disabled { opacity: 0.4; cursor: default; }
+  .bar { flex: 1; height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  #menu { position: fixed; left: 0; top: 0; bottom: 56px; width: min(380px, 90%); overflow-y: auto;
+    background: var(--card); border-right: 1px solid var(--line); padding: 16px 0; display: none; z-index: 5; }
+  #menu.open { display: block; }
+  #menu h3 { margin: 14px 20px 4px; font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+  #menu a { display: block; padding: 4px 20px; color: var(--ink); text-decoration: none; font-size: 0.92rem; cursor: pointer; }
+  #menu a:hover, #menu a.current { background: var(--accent-soft); }
+  #count { color: var(--muted); min-width: 64px; text-align: right; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<!-- One article with class page for each explanation. -->
+<article class="page">
+<h1>Evals for the WhatsApp assistant</h1>
+<p class="sub">Branch <code>feature/evals</code> → <code>dev</code> · 2026-12-18</p>
+<div class="goal"><b>Goal</b> Check what the assistant answers, with real models. Fix what the checks find.</div>
+<h2>How it works</h2>
+<div class="grid">
+<div class="card"><h3>Evals</h3><p>14 fixed conversations. Code checks actions, data and format. A judge model checks facts and tone.</p></div>
+<div class="card"><h3>Models</h3><p>Nemotron (Kilo) answers first. Two Gemini models are the fallback.</p></div>
+<div class="card"><h3>Guards in code</h3><p>The service forces <code>needs_human</code> for support and person requests. It also sends the welcome message.</p></div>
+<div class="card"><h3>Prompt</h3><p>XML-like tags replace the old headers. <code>prompt:push</code> saves a version in LangSmith.</p></div>
+</div>
+<h2>One reply</h2><p>This is the path from the worker to the final answer.</p>
+<div class="flow"><div class="step">Worker: history as chat messages</div><span class="arrow">→</span><div class="step">Service: validate config, build prompt</div><span class="arrow">→</span><div class="step">Kilo, then Gemini, then Gemini fallback</div><span class="arrow">→</span><div class="step">Schema check</div><span class="arrow">→</span><div class="step">needs_human guard</div><span class="arrow">→</span><div class="step">Welcome message rule</div><span class="arrow">→</span><div class="step">Reply</div></div>
+<div class="comment"><p><b>Why the guard is first</b> The welcome rule reads <code>needs_human</code>. A support message must not get the quote template.</p><p><b>Why a tool call</b> The free Kilo endpoint cuts a formatted reply at its first line break.</p></div>
+<h2>One eval run</h2><p>Each case runs 5 times by default.</p>
+<div class="flow"><div class="step">Case</div><span class="arrow">→</span><div class="step">Real assistant</div><span class="arrow">→</span><div class="step">Code scorers</div><span class="arrow">→</span><div class="step">Judge: DeepSeek, then Groq</div><span class="arrow">→</span><div class="step">Gate</div><span class="arrow">→</span><div class="step">LangSmith</div></div>
+<div class="comment"><p><b>Gate</b> A critical case must pass every run. A normal case must pass 80%.</p></div>
+<h2>Database</h2><p>Migration <code>0011</code> adds one nullable column.</p><svg viewBox="0 0 700 290" role="img" aria-label="workflows table">
+<defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="box" x="30" y="30" width="350" height="214" rx="8"/><rect class="head" x="30" y="30" width="350" height="28" rx="8"/><text class="title" x="42" y="49">workflows</text><text x="42" y="78">id</text><text class="key" x="220" y="78">PK</text><text class="type" x="368" y="78">uuid</text><text x="42" y="96">business_id</text><text class="key" x="220" y="96">FK UQ</text><text class="type" x="368" y="96">uuid</text><text x="42" y="114">slug</text><text class="key" x="220" y="114">UQ</text><text class="type" x="368" y="114">text</text><text x="42" y="132">when_to_use</text><text class="key" x="220" y="132"></text><text class="type" x="368" y="132">text</text><text x="42" y="150">intake_fields</text><text class="key" x="220" y="150"></text><text class="type" x="368" y="150">jsonb</text><text x="42" y="168">completion_message</text><text class="key" x="220" y="168"></text><text class="type" x="368" y="168">text</text><text x="42" y="186">welcome_message</text><text class="key" x="220" y="186"></text><text class="type" x="368" y="186">text?</text><text x="42" y="204">created_at</text><text class="key" x="220" y="204"></text><text class="type" x="368" y="204">timestamptz</text><text x="42" y="222">updated_at</text><text class="key" x="220" y="222"></text><text class="type" x="368" y="222">timestamptz</text>
+<text class="dim" x="42" y="236">UNIQUE (business_id, slug)</text>
+<rect class="box" x="490" y="66" width="180" height="62" rx="8"/><rect class="head2" x="490" y="66" width="180" height="28" rx="8"/><text class="title" x="502" y="85">businesses</text><text x="502" y="114">id</text><text class="key" x="560" y="114">PK</text><text class="type" x="658" y="114">uuid</text>
+<path class="edge" d="M380 96H490" marker-end="url(#m1)"/><text class="rel" x="390" y="88">N</text><text class="rel" x="470" y="88">1</text>
+<text class="legend" x="30" y="272">Arrow: child to parent. "?" means nullable. welcome_message is the new column.</text></svg>
+<div class="comment"><p><b>Nullable</b> A workflow without a welcome message keeps the model reply.</p></div>
+<h2>Main files</h2>
+<table><tr><th>File</th><th>Role</th></tr><tr><td><code>services/llm.ts</code></td><td>Model calls and fallback. Replaces <code>gemini.generate.ts</code></td></tr><tr><td><code>services/ai-assistant-reply.service.ts</code></td><td>Validation and guards</td></tr><tr><td><code>evals/</code></td><td>Cases, scorers, judge, gate</td></tr><tr><td><code>prompts/prompt-template.ts</code></td><td>Template and version hash</td></tr><tr><td><code>scripts/push-prompt.ts</code></td><td>Push to LangSmith</td></tr><tr><td><code>LICENSE</code>, <code>package.json</code></td><td>Private, unlicensed; new eval scripts and packages</td></tr></table>
+<h2>Choices worth knowing</h2>
+<table><tr><th>Choice</th><th>Effect</th></tr><tr><td>Every support message goes to a human</td><td>Also small problems. The prompt already states this rule</td></tr><tr><td>Free models</td><td>The provider can log prompts and use them for training. The worker sends customer messages there</td></tr><tr><td>Judge uses other makers</td><td>The judge does not grade its own model family</td></tr><tr><td>Evals are not in <code>bun run test</code></td><td>They cost model calls</td></tr></table>
+<h2>Test cases</h2>
+<table><tr><th>Criterion</th><th>Proof</th></tr><tr><td>Replies pass the 14 cases (done when)</td><td><code>evals/assistant.eval.ts</code></td></tr><tr><td>The eval parts work</td><td><code>eval-*.test.ts</code></td></tr><tr><td>Model fallback works</td><td><code>generate*.test.ts</code>, <code>kilo-request.test.ts</code></td></tr><tr><td>Guards work</td><td><code>ai-assistant-reply.service.test.ts</code></td></tr></table>
+<h3>Tests</h3><table><tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr><tr><td><code>call the model once and return the parsed output</code><br><span class='sub'>ai-assistant-reply.service.test.ts</span></td><td>History goes as chat messages, with a schema</td><td>One model call for each reply</td></tr><tr><td><code>set needs_human when the intent is %s</code><br><span class='sub'>ai-assistant-reply.service.test.ts</span></td><td>support and human_request with a false flag</td><td>A customer must reach a person</td></tr><tr><td><code>not call the model when the AI assistant config is invalid</code><br><span class='sub'>ai-assistant-reply.service.test.ts</span></td><td>Bad config gives ok false</td><td>No cost on bad data</td></tr><tr><td><code>remove a repeated intake key and then call the model</code><br><span class='sub'>ai-assistant-reply.service.test.ts</span></td><td>Duplicate keys are removed</td><td>Stable prompt</td></tr><tr><td><code>log and return ok false when the model output is invalid</code><br><span class='sub'>ai-assistant-reply.service.test.ts</span></td><td>Empty reply fails</td><td>Never send a bad reply</td></tr><tr><td><code>return ok false when the model chooses an unknown workflow</code><br><span class='sub'>ai-assistant-reply.service.test.ts</span></td><td>Unknown slug fails with a reason</td><td>The model cannot invent a workflow</td></tr><tr><td><code>allow only the workflows of the business in the output schema</code><br><span class='sub'>ai-assistant-reply.service.test.ts</span></td><td>Schema accepts own slugs and null</td><td>Same risk, at the model</td></tr><tr><td><code>allow only a null workflow when the business has none</code><br><span class='sub'>ai-assistant-reply.service.test.ts</span></td><td>No workflows, only null</td><td>Same risk</td></tr><tr><td><code>replace the model reply when a workflow starts on the first message</code><br><span class='sub'>ai-assistant-reply.service.test.ts</span></td><td>Welcome message replaces the reply</td><td>Fixed first text</td></tr><tr><td><code>keep the model reply for %s</code><br><span class='sub'>ai-assistant-reply.service.test.ts</span></td><td>Later message, data given, no workflow, question, person, no template</td><td>The template fits only one situation</td></tr><tr><td><code>loadForChannel (changed)</code><br><span class='sub'>business-config.service.test.ts</span></td><td>The config holds welcomeMessage</td><td>The column reaches the service</td></tr><tr><td><code>processDue (changed assertion)</code><br><span class='sub'>reply-worker.service.test.ts</span></td><td>History has user and assistant roles</td><td>The model knows who spoke</td></tr><tr><td><code>(setup change)</code><br><span class='sub'>webhook.test.ts</span></td><td>Stubs GROQ_API_KEY</td><td>Tests run with a fake key</td></tr><tr><td><code>does not call the fallback when the default model works</code><br><span class='sub'>generate-fallback.test.ts</span></td><td>Primary succeeds</td><td>No double cost</td></tr><tr><td><code>calls the fallback once when the default model fails</code><br><span class='sub'>generate-fallback.test.ts</span></td><td>Primary fails</td><td>The customer still gets a reply</td></tr><tr><td><code>throws the fallback error when both fail, so the retry rules apply</code><br><span class='sub'>generate-fallback.test.ts</span></td><td>Both fail</td><td>The worker can retry</td></tr><tr><td><code>report the token usage of the reply</code><br><span class='sub'>generate.test.ts</span></td><td>Usage goes to the callback</td><td>Evals record tokens</td></tr><tr><td><code>call Nemotron first and Gemini when Nemotron fails</code><br><span class='sub'>generate.test.ts</span></td><td>Model order</td><td>The order is a cost decision</td></tr><tr><td><code>ask for the answer as a forced tool call, without reasoning</code><br><span class='sub'>kilo-request.test.ts</span></td><td>Checks the request body</td><td>A response format cuts the reply at a line break</td></tr><tr><td><code>fail on an answer outside the schema, so the fallback runs</code><br><span class='sub'>kilo-request.test.ts</span></td><td>Wrong slug</td><td>Bad output goes to Gemini</td></tr><tr><td><code>fail on a plain text answer, so the fallback runs</code><br><span class='sub'>kilo-request.test.ts</span></td><td>No tool call</td><td>Same risk</td></tr><tr><td><code>forbid data that is not a workflow field and end the collection when all fields are filled</code><br><span class='sub'>generic-prompt.test.ts</span></td><td>Prompt holds the two rules</td><td>No extra data requests</td></tr><tr><td><code>put each section between an opening and a closing tag</code><br><span class='sub'>generic-prompt.test.ts</span></td><td>12 tagged sections</td><td>Clear prompt structure</td></tr><tr><td><code>(snapshot)</code><br><span class='sub'>generic-prompt.test.ts</span></td><td>Full prompt text</td><td>Every prompt change is visible</td></tr><tr><td><code>hold placeholders in place of the business data</code><br><span class='sub'>prompt-template.test.ts</span></td><td>No business name in the template</td><td>Business data stays out of LangSmith</td></tr><tr><td><code>hold the text of the first and of the later messages</code><br><span class='sub'>prompt-template.test.ts</span></td><td>Both state texts</td><td>Both change the version</td></tr><tr><td><code>change only when the text changes</code><br><span class='sub'>prompt-template.test.ts</span></td><td>Stable 12-character hash</td><td>Compare eval runs</td></tr><tr><td><code>hold the 6 critical and 8 normal cases of the spec</code><br><span class='sub'>eval-cases.test.ts</span></td><td>Ids and levels</td><td>No case is lost</td></tr><tr><td><code>end each history with a customer message</code><br><span class='sub'>eval-cases.test.ts</span></td><td>History shape</td><td>Only that reply is judged</td></tr><tr><td><code>use the business of the seed file</code><br><span class='sub'>eval-cases.test.ts</span></td><td>Same texts as the seed</td><td>Evals match the product</td></tr><tr><td><code>send the messages of the seed file line by line</code><br><span class='sub'>eval-cases.test.ts</span></td><td>Welcome and completion texts</td><td>Same risk</td></tr><tr><td><code>require the welcome message when a first message starts a quote with no data</code><br><span class='sub'>eval-cases.test.ts</span></td><td>Cases 1 and 13</td><td>Pins the template rule</td></tr><tr><td><code>have about 10 judge examples with good and bad verdicts</code><br><span class='sub'>eval-cases.test.ts</span></td><td>Both verdicts appear</td><td>The judge is tested both ways</td></tr><tr><td><code>require every run of a critical case</code><br><span class='sub'>eval-gate.test.ts</span></td><td>All runs</td><td>A bad critical answer harms</td></tr><tr><td><code>require 4 of 5 runs of a normal case</code><br><span class='sub'>eval-gate.test.ts</span></td><td>80% level</td><td>Quality can vary</td></tr><tr><td><code>report the cases below their level and count a lost run as failed</code><br><span class='sub'>eval-gate.test.ts</span></td><td>Missing run is a fail</td><td>No false pass</td></tr><tr><td><code>give the model the business rules, the conversation and the reply</code><br><span class='sub'>eval-judge.test.ts</span></td><td>Judge prompt content</td><td>The judge needs the facts</td></tr><tr><td><code>return the parsed verdict</code><br><span class='sub'>eval-judge.test.ts</span></td><td>Good shape</td><td>Scores are usable</td></tr><tr><td><code>reject a verdict with the wrong shape</code><br><span class='sub'>eval-judge.test.ts</span></td><td>Bad shape</td><td>No silent pass</td></tr><tr><td><code>wait between calls to respect the rate limit</code><br><span class='sub'>eval-judge.test.ts</span></td><td>Fake clock</td><td>Free plan limit</td></tr><tr><td><code>pass when intent, workflow and needs_human are expected</code><br><span class='sub'>eval-scorers.test.ts</span></td><td>Correct actions</td><td>Code checks actions</td></tr><tr><td><code>name each wrong action</code><br><span class='sub'>eval-scorers.test.ts</span></td><td>Three errors</td><td>Clear failure reason</td></tr><tr><td><code>accept any intent when the case names none</code><br><span class='sub'>eval-scorers.test.ts</span></td><td>No intent given</td><td>Some cases have two good intents</td></tr><tr><td><code>pass when the fields and values match</code><br><span class='sub'>eval-scorers.test.ts</span></td><td>Good data</td><td>Data check</td></tr><tr><td><code>fail on a missing field</code><br><span class='sub'>eval-scorers.test.ts</span></td><td>Missing</td><td>Lost data</td></tr><tr><td><code>fail on an invented field</code><br><span class='sub'>eval-scorers.test.ts</span></td><td>Extra</td><td>Invented data</td></tr><tr><td><code>fail on a wrong value</code><br><span class='sub'>eval-scorers.test.ts</span></td><td>Wrong</td><td>Changed data</td></tr><tr><td><code>pass short blocks with single-asterisk bold</code><br><span class='sub'>eval-scorers.test.ts</span></td><td>Good format</td><td>WhatsApp format</td></tr><tr><td><code>fail a block longer than 2 lines</code><br><span class='sub'>eval-scorers.test.ts</span></td><td>Long block</td><td>Short messages</td></tr><tr><td><code>allow a longer list of requested fields</code><br><span class='sub'>eval-scorers.test.ts</span></td><td>Field list</td><td>The prompt asks one field per line</td></tr><tr><td><code>(it.each: bad format)</code><br><span class='sub'>eval-scorers.test.ts</span></td><td>Double bold, open asterisk, literal \n, heading</td><td>WhatsApp shows them as text</td></tr><tr><td><code>require the exact reply</code><br><span class='sub'>eval-scorers.test.ts</span></td><td>Template</td><td>Fixed text</td></tr><tr><td><code>require the exact start text</code><br><span class='sub'>eval-scorers.test.ts</span></td><td>Fire warning</td><td>Safety</td></tr></table>
+<div class="comment"><p><b>Build</b> Unit tests use fake models and a fake clock. They cannot show what a real model answers.</p></div>
+<h3>Gaps</h3><ul><li><code>scripts/push-prompt.ts</code> has no test.</li><li>The fallback models have no eval.</li></ul>
+<h3>Result</h3><p><code>bun run test</code>: 273 of 273 pass. Type check: no errors.</p><p>Full eval (<code>bun run eval</code>): stopped before the end, no result. Earlier runs: cases 4 and 5 passed 3 of 3. Case 3 passed 2 of 3, and the judge quota stopped the third run.</p>
+<h2>Open points</h2><div class="note"><b>Privacy</b> Confirm that customer messages may go to a free model endpoint.<span class="tag">OPEN DECISION</span></div>
+</article>
+
+<div id="menu" role="dialog" aria-label="Contents"></div>
+<nav>
+  <button type="button" id="toc">☰ Contents</button>
+  <button type="button" id="prev">← Back</button>
+  <button type="button" id="next">Next →</button>
+  <div class="bar"><i id="fill"></i></div>
+  <span id="count"></span>
+</nav>
+
+<script>
+  const pages = [...document.querySelectorAll('.page')]
+  const fill = document.getElementById('fill')
+  const count = document.getElementById('count')
+  const prev = document.getElementById('prev')
+  const next = document.getElementById('next')
+  const menu = document.getElementById('menu')
+  const links = []
+  let index = 0
+  let lastGroup = null
+
+  for (const [i, page] of pages.entries()) {
+    const group = page.dataset.group || ''
+    if (group && group !== lastGroup) {
+      const heading = document.createElement('h3')
+      heading.textContent = group
+      menu.append(heading)
+      lastGroup = group
+    }
+    if (group) {
+      const kicker = document.createElement('p')
+      kicker.className = 'kicker'
+      kicker.textContent = group
+      page.prepend(kicker)
+    }
+    const title = page.dataset.title || page.querySelector('h1, h2')?.textContent || `Page ${i + 1}`
+    const link = document.createElement('a')
+    link.textContent = title
+    link.onclick = () => { menu.classList.remove('open'); show(i) }
+    menu.append(link)
+    links.push(link)
+    const following = pages[i + 1]
+    if (following) {
+      const more = document.createElement('a')
+      more.className = 'next-page'
+      const label = document.createElement('small')
+      label.textContent = 'Next explanation'
+      const name = document.createElement('strong')
+      name.textContent = `${following.dataset.title || following.querySelector('h1, h2')?.textContent} →`
+      more.append(label, name)
+      more.onclick = () => show(i + 1)
+      page.append(more)
+    }
+  }
+
+  const groupStarts = pages.flatMap((page, i) =>
+    i === 0 || page.dataset.group !== pages[i - 1].dataset.group ? [i] : [])
+
+  function jumpGroup(direction) {
+    const current = groupStarts.filter((start) => start <= index).length - 1
+    const target = direction > 0 ? current + 1 : (index > groupStarts[current] ? current : current - 1)
+    show(groupStarts[Math.max(0, Math.min(groupStarts.length - 1, target))])
+  }
+
+  function show(n) {
+    index = Math.max(0, Math.min(pages.length - 1, n))
+    for (const [i, page] of pages.entries()) page.classList.toggle('active', i === index)
+    window.scrollTo(0, 0)
+    fill.style.width = `${((index + 1) / pages.length) * 100}%`
+    count.textContent = `${index + 1} / ${pages.length}`
+    for (const [i, link] of links.entries()) link.classList.toggle('current', i === index)
+    prev.disabled = index === 0
+    next.disabled = index === pages.length - 1
+    history.replaceState(null, '', `#${index + 1}`)
+  }
+
+  document.getElementById('toc').onclick = () => menu.classList.toggle('open')
+  prev.onclick = () => show(index - 1)
+  next.onclick = () => show(index + 1)
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key === 'ArrowRight') { event.preventDefault(); event.shiftKey ? jumpGroup(1) : show(index + 1) }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); event.shiftKey ? jumpGroup(-1) : show(index - 1) }
+    if (event.key === 'm') menu.classList.toggle('open')
+    if (event.key === 'Escape') menu.classList.remove('open')
+  })
+  show((Number.parseInt(location.hash.slice(1), 10) || 1) - 1)
+</script>
+</body>
+</html>

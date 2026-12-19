@@ -14,6 +14,7 @@ export const workflows = pgTable(
     whenToUse: text("when_to_use").notNull(),
     intakeFields: jsonb("intake_fields").$type<IntakeField[]>().notNull().default([]),
     completionMessage: text("completion_message").notNull(),
+    welcomeMessage: text("welcome_message"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

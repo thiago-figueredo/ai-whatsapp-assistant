@@ -20,6 +20,22 @@ bun run test
 
 Use `bun run test`, not `bun test`. `bun test` starts the Bun test runner, not Vitest.
 
+## Evals
+
+Evals check what the assistant answers. They call real models, so `bun run test` does not run them. Set `GONKA_API_KEY` (for the judge), `GROQ_API_KEY` (for the judge fallback) and `LANGSMITH_API_KEY` in `.env`. The Gonka account has a monthly token limit. The assistant uses Nemotron through the free Kilo gateway first and Gemini as the fallback, in the worker too. The gateway works without a key up to a limit (set `KILO_API_KEY` to use an account), and the model provider can log the prompts and use them for training.
+
+| Command | What it does |
+| - | - |
+| `bun run eval:judge` | Checks that the judge agrees with the marked examples. |
+| `bun run eval:once` | Runs each case once. Use it while you change code. |
+| `bun run eval` | Runs each case 5 times. Run it before a PR that changes the prompt, the model or the model SDK. |
+
+The cases and pass levels are in [evals/cases.md](evals/cases.md).
+
+## Prompt versions
+
+The code is the source of the prompt. After a prompt change, run `bun run prompt:push`. It saves the prompt as a new commit of the private `whatsapp-ai-assistant` prompt in LangSmith, with placeholders in place of the business data. It needs `LANGSMITH_API_KEY`. Each eval run records the same id as `promptVersion` in its metadata. The app does not read the prompt from LangSmith.
+
 ## Webhook
 
 `POST /whatsapp/webhook`

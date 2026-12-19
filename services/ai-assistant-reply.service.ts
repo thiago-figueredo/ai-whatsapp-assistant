@@ -1,69 +1,114 @@
 import {
-  AI_ASSISTANT_OUTPUT_SCHEMA,
+  buildOutputSchema,
   type AIAssistantOutput,
+  type OutputSchema,
 } from "../schemas/ai-assistant-output.schema";
 import {
   PROMPT_BUSINESS_SCHEMA,
   PROMPT_WORKFLOW_SCHEMA,
+  type PromptWorkflow,
 } from "../schemas/prompt-input.schema";
 import {
   buildSystemPrompt,
   type PromptInput,
+  type PromptState,
 } from "../prompts/generic-ai-assistant.prompt";
-import { parseConfig, type ConfigResult } from "../utils/config.utils";
+import { parseConfig } from "../utils/config.utils";
 import { z } from "zod";
 
+export type ChatMessage = { role: "user" | "assistant"; content: string };
+
 export type ReplyInput = PromptInput & {
-  history: string;
+  history: ChatMessage[];
 };
 
-export type Generate = (args: {
+export type ReplyResult =
+  | { ok: true; value: AIAssistantOutput }
+  | { ok: false; reason: string };
+
+export type Generate<Schema = OutputSchema> = (args: {
   system: string;
-  prompt: string;
+  messages: ChatMessage[];
+  schema: Schema;
 }) => Promise<unknown>;
 
 export class AIAssistantReplyService {
   async generateReply(
     input: ReplyInput,
     generate: Generate,
-  ): Promise<ConfigResult<AIAssistantOutput>> {
+  ): Promise<ReplyResult> {
     const business = parseConfig(
       PROMPT_BUSINESS_SCHEMA,
       input.business,
       `business ${input.business.name}`,
     );
+
     const workflows = parseConfig(
       z.array(PROMPT_WORKFLOW_SCHEMA),
       input.workflows,
       `workflows of ${input.business.name}`,
     );
-    if (!business.ok || !workflows.ok) return { ok: false };
+
+    if (!business.ok || !workflows.ok) {
+      return { ok: false, reason: "the business config is invalid" };
+    }
 
     const system = buildSystemPrompt({
       ...input,
       business: business.value,
       workflows: workflows.value,
     });
-    const raw = await generate({ system, prompt: input.history });
 
-    const output = parseConfig(
-      AI_ASSISTANT_OUTPUT_SCHEMA,
-      raw,
-      `model output for ${input.business.name}`,
-    );
-    if (!output.ok) return { ok: false };
+    const schema = buildOutputSchema(workflows.value.map((w) => w.slug));
+    const raw = await generate({ system, messages: input.history, schema });
+    const output = schema.safeParse(raw);
 
-    const knownSlugs = new Set(workflows.value.map((w) => w.slug));
-    if (
-      output.value.workflow !== null &&
-      !knownSlugs.has(output.value.workflow)
-    ) {
+    if (!output.success) {
+      const reason = z.prettifyError(output.error);
       console.error(
-        `Invalid model output for ${input.business.name}: unknown workflow`,
-        output.value.workflow,
+        `Invalid model output for ${input.business.name}: ${reason}`,
       );
-      return { ok: false };
+      return { ok: false, reason };
     }
-    return output;
+
+    return {
+      ok: true,
+      value: withWelcomeMessage(
+        withHumanHandoff(output.data),
+        workflows.value,
+        input.state,
+      ),
+    };
   }
+}
+
+const HANDOFF_INTENTS: AIAssistantOutput["primary_intent"][] = [
+  "human_request",
+  "support",
+];
+
+// The prompt states this rule, but the model can name the intent and still leave the flag false.
+function withHumanHandoff(output: AIAssistantOutput): AIAssistantOutput {
+  const needsHandoff = [output.primary_intent, ...output.intents].some(
+    (intent) => HANDOFF_INTENTS.includes(intent),
+  );
+  return needsHandoff ? { ...output, needs_human: true } : output;
+}
+
+// The template asks for every field, so it fits only a request that brings no data yet.
+function withWelcomeMessage(
+  output: AIAssistantOutput,
+  workflows: PromptWorkflow[],
+  { isFirstMessage }: PromptState,
+): AIAssistantOutput {
+  const startsWorkflow =
+    isFirstMessage &&
+    output.primary_intent === "intake" &&
+    !output.needs_human &&
+    output.collected_data.length === 0;
+
+  const welcome = workflows.find(
+    (w) => w.slug === output.workflow,
+  )?.welcomeMessage;
+  return startsWorkflow && welcome ? { ...output, reply: welcome } : output;
 }

@@ -27,10 +27,11 @@ const base: ReplyInput = {
       whenToUse: "Book a visit.",
       intakeFields: [{ key: "name", label: "Name", type: "text", example: "Ana" }],
       completionMessage: "Done.",
+      welcomeMessage: null,
     },
   ],
   state: { workflowSlug: null, collectedData: {}, isFirstMessage: true },
-  history: "customer: hi, I am Ana",
+  history: [{ role: "user", content: "hi, I am Ana" }],
 };
 
 const service = new AIAssistantReplyService();
@@ -42,16 +43,23 @@ describe("AIAssistantReplyService", () => {
     expect(generate).toHaveBeenCalledTimes(1);
     expect(generate).toHaveBeenCalledWith({
       system: buildSystemPrompt(base),
-      prompt: base.history,
+      messages: base.history,
+      schema: expect.anything(),
     });
     expect(result).toEqual({ ok: true, value: output });
+  });
+
+  it.each(["support", "human_request"])("set needs_human when the intent is %s", async (intent) => {
+    const generate = vi.fn().mockResolvedValue({ ...output, primary_intent: intent, intents: [intent] });
+    const result = await service.generateReply(base, generate);
+    expect(result).toMatchObject({ ok: true, value: { needs_human: true } });
   });
 
   it("not call the model when the AI assistant config is invalid", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const generate = vi.fn();
     const bad = { ...base, business: { ...base.business, aiAssistant: { language: "" } } } as unknown as ReplyInput;
-    expect(await service.generateReply(bad, generate)).toEqual({ ok: false });
+    expect(await service.generateReply(bad, generate)).toMatchObject({ ok: false });
     expect(generate).not.toHaveBeenCalled();
     expect(error).toHaveBeenCalledWith(expect.stringContaining("Sol Clinic"), expect.anything());
   });
@@ -78,20 +86,69 @@ describe("AIAssistantReplyService", () => {
     expect(generate).toHaveBeenCalledTimes(1);
     expect(generate).toHaveBeenCalledWith({
       system: buildSystemPrompt(deduplicated),
-      prompt: base.history,
+      messages: base.history,
+      schema: expect.anything(),
     });
   });
 
   it("log and return ok false when the model output is invalid", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const generate = vi.fn().mockResolvedValue({ ...output, reply: "" });
-    expect(await service.generateReply(base, generate)).toEqual({ ok: false });
+    expect(await service.generateReply(base, generate)).toMatchObject({ ok: false });
     expect(error).toHaveBeenCalled();
   });
 
   it("return ok false when the model chooses an unknown workflow", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const generate = vi.fn().mockResolvedValue({ ...output, workflow: "nope" });
-    expect(await service.generateReply(base, generate)).toEqual({ ok: false });
+    expect(await service.generateReply(base, generate)).toEqual({
+      ok: false,
+      reason: expect.stringContaining("workflow"),
+    });
+  });
+
+  it("allow only the workflows of the business in the output schema", async () => {
+    const generate = vi.fn().mockResolvedValue(output);
+    await service.generateReply(base, generate);
+    const { schema } = generate.mock.calls[0]![0];
+
+    expect(schema.safeParse(output).success).toBe(true);
+    expect(schema.safeParse({ ...output, workflow: null }).success).toBe(true);
+    expect(schema.safeParse({ ...output, workflow: "support" }).success).toBe(false);
+  });
+
+  it("allow only a null workflow when the business has none", async () => {
+    const generate = vi.fn().mockResolvedValue({ ...output, workflow: null });
+    await service.generateReply({ ...base, workflows: [] }, generate);
+    const { schema } = generate.mock.calls[0]![0];
+
+    expect(schema.safeParse({ ...output, workflow: null }).success).toBe(true);
+    expect(schema.safeParse(output).success).toBe(false);
+  });
+
+  describe("welcome message", () => {
+    const welcomeMessage = "Welcome!\n\nPlease send your name.";
+    const input = { ...base, workflows: [{ ...base.workflows[0]!, welcomeMessage }] };
+    const first = { ...output, collected_data: [] };
+
+    const replyFor = async (modelOutput: object, replyInput: ReplyInput = input) => {
+      const result = await service.generateReply(replyInput, vi.fn().mockResolvedValue(modelOutput));
+      return result.ok && result.value.reply;
+    };
+
+    it("replace the model reply when a workflow starts on the first message", async () => {
+      expect(await replyFor(first)).toBe(welcomeMessage);
+    });
+
+    it.each([
+      ["a later message", first, { ...input, state: { ...input.state, isFirstMessage: false } }],
+      ["data already given", output, input],
+      ["no workflow", { ...first, workflow: null }, input],
+      ["a question", { ...first, primary_intent: "question" }, input],
+      ["a request for a person", { ...first, needs_human: true }, input],
+      ["a workflow without a welcome message", first, base],
+    ] as [string, object, ReplyInput][])("keep the model reply for %s", async (_, modelOutput, replyInput) => {
+      expect(await replyFor(modelOutput, replyInput)).toBe(output.reply);
+    });
   });
 });

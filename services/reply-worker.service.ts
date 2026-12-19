@@ -215,9 +215,10 @@ export class ReplyWorkerService {
           collectedData: conversation.collectedData,
           isFirstMessage: history.every(({ sender }) => sender === "customer"),
         },
-        history: history
-          .map(({ sender, body }) => `${sender}: ${body}`)
-          .join("\n"),
+        history: history.map(({ sender, body }) => ({
+          role: sender === "customer" ? "user" : "assistant",
+          content: body,
+        })),
       },
       this.deps.generate,
     );

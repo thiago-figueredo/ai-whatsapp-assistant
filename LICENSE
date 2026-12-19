@@ -1,0 +1,29 @@
+Copyright (c) 2026 Thiago Figueredo. All rights reserved.
+
+PROPRIETARY LICENSE
+
+This software, its source code, documentation, prompts and all related files
+(the "Software") are the exclusive property of Thiago Figueredo (the "Owner").
+
+Only the Owner may use the Software.
+
+No license or permission is granted to any other person or organization. Without
+the prior written permission of the Owner, you may not:
+
+1. use or run the Software, for commercial or non-commercial purposes;
+2. copy, reproduce or download the Software;
+3. modify the Software or create derivative works from it;
+4. distribute, publish, sublicense, sell, rent or lease the Software;
+5. offer the Software, or any part of it, as a hosted or managed service;
+6. use the Software to train or evaluate machine learning models.
+
+Access to the source code does not give any right to use it. If the Software is
+hosted on a platform such as GitHub, only the rights that the terms of that
+platform require apply, and no other rights.
+
+Third-party components that the Software depends on stay under their own
+licenses. This license does not change those licenses.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. TO THE MAXIMUM EXTENT PERMITTED BY LAW, THE OWNER IS NOT LIABLE FOR
+ANY CLAIM, DAMAGES OR OTHER LIABILITY THAT COMES FROM THE SOFTWARE OR ITS USE.

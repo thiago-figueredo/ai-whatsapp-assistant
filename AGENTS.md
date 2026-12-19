@@ -22,6 +22,7 @@
 ## Code and tests
 - Run tests with `bun run test`. Do not use `bun test`.
 - Database tests need Postgres: run `bun run db:up` first.
+- Run `bun run eval` before a PR that changes the prompt, the model or the model SDK. See `evals/cases.md`.
 - Write tests first. Keep each step small enough to review.
 - Always move the helper functions of a test file into their own file (`tests/<name>.utils.ts`). The main test file keeps only `describe`, `it` and setup, so it stays short and easy to read.
 - Build test data with the factories in `tests/factories/`: one factory for each table, with `build<Entity>` (plain values) and `create<Entity>` (inserts the row). Do not write row values by hand in a test.

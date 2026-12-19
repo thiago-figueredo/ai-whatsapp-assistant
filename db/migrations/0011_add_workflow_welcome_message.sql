@@ -1,0 +1,1 @@
+ALTER TABLE "workflows" ADD COLUMN "welcome_message" text;

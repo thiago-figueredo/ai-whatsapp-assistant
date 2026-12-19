@@ -17,6 +17,7 @@ const input: PromptInput = {
         { key: "date", label: "Preferred day", type: "text", example: "Tuesday" },
       ],
       completionMessage: "Thanks! We will confirm your visit.",
+      welcomeMessage: null,
     },
   ],
   state: { workflowSlug: null, collectedData: {}, isFirstMessage: true },
@@ -64,6 +65,35 @@ describe("buildSystemPrompt", () => {
     expect(prompt).toContain('Current workflow: "booking"');
     expect(prompt).toContain("name: Ana");
     expect(prompt).toContain("This is not the first message");
+  });
+
+  it("forbid data that is not a workflow field and end the collection when all fields are filled", () => {
+    const prompt = buildSystemPrompt(input);
+    expect(prompt).toContain("Never ask for any other data or document");
+    expect(prompt).toContain("When every field has a value");
+    expect(prompt).toContain("ask nothing");
+  });
+
+  it("put each section between an opening and a closing tag", () => {
+    const prompt = buildSystemPrompt(input);
+    const opened = [...prompt.matchAll(/^<([a-z_]+)>$/gm)].map((match) => match[1]);
+    const closed = [...prompt.matchAll(/^<\/([a-z_]+)>$/gm)].map((match) => match[1]);
+    expect(opened).toEqual([
+      "business",
+      "language",
+      "workflows",
+      "how_to_choose_a_workflow",
+      "intents",
+      "collecting_data",
+      "needs_human",
+      "message_format",
+      "business_rules",
+      "security",
+      "current_state",
+      "output_format",
+    ]);
+    expect(closed).toEqual(opened);
+    expect(prompt).not.toContain("=====");
   });
 
   it("introduce the AI assistant only on the first message", () => {
