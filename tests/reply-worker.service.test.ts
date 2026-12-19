@@ -19,6 +19,7 @@ import {
 import { createFakeDatafy } from "./webhook.utils";
 import { createMessage, createWorkflow } from "./factories";
 import { DatafyProvider } from "../src/whatsapp/datafy.provider";
+import { logger } from "../lib/logger";
 
 const datafy = createFakeDatafy();
 const gemini = createFakeGemini();
@@ -40,7 +41,7 @@ beforeEach(async () => {
   gemini.output = MODEL_OUTPUT;
   gemini.error = undefined;
   gemini.during = undefined;
-  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(logger, "error").mockImplementation(() => {});
 });
 
 const worker = () => buildWorker(testDb.db, { baseUrl, generate: gemini.generate });
@@ -165,7 +166,7 @@ describe("ReplyWorkerService.processDue", () => {
     expect(rows.find((m) => m.sender === "bot")!.status).toBe("unconfirmed");
     expect(rows.find((m) => m.id === customerMessages[0]!.id)!.answeredAt).toEqual(NOW);
     expect((await conversationRow(testDb.db, conversation.id)).processAt).toBeNull();
-    expect(console.error).toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalled();
   });
 
   it("answers a customer message that arrives after an interrupted send", async () => {
@@ -232,7 +233,7 @@ describe("ReplyWorkerService.processDue", () => {
       const [message] = await failedGroup(conversation.id);
       expect(message!.failedAt).toEqual(after(4000));
       expect((await conversationRow(testDb.db, conversation.id)).processAt).toBeNull();
-      expect(console.error).toHaveBeenCalled();
+      expect(logger.error).toHaveBeenCalled();
     });
 
     it("retries when the send is refused", async () => {
@@ -254,7 +255,7 @@ describe("ReplyWorkerService.processDue", () => {
       expect(rows.find((m) => m.sender === "bot")).toMatchObject({ status: "unconfirmed", externalId: null });
       expect(rows.find((m) => m.sender === "customer")).toMatchObject({ answeredAt: NOW, failedAt: null });
       expect((await conversationRow(testDb.db, conversation.id)).processAt).toBeNull();
-      expect(console.error).toHaveBeenCalled();
+      expect(logger.error).toHaveBeenCalled();
     });
 
     it.each([500, 502, 504])("does not send again after HTTP %i, because Meta may have the message", async (status) => {
@@ -320,7 +321,7 @@ describe("ReplyWorkerService.processDue", () => {
       expect(message).toMatchObject({ answeredAt: null, failedAt: NOW, errorCode: code, attempts: 0 });
       expect((await conversationRow(testDb.db, conversation.id)).processAt).toBeNull();
       expect((await messagesOf(testDb.db, conversation.id)).some((m) => m.sender === "bot")).toBe(false);
-      expect(console.error).toHaveBeenCalled();
+      expect(logger.error).toHaveBeenCalled();
     });
 
     it("waits the time that Datafy asks for after a rate limit", async () => {
@@ -343,7 +344,7 @@ describe("ReplyWorkerService.processDue", () => {
 
       expect((await conversationRow(testDb.db, conversation.id)).processAt).toEqual(after(600));
       expect((await failedGroup(conversation.id))[0]).toMatchObject({ answeredAt: null, attempts: 0, failedAt: null });
-      expect(console.error).toHaveBeenCalled();
+      expect(logger.error).toHaveBeenCalled();
     });
 
     it("retries and does not call the model when the business config is invalid", async () => {
@@ -377,7 +378,7 @@ describe("ReplyWorkerService.processDue", () => {
       expect(rows.find((m) => m.id === customerMessages[0]!.id)).toMatchObject({ answeredAt: NOW, failedAt: null });
       expect(rows.find((m) => m.status === "unconfirmed")).toMatchObject({ sender: "bot", externalId: null });
       expect((await conversationRow(testDb.db, conversation.id)).processAt).toBeNull();
-      expect(console.error).toHaveBeenCalledWith(expect.stringContaining("wamid.taken"));
+      expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("wamid.taken"));
     });
 
     it("retries when the model output is invalid", async () => {

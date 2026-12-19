@@ -105,7 +105,7 @@ export class DatafyProvider implements WhatsappProvider {
 
   parseWebhook(rawBody: string): WhatsappEvent[] {
     const webhook = WEBHOOK.safeParse(parseJson(rawBody));
-    if (!webhook.success) throw new InvalidWebhookError();
+    if (!webhook.success) throw new InvalidWebhookError(z.prettifyError(webhook.error));
 
     return webhook.data.entry
       .flatMap(({ changes }) => changes)
@@ -154,7 +154,7 @@ export class DatafyProvider implements WhatsappProvider {
 
   parseStatuses(rawBody: string): WhatsappStatusEvent[] {
     const webhook = WEBHOOK.safeParse(parseJson(rawBody));
-    if (!webhook.success) throw new InvalidWebhookError();
+    if (!webhook.success) throw new InvalidWebhookError(z.prettifyError(webhook.error));
 
     return webhook.data.entry
       .flatMap(({ changes }) => changes)

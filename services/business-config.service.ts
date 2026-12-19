@@ -6,6 +6,7 @@ import {
   PROMPT_WORKFLOW_SCHEMA,
 } from "../schemas/prompt-input.schema";
 import { parseConfig, type ConfigResult } from "../utils/config.utils";
+import { logger } from "../lib/logger";
 
 export type BusinessConfig = Pick<PromptInput, "business" | "workflows">;
 
@@ -15,7 +16,7 @@ export class BusinessConfigService {
   async loadForChannel(channelId: string): Promise<ConfigResult<BusinessConfig>> {
     const row = await this.configs.findBusinessByChannelId(channelId);
     if (!row) {
-      console.error(`Invalid config: no business for channel ${channelId}`);
+      logger.error(`Invalid config: no business for channel ${channelId}`);
       return { ok: false };
     }
 

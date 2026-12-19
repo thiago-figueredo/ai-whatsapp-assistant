@@ -5,6 +5,7 @@ import type { WhatsappStatusEvent } from "../src/whatsapp/provider";
 import { createTestDb } from "./db.utils";
 import { createDueConversation, messagesOf, NOW } from "./reply-worker.utils";
 import { createMessage } from "./factories";
+import { logger } from "../lib/logger";
 
 let testDb: Awaited<ReturnType<typeof createTestDb>>;
 
@@ -13,7 +14,7 @@ beforeAll(async () => {
 });
 afterAll(() => testDb.close());
 beforeEach(() => {
-  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(logger, "error").mockImplementation(() => {});
 });
 
 const service = () => new MessageStatusService(new UnitOfWork(testDb.db));
@@ -56,7 +57,7 @@ describe("MessageStatusService.processStatuses", () => {
     await service().processStatuses([event({ status: "failed", errorCode: "131047" })], NOW);
 
     expect(await bot()).toMatchObject({ status: "failed", errorCode: "131047", failedAt: NOW });
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("WINDOW_CLOSED"));
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("WINDOW_CLOSED"));
   });
 
   it("ignores a failed status for a message that was delivered", async () => {
