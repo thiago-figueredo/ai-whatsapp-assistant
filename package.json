@@ -8,6 +8,7 @@
     "eval": "vitest run --config vitest.evals.config.mts assistant",
     "eval:once": "EVAL_REPETITIONS=1 bun run eval",
     "prompt:push": "bun run scripts/push-prompt.ts",
+    "webhook:enable": "bun run scripts/enable-webhook.ts",
     "eval:judge": "vitest run --config vitest.evals.config.mts judge-calibration",
     "dev": "bun run ./scripts/dev.ts",
     "start:api": "bun run src/index.ts",

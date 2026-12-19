@@ -12,6 +12,8 @@ bun run dev
 
 `bun run dev` starts an ngrok tunnel and then the API. It prints the public webhook URL. Register that URL in the Datafy panel. You need the `ngrok` CLI with an authtoken (`ngrok config add-authtoken <token>`). With `NODE_ENV=production` it does not start ngrok.
 
+Datafy disables a webhook URL after continuous delivery failures. To enable it again, set `DATAFY_ACCOUNT_TOKEN` in `.env` (`sk_acct_...`, in Perfil in the Datafy panel), then run `bun run webhook:enable`.
+
 ## Tests
 
 ```bash
