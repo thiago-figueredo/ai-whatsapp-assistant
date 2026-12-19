@@ -75,7 +75,10 @@ describe("ReplyWorkerService.processDue", () => {
 
     await worker().processDue(NOW);
 
-    expect(gemini.calls[0]!.prompt).toBe("bot: old answer\ncustomer: new question");
+    expect(gemini.calls[0]!.messages).toEqual([
+      { role: "assistant", content: "old answer" },
+      { role: "user", content: "new question" },
+    ]);
   });
 
   it("gives the model the business and the workflows of the channel", async () => {

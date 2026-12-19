@@ -1,7 +1,12 @@
+import { AI_ASSISTANT_OUTPUT_SCHEMA } from "../schemas/ai-assistant-output.schema";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { withFallback } from "../services/gemini.generate";
+import { withFallback } from "../services/llm";
 
-const args = { system: "s", prompt: "p" };
+const args = {
+  system: "s",
+  schema: AI_ASSISTANT_OUTPUT_SCHEMA,
+  messages: [{ role: "user" as const, content: "p" }],
+};
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -30,7 +35,9 @@ describe("withFallback", () => {
     const primary = vi.fn().mockRejectedValue(new Error("first"));
     const fallback = vi.fn().mockRejectedValue(new Error("second"));
 
-    await expect(withFallback(primary, fallback)(args)).rejects.toThrow("second");
+    await expect(withFallback(primary, fallback)(args)).rejects.toThrow(
+      "second",
+    );
     expect(fallback).toHaveBeenCalledTimes(1);
   });
 });

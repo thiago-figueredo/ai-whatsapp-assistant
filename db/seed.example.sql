@@ -22,7 +22,7 @@ WITH b AS (
   )
   RETURNING id
 ), w AS (
-  INSERT INTO workflows (business_id, slug, when_to_use, intake_fields, completion_message)
+  INSERT INTO workflows (business_id, slug, when_to_use, intake_fields, completion_message, welcome_message)
   SELECT id, 'quote',
     'O cliente quer preço, valor, parcela, financiamento, simulação, orçamento ou instalar energia solar.',
     '[
@@ -45,7 +45,8 @@ WITH b AS (
         "example": "350 kWh"
       }
     ]',
-    E'✅ Recebi tudo!\n\nNossa equipe vai preparar sua *simulação*.'
+    E'✅ Recebi tudo!\n\nNossa equipe vai preparar sua *simulação*.',
+    E'Olá! Sou o assistente de IA da *Lampião*.\n\nNossa equipe vai confirmar o valor com uma *simulação*.\n\nPara começar, me diga:\n- Nome\n- Cidade\n- Consumo médio por mês em kWh'
   FROM b
 )
 INSERT INTO channels (business_id, provider, external_id, phone_number, provider_token)

@@ -14,6 +14,7 @@ export const PROMPT_WORKFLOW_SCHEMA = z.object({
   whenToUse: z.string().min(1),
   intakeFields: z.array(INTAKE_FIELD_SCHEMA).transform(deduplicateIntakeFields),
   completionMessage: z.string().min(1),
+  welcomeMessage: z.string().min(1).nullable(),
 });
 
 export type PromptBusiness = z.infer<typeof PROMPT_BUSINESS_SCHEMA>;

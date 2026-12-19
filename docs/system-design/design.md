@@ -25,7 +25,7 @@ Status: decisions confirmed on 2026-12-15. The build plan is in `implementation-
 ```
 businesses:    id, name, email, summary, services (text[]), ai_assistant {language, guardrails[]}
 channels:      id, businessId, provider, externalId (phone_number_id), phoneNumber, providerToken (bytea, encrypted)
-workflows:     id, businessId, slug, whenToUse, intakeFields[], completionMessage
+workflows:     id, businessId, slug, whenToUse, intakeFields[], completionMessage, welcomeMessage (nullable)
                unique (businessId, slug)
                intakeField = { key, label, type, example }
 contacts:      id, channelId, customerId, name (nullable), phone (nullable), humanTakeoverAt (nullable)

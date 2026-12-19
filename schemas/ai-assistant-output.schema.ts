@@ -26,4 +26,11 @@ export const AI_ASSISTANT_OUTPUT_SCHEMA = z.object({
   confidence: z.enum(["high", "low"]),
 });
 
+export function buildOutputSchema(workflowSlugs: string[]) {
+  const workflow = workflowSlugs.length > 0 ? z.enum(workflowSlugs).nullable() : z.null();
+  return AI_ASSISTANT_OUTPUT_SCHEMA.safeExtend({ workflow });
+}
+
+export type OutputSchema = ReturnType<typeof buildOutputSchema> | typeof AI_ASSISTANT_OUTPUT_SCHEMA;
+
 export type AIAssistantOutput = z.infer<typeof AI_ASSISTANT_OUTPUT_SCHEMA>;

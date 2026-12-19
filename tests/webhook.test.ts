@@ -20,6 +20,7 @@ beforeAll(async () => {
 
   vi.stubEnv("WHATSAPP_WEBHOOK_SECRET", SECRET);
   vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "fake");
+  vi.stubEnv("GROQ_API_KEY", "fake");
   vi.stubEnv("DATABASE_URL", testDb.url);
   vi.stubEnv("CREDENTIALS_ENCRYPTION_KEY", ENCRYPTION_KEY);
   vi.stubEnv("DATAFY_BASE_URL", "http://localhost:1/v1");

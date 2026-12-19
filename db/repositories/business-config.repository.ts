@@ -27,6 +27,7 @@ export class BusinessConfigRepository {
         whenToUse: workflows.whenToUse,
         intakeFields: workflows.intakeFields,
         completionMessage: workflows.completionMessage,
+        welcomeMessage: workflows.welcomeMessage,
       })
       .from(workflows)
       .where(eq(workflows.businessId, businessId))
