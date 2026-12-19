@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseEnv } from "../utils/env.utils";
 
 export const envSchema = z.object({
   WHATSAPP_WEBHOOK_SECRET: z.string().min(1),
@@ -12,4 +13,4 @@ export const envSchema = z.object({
   PORT: z.coerce.number().default(3000),
 });
 
-export const env = envSchema.parse(process.env);
+export const env = parseEnv(envSchema, process.env);
