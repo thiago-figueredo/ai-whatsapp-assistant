@@ -1,10 +1,12 @@
 import { Elysia } from "elysia";
 import { db } from "../db/instance";
 import { env } from "../lib/env";
+import { logger } from "../lib/logger";
 import { UnitOfWork } from "../db/repositories/unit-of-work";
 import { InboundMessageService } from "../services/inbound-message.service";
 import { MessageStatusService } from "../services/message-status.service";
 import { WebhookService } from "../services/webhook.service";
+import { requestLogger } from "../utils/request-logger.utils";
 import { DatafyProvider } from "./whatsapp/datafy.provider";
 import { InvalidWebhookError } from "./whatsapp/provider";
 
@@ -16,7 +18,7 @@ const provider = new DatafyProvider({
 const unitOfWork = new UnitOfWork(db);
 const webhooks = new WebhookService(new InboundMessageService(unitOfWork), new MessageStatusService(unitOfWork));
 
-export const app = new Elysia().post(
+export const app = new Elysia().use(requestLogger(logger)).post(
   "/whatsapp/webhook",
   async ({ body, status, headers }) => {
     const rawBody = body as string;
@@ -44,5 +46,5 @@ export const app = new Elysia().post(
 
 if (import.meta.main) {
   app.listen(env.PORT);
-  console.log(`🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`);
+  logger.info(`🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`);
 }
