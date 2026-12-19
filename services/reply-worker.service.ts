@@ -8,9 +8,11 @@ import { SendFailedError } from "../src/whatsapp/send-error";
 import {
   AIAssistantReplyService,
   type Generate,
+  type ReplyInput,
 } from "./ai-assistant-reply.service";
 import type { BusinessConfigService } from "./business-config.service";
 import { logger } from "../lib/logger";
+import { traceReply } from "../lib/tracing";
 import { errorFields } from "../utils/error.utils";
 
 const LEASE_MS = 5 * 60 * 1000;
@@ -209,20 +211,20 @@ export class ReplyWorkerService {
     const config = await businessConfig.loadForChannel(conversation.channel.id);
     if (!config.ok) throw new Error("The business config is invalid");
 
-    const result = await this.aiAssistant.generateReply(
-      {
-        ...config.value,
-        state: {
-          workflowSlug: null,
-          collectedData: conversation.collectedData,
-          isFirstMessage: history.every(({ sender }) => sender === "customer"),
-        },
-        history: history.map(({ sender, body }) => ({
-          role: sender === "customer" ? "user" : "assistant",
-          content: body,
-        })),
+    const input: ReplyInput = {
+      ...config.value,
+      state: {
+        workflowSlug: null,
+        collectedData: conversation.collectedData,
+        isFirstMessage: history.every(({ sender }) => sender === "customer"),
       },
-      this.deps.generate,
+      history: history.map(({ sender, body }) => ({
+        role: sender === "customer" ? "user" : "assistant",
+        content: body,
+      })),
+    };
+    const result = await traceReply(conversation.id, () =>
+      this.aiAssistant.generateReply(input, this.deps.generate),
     );
     if (!result.ok) throw new Error("The AI assistant gave no usable reply");
     return result.value.reply;
