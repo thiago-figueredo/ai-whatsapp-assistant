@@ -14,6 +14,7 @@ import {
   type PromptState,
 } from "../prompts/generic-ai-assistant.prompt";
 import { parseConfig } from "../utils/config.utils";
+import { appendMissingFields, fixBold, fixFieldLines, fixLineBreaks } from "../utils/whatsapp-format.utils";
 import { z } from "zod";
 import { logger } from "../lib/logger";
 
@@ -75,7 +76,7 @@ export class AIAssistantReplyService {
     return {
       ok: true,
       value: withWelcomeMessage(
-        withHumanHandoff(output.data),
+        withWhatsappFormat(withHumanHandoff(output.data), workflows.value, input.state),
         workflows.value,
         input.state,
       ),
@@ -94,6 +95,23 @@ function withHumanHandoff(output: AIAssistantOutput): AIAssistantOutput {
     (intent) => HANDOFF_INTENTS.includes(intent),
   );
   return needsHandoff ? { ...output, needs_human: true } : output;
+}
+
+function withWhatsappFormat(
+  output: AIAssistantOutput,
+  workflows: PromptWorkflow[],
+  { collectedData }: PromptState,
+): AIAssistantOutput {
+  const fields = workflows.find((w) => w.slug === output.workflow)?.intakeFields ?? [];
+  const known = new Set([...Object.keys(collectedData), ...output.collected_data.map((d) => d.key)]);
+  const missing = fields.filter((f) => !known.has(f.key)).map((f) => f.label);
+  const formatted = fixFieldLines(
+    fixBold(fixLineBreaks(output.reply)),
+    fields.map((f) => f.label),
+  );
+  // The model can announce the list of fields and stop before it writes the list.
+  const asksForData = output.primary_intent === "intake" && !output.needs_human;
+  return { ...output, reply: asksForData ? appendMissingFields(formatted, missing) : formatted };
 }
 
 // The template asks for every field, so it fits only a request that brings no data yet.

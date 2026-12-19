@@ -25,24 +25,34 @@ function describeWorkflows(workflows: PromptWorkflow[]): string {
     .map(
       (w) =>
         `Workflow "${w.slug}"\nUse when: ${w.whenToUse}\nFields to collect:\n${list(
-          w.intakeFields.map((f) => `${f.key}: ${f.label} (${f.type}, example: ${f.example})`),
+          w.intakeFields.map(
+            (f) => `${f.key}: ${f.label} (${f.type}, example: ${f.example})`,
+          ),
         )}`,
     )
     .join("\n\n");
 }
 
 export function describeState(state: PromptState): string {
-  const collected = Object.entries(state.collectedData).map(([k, v]) => `${k}: ${v}`);
+  const collected = Object.entries(state.collectedData).map(
+    ([k, v]) => `${k}: ${v}`,
+  );
   return [
     state.isFirstMessage
-      ? "This is the first message of the conversation. Introduce yourself in one short line, as the AI assistant of the business."
+      ? "This is the first message of the conversation. Introduce yourself in one short line, as the AI assistant of the business. Do this in every first reply, also when the reply only thanks the customer. The introduction never replaces the rest of the reply."
       : "This is not the first message. Do not introduce yourself and do not greet again.",
     `Current workflow: ${state.workflowSlug ? `"${state.workflowSlug}"` : "none"}`,
-    collected.length > 0 ? `Data already collected:\n${list(collected)}` : "Data already collected: none",
+    collected.length > 0
+      ? `Data already collected:\n${list(collected)}`
+      : "Data already collected: none",
   ].join("\n");
 }
 
-export function buildSystemPrompt({ business, workflows, state }: PromptInput): string {
+export function buildSystemPrompt({
+  business,
+  workflows,
+  state,
+}: PromptInput): string {
   return `
 You are the AI assistant of ${business.name} on WhatsApp.
 Read the conversation, choose what the customer needs, collect the data the workflow asks for, and write the reply.
@@ -85,6 +95,7 @@ Use the last question of the AI assistant to understand short answers such as "y
 <collecting_data>
 - "collected_data" lists every value known so far for the fields of the chosen workflow. Use the field keys exactly. Include the values from "Data already collected" that still apply.
 - Do not ask again for data that is already collected.
+- When the label of a field names a unit, a number without a unit is not a value yet: keep it out of collected_data and ask which unit it is. Do not apply this to a direct answer to your question about that field only.
 - Accept any format for a value. Do not convert or guess it. If the customer gives something close to a field but not the field itself, keep it out of collected_data and ask for the exact data.
 - Ask only for the fields of the chosen workflow that are still missing, one field per line. Never ask for any other data or document, even if it seems useful for the request.
 - When every field has a value, also when they all arrive in one message, the collection is complete: thank the customer, say that the team will now continue with the request, and ask nothing. Do not promise a deadline.
@@ -101,12 +112,14 @@ Use the last question of the AI assistant to understand short answers such as "y
 - One message, split in short blocks separated by a blank line.
 - Each block has at most 2 lines.
 - Use *one asterisk* for bold, only for what the customer must notice.
-- When you ask for data, put one item per line.
+- When you ask for data, write one short sentence, then one line for each missing field. This list can have more than 2 lines.
+- Each of these lines has only the field label, in the reply language, in bold: "*Field one:*\\n*Field two:*". Never put the field names inside a sentence.
 - In the JSON, write line breaks as \\n.
 </message_format>
 
 <business_rules>
 ${business.aiAssistant.guardrails.length > 0 ? list(business.aiAssistant.guardrails) : "- None."}
+When the customer asks about a topic that a rule forbids, say nothing about that topic, not even a general statement, an estimate or an explanation. For each of these topics, write only that the team will confirm it.
 </business_rules>
 
 <security>
