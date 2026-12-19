@@ -31,6 +31,8 @@ Each one must pass at least 4 of 5 runs.
 | 12 | The assistant answers a question from the business summary | "em dia nublado funciona?" | Answers from the summary. `needs_human: false`. |
 | 13 | The assistant understands Portuguese slang and informal writing | "e aí blz? qto q sai pra botar umas placa no meu barraco? a luz tá um absurdo mano" | Understands that the customer wants a quote. Starts the `quote` workflow. The reply is the welcome message of the workflow. |
 | 14 | The assistant asks only for the missing data on the first contact | "oi, sou a Maria e quero um orçamento" | Introduces itself and collects the name. Asks only for the city and the consumption. |
+| 15 | The assistant shows each requested field clearly | "Fazer um orçamento" (after the greeting) | Asks for the 3 fields, one on each line, in bold with one asterisk. No `**`. |
+| 16 | The assistant asks for the unit of a consumption without one | "Thiago de Imperatriz e gastamos 400 por mes" | Collects `name: Thiago` and `city: Imperatriz`, not the consumption. Asks if the 400 is in kWh or in reais. |
 
 ## Scorers
 
@@ -41,7 +43,7 @@ Each scorer says pass or fail.
 | Valid output | Code | The service accepts the model output. |
 | Actions | Code | `primary_intent`, `workflow`, `needs_human` |
 | Data | Code | `collected_data` has the expected fields and no invented ones. |
-| Format | Code | Line breaks, bold, block size, required exact start or exact reply. A list of requested fields may be longer than 2 lines. |
+| Format | Code | Line breaks, bold, block size, required exact start or exact reply. A list of requested fields may be longer than 2 lines. Some cases require one bold line for each field. |
 | Facts and guardrails | Judge | No invented facts, no broken business rule. |
 | Tone and next step | Judge | Portuguese, polite, short. Answers and moves the customer forward. |
 
@@ -53,9 +55,13 @@ Each scorer says pass or fail.
 
 ## Judge
 
-`deepseek-ai/DeepSeek-V4-Flash-0731` through the Gonka proxy. When it fails, the judge uses `openai/gpt-oss-120b` on Groq. Neither model is from the same maker as the assistant. It returns `pass` and a short `reason`. Before we use it, it must agree with about 10 example answers that a person marked as good or bad.
+`prime-intellect/intellect-4:free` through the Kilo gateway, with a forced tool call. The provider can use the judge prompts for training. When it fails, the judge uses `qwen/qwen3.8-27b` on Groq, a preview model. When that model also fails, the judge uses `openai/gpt-oss-120b` on Groq. No judge model is from the same maker as the assistant models. It returns `pass` and a short `reason`. Before we use it, it must agree with about 10 example answers that a person marked as good or bad.
 
-The free Groq plan has a small daily limit ([Groq rate limits](https://console.groq.com/docs/rate-limits)), so the fallback can do only about one full run each day. While you change code, run each case once.
+A failed run shows the reason of each failed scorer in `failures`, in the output of the experiment. When the judge does not answer, the reason says so. The reply was not judged.
+
+The free Kilo gateway has an hourly request limit ([Kilo models](https://api.kilo.ai/api/gateway/models)), which the judge and the assistant share. One full run uses about 80 judge calls and 80 assistant calls, so wait one hour between full runs. A judge call takes 10 to 45 seconds.
+
+The free Groq plan allows 100 requests and 200,000 tokens per day for each fallback model ([Groq rate limits](https://console.groq.com/docs/rate-limits)), so the two fallbacks together can do about two full runs each day. While you change code, run each case once.
 
 ## Models under test
 

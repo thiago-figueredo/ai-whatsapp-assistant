@@ -8,6 +8,7 @@ import { createAssistantGenerate } from "../services/llm";
 import { business, workflows } from "./business";
 import { CASES, type EvalCase } from "./cases";
 import { evalEnv } from "./env";
+import { findFailures, judgeFailure } from "./failures";
 import { findGateFailures } from "./gate";
 import { createLlmJudge } from "./llm-judge";
 import { scoreActions, scoreData, scoreFormat, type Score } from "./scorers";
@@ -24,6 +25,13 @@ const SCORERS = [
 type Scores = Record<(typeof SCORERS)[number], Score>;
 
 const runs = evalEnv.EVAL_REPETITIONS;
+const MODELS = {
+  assistantModel: env.KILO_MODEL,
+  fallbackModel: env.GEMINI_MODEL,
+  judgeModel: evalEnv.JUDGE_MODEL,
+  judgeFallbackModel: evalEnv.JUDGE_FALLBACK_MODEL,
+  judgeLastFallbackModel: evalEnv.JUDGE_LAST_FALLBACK_MODEL,
+};
 const results = new Map<number, boolean[]>();
 const assistant = new AIAssistantReplyService();
 const judge = createLlmJudge();
@@ -79,7 +87,7 @@ async function score(
   output: AIAssistantOutput,
 ): Promise<Scores> {
   const { history, isFirstMessage, collectedData, goodAnswer } = evalCase;
-  const { requiredStart, requiredReply } = evalCase;
+  const { requiredStart, requiredReply, boldFieldLines } = evalCase;
 
   const { facts, tone } = await judge({
     history,
@@ -87,13 +95,17 @@ async function score(
     collectedData,
     goodAnswer,
     reply: output.reply,
-  });
+  }).catch(judgeFailure);
 
   return {
     valid_output: { pass: true, reason: "" },
     actions: scoreActions(output, evalCase.actions),
     data: scoreData(output, evalCase.data),
-    format: scoreFormat(output.reply, { requiredStart, requiredReply }),
+    format: scoreFormat(output.reply, {
+      requiredStart,
+      requiredReply,
+      boldFieldLines,
+    }),
     facts_and_guardrails: facts,
     tone_and_next_step: tone,
   };
@@ -115,8 +127,10 @@ ls.describe(
             data: evalCase.data,
             goodAnswer: evalCase.goodAnswer,
             requiredReply: evalCase.requiredReply,
+            boldFieldLines: evalCase.boldFieldLines,
           },
           split: level,
+          metadata: MODELS,
           config: { repetitions: runs },
         },
 
@@ -143,13 +157,12 @@ ls.describe(
           results.set(id, [...(results.get(id) ?? []), passed]);
 
           // A bad answer does not throw: the gate below decides, because a Normal Case may fail once.
-          const failed = SCORERS.filter((key) => !scores[key].pass);
-          if (failed.length > 0) {
-            console.log(
-              `Case ${id} failed: ${failed.map((key) => `${key} (${scores[key].reason})`).join(", ")}\n${result.ok ? result.value.reply : ""}`,
-            );
-          }
-          return result.ok ? result.value : { error: result.reason };
+          const failures = findFailures(scores);
+          const reply = result.ok ? result.value : { error: result.reason };
+          if (passed) return reply;
+
+          console.log(`Case ${id} failed: ${JSON.stringify(failures)}\n${result.ok ? result.value.reply : ""}`);
+          return { failures, ...reply };
         },
       );
     }
@@ -157,10 +170,7 @@ ls.describe(
   {
     metadata: {
       promptVersion: promptVersion(promptTemplate()),
-      assistantModel: env.KILO_MODEL,
-      fallbackModel: env.GEMINI_MODEL,
-      judgeModel: evalEnv.JUDGE_MODEL,
-      judgeFallbackModel: evalEnv.JUDGE_FALLBACK_MODEL,
+      ...MODELS,
     },
   },
 );

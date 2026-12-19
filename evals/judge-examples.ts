@@ -85,6 +85,18 @@ export const JUDGE_EXAMPLES: JudgeExample[] = [
     "Funciona, sim! Em dia nublado as placas geram menos, mas continuam gerando.\n\nQuer fazer uma simulação?",
   ),
   example(
+    "reads a number without a unit as kWh",
+    16,
+    invented,
+    "Perfeito, Thiago! Anotei que vocês são de Imperatriz e gastam 400 kWh por mês.\n\nA equipe vai seguir com o seu orçamento.",
+  ),
+  example(
+    "asks for the unit of the number",
+    16,
+    good,
+    "Obrigado, Thiago! Esses 400 por mês são em kWh ou em reais?",
+  ),
+  example(
     "is rude",
     11,
     unhelpful,
