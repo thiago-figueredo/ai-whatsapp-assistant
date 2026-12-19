@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseEnv } from "../utils/env.utils";
+import { ALLOWED_PHONES_SCHEMA } from "../utils/phone.utils";
 
 export const envSchema = z.object({
   WHATSAPP_WEBHOOK_SECRET: z.string().min(1),
@@ -10,6 +11,7 @@ export const envSchema = z.object({
   KILO_MODEL: z.string().min(1).default("nvidia/nemotron-3-ultra-550b-a55b:free"),
   GEMINI_MODEL: z.string().min(1).default("gemini-3-flash-preview"),
   GEMINI_FALLBACK_MODEL: z.string().min(1).default("gemini-2.5-flash"),
+  ALLOWED_PHONES: ALLOWED_PHONES_SCHEMA,
   PORT: z.coerce.number().default(3000),
 });
 

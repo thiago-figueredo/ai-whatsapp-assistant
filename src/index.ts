@@ -17,7 +17,7 @@ const provider = new DatafyProvider({
 });
 
 const unitOfWork = new UnitOfWork(db);
-const webhooks = new WebhookService(new InboundMessageService(unitOfWork), new MessageStatusService(unitOfWork));
+const webhooks = new WebhookService(new InboundMessageService(unitOfWork, env.ALLOWED_PHONES), new MessageStatusService(unitOfWork));
 
 export const app = new Elysia().use(requestLogger(logger)).post(
   "/whatsapp/webhook",
@@ -48,5 +48,6 @@ export const app = new Elysia().use(requestLogger(logger)).post(
 if (import.meta.main) {
   logCrashes(logger);
   app.listen(env.PORT);
+  if (env.ALLOWED_PHONES.length > 0) logger.info(`Accepts only ${env.ALLOWED_PHONES.length} allowed phone(s)`);
   logger.info(`🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`);
 }

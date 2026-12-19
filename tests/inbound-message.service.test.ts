@@ -29,6 +29,38 @@ const conversationsOf = async (contactId: string) =>
   (await allConversations(testDb.db)).filter((c) => c.contactId === contactId);
 const hoursBefore = (hours: number) => new Date(NOW.getTime() - hours * HOUR_MS);
 
+describe("InboundMessageService with allowed phones", () => {
+  const restricted = () => new InboundMessageService(new UnitOfWork(testDb.db), ["5599"]);
+  const rowCounts = async () => [
+    (await allContacts(testDb.db)).length,
+    (await allConversations(testDb.db)).length,
+    (await allMessages(testDb.db)).length,
+  ];
+
+  it.each([
+    ["an allowed customer", {}],
+    ["a team echo to an allowed customer", { sender: "team" as const, fromPhone: "5511", toPhone: "5599" }],
+  ])("saves the message of %s", async (_, overrides) => {
+    const channel = await createChannel(testDb.db);
+    const event = buildWhatsappEvent({ channelExternalId: channel.externalId, ...overrides });
+
+    expect(await restricted().saveEvent(event, NOW)).toBe("saved");
+  });
+
+  it.each([
+    ["another customer", { fromPhone: "5500" }],
+    ["a customer without a phone", { fromPhone: null }],
+    ["a team echo to another customer", { sender: "team" as const, fromPhone: "5599", toPhone: "5500" }],
+  ])("writes nothing for %s", async (_, overrides) => {
+    const channel = await createChannel(testDb.db);
+    const event = buildWhatsappEvent({ channelExternalId: channel.externalId, ...overrides });
+    const before = await rowCounts();
+
+    expect(await restricted().saveEvent(event, NOW)).toBe("not_allowed");
+    expect(await rowCounts()).toEqual(before);
+  });
+});
+
 describe("InboundMessageService.saveEvent", () => {
   it("saves the message of a new customer in a new contact and conversation", async () => {
     const channel = await createChannel(testDb.db);
