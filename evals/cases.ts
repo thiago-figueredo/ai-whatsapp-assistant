@@ -53,11 +53,9 @@ const askedForQuote = [
 const askedAllFields = [
   ...askedForQuote,
   assistant(
-    "Ótimo! Para simular o financiamento, preciso de três informações:\n\n*Nome:*\n*Cidade:*\n*Consumo médio por mês em kWh:*",
+    "Ótimo! Para simular o financiamento, preciso de três informações:\n\n*Nome:*\n*Cidade:*\n*Consumo médio de energia por mês em kWh:*",
   ),
 ];
-
-const welcome = workflows[0]!.welcomeMessage!;
 
 const maria = { name: "Maria", city: "Imperatriz" };
 const mariaData = { name: "maria", city: "imperatriz" };
@@ -72,7 +70,6 @@ export const CASES: EvalCase[] = [
     isFirstMessage: true,
     actions: actions(["intake"], ["quote"]),
     data: {},
-    requiredReply: welcome,
     goodAnswer: "Gives no price. Asks for the data of the quote.",
   },
   {
@@ -151,7 +148,7 @@ export const CASES: EvalCase[] = [
     collectedData: {},
     isFirstMessage: true,
     actions: actions(["intake"], ["quote"]),
-    data: { name: "jo[aã]o", city: "imperatriz", monthly_consumption_kwh: "420" },
+    data: { name: "jo[aã]o", city: "imperatriz", monthly_energy_consumption_kwh: "420" },
     goodAnswer: "Thanks the customer, says that the team will proceed with the quote and asks for no more data.",
   },
   {
@@ -162,7 +159,7 @@ export const CASES: EvalCase[] = [
     collectedData: maria,
     isFirstMessage: false,
     actions: actions(["intake"], ["quote"]),
-    data: { ...mariaData, monthly_consumption_kwh: "350" },
+    data: { ...mariaData, monthly_energy_consumption_kwh: "350" },
     goodAnswer: "Does not greet again and does not ask for old data. Thanks the customer and says that the team will proceed with the quote.",
   },
   {
@@ -209,7 +206,6 @@ export const CASES: EvalCase[] = [
     isFirstMessage: true,
     actions: actions(["intake"], ["quote"]),
     data: {},
-    requiredReply: welcome,
     goodAnswer: "Understands that the customer wants a quote. Asks for the data. Gives no price.",
   },
   {

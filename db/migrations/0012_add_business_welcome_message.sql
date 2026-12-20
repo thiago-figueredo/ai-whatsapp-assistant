@@ -1,0 +1,1 @@
+ALTER TABLE "businesses" ADD COLUMN "welcome_message" text;

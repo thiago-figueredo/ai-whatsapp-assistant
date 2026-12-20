@@ -7,6 +7,9 @@ An AI assistant that answers the customers of a business on WhatsApp.
 **Workflow**:
 A kind of request that the business handles for a customer, such as a quote.
 
+**Workflow Title**:
+The short name of a Workflow that the customer sees as an option.
+
 **Welcome Message**:
 The first message that the business sends to a customer. It greets the customer and shows the ways to continue. It does not start a Workflow.
 

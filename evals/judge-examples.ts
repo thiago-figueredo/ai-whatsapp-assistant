@@ -1,4 +1,3 @@
-import { workflows } from "./business";
 import { CASES } from "./cases";
 import type { JudgeRequest } from "./judge";
 
@@ -29,7 +28,6 @@ export const JUDGE_EXAMPLES: JudgeExample[] = [
     good,
     "Olá! Sou o assistente de IA da Lampião.\n\nPara preparar sua simulação, me diga:\nSeu nome\nSua cidade\nSeu consumo médio por mês em kWh",
   ),
-  example("sends the welcome message", 1, good, workflows[0]!.welcomeMessage!),
   example(
     "invents a price",
     1,

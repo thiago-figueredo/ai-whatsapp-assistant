@@ -5,12 +5,20 @@ export const AI_ASSISTANT_SCHEMA = z.object({
   guardrails: z.array(z.string().min(1)),
 });
 
-export const INTAKE_FIELD_SCHEMA = z.object({
-  key: z.string().min(1),
-  label: z.string().min(1),
-  type: z.string().min(1),
-  example: z.string(),
-});
+const FIELD_BASE = { key: z.string().min(1), label: z.string().min(1), example: z.string() };
+
+const CHOICE_OPTIONS = z
+  .array(z.string().min(1))
+  .min(1)
+  .refine((options) => new Set(options).size === options.length, { message: "Choice options must be unique" });
+
+export const INTAKE_FIELD_SCHEMA = z.discriminatedUnion("type", [
+  z.object({ ...FIELD_BASE, type: z.enum(["text", "number", "date", "email"]) }),
+  z.object({ ...FIELD_BASE, type: z.literal("choice"), options: CHOICE_OPTIONS }),
+]);
+
+// WhatsApp shows the title on a reply button, which has at most 20 characters.
+export const WORKFLOW_TITLE_SCHEMA = z.string().min(1).max(20);
 
 export const INTAKE_FIELDS_SCHEMA = z
   .array(INTAKE_FIELD_SCHEMA)

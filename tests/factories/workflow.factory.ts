@@ -11,6 +11,7 @@ export function buildWorkflow(
   const n = nextSequence();
   return {
     slug: `workflow-${n}`,
+    title: `Workflow ${n}`,
     whenToUse: "When the customer wants to buy.",
     completionMessage: "Thanks. We will contact you.",
     ...overrides,

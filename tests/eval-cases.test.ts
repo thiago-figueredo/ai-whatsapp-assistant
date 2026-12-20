@@ -27,23 +27,17 @@ describe("eval cases", () => {
       business.summary,
       ...business.services,
       ...business.aiAssistant.guardrails,
-      ...workflows.flatMap((w) => [w.slug, w.whenToUse, ...w.intakeFields.map((f) => f.label)]),
+      ...workflows.flatMap((w) => [w.slug, w.whenToUse, w.title!, ...w.intakeFields.map((f) => f.label)]),
     ];
     for (const text of texts) expect(oneLine(seed)).toContain(oneLine(text));
   });
 
   it("send the messages of the seed file line by line", () => {
     const unescaped = seed.replaceAll("\\n", "\n");
-    for (const { welcomeMessage, completionMessage } of workflows) {
-      expect(unescaped).toContain(`'${welcomeMessage}'`);
+    expect(unescaped).toContain(`'${business.welcomeMessage}'`);
+    for (const { completionMessage } of workflows) {
       expect(unescaped).toContain(`'${completionMessage}'`);
     }
-  });
-
-  it("require the welcome message when a first message starts a quote with no data", () => {
-    const required = CASES.filter((c) => c.requiredReply !== undefined);
-    expect(required.map((c) => c.id)).toEqual([1, 13]);
-    for (const c of required) expect(c.requiredReply).toBe(workflows[0]!.welcomeMessage);
   });
 
   it("have about 10 judge examples with good and bad verdicts", () => {

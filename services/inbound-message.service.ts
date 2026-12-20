@@ -77,46 +77,47 @@ export class InboundMessageService {
       // The row lock makes two messages of one customer run one after the other.
       const contact = await contacts.findForUpdate(key);
 
-      return withLogFields({ channelId, contactId: contact!.id }, async () => {
-      logger.info({ event: "inbound.contact_loaded" }, "Contact loaded");
+      return withLogFields({ channelId }, async () => {
+        logger.info({ event: "inbound.contact_loaded" }, "Contact loaded");
 
-      // The bot saves its own messages first, so its echo ends here.
-      if (await messages.existsForContact(contact!.id, event.externalId)) return "duplicate";
+        // The bot saves its own messages first, so its echo ends here.
+        if (await messages.existsForContact(contact!.id, event.externalId)) return "duplicate";
 
-      const latest = await conversations.findLatest(contact!.id);
-      const isCurrent =
-        latest !== undefined && now.getTime() - latest.lastMessageAt.getTime() <= CONVERSATION_IDLE_LIMIT_MS;
-      const conversationId = isCurrent ? latest.id : await conversations.create(contact!.id, now);
+        const latest = await conversations.findLatest(contact!.id);
+        const isCurrent =
+          latest !== undefined && now.getTime() - latest.lastMessageAt.getTime() <= CONVERSATION_IDLE_LIMIT_MS;
+        const conversationId = isCurrent ? latest.id : await conversations.create(contact!.id, now);
 
-      tagConversation(conversationId);
-      logger.info(
-        {
-          event: "inbound.conversation_opened",
-          reason: isCurrent ? "the last message is less than 24 h old" : "no conversation with a message in 24 h",
-        },
-        isCurrent ? "Conversation reused" : "Conversation created",
-      );
-      const dbMessageId = await messages.insert({
-        conversationId,
-        externalId: event.externalId,
-        sender: event.sender,
-        fromPhone: event.fromPhone,
-        toPhone: event.toPhone,
-        body: event.body,
-      });
-      logger.info({ event: "inbound.stored", dbMessageId }, "Message stored");
+        tagConversation(conversationId);
+        logger.info(
+          {
+            event: "inbound.conversation_opened",
+            reason: isCurrent ? "the last message is less than 24 h old" : "no conversation with a message in 24 h",
+          },
+          isCurrent ? "Conversation reused" : "Conversation created",
+        );
 
-      if (isTeam) {
-        await contacts.startHumanTakeover(contact!.id, now);
-        logger.info({ event: "inbound.takeover_started", reason: "a team member wrote" }, "Human takeover started");
+        const dbMessageId = await messages.insert({
+          conversationId,
+          externalId: event.externalId,
+          sender: event.sender,
+          fromPhone: event.fromPhone,
+          toPhone: event.toPhone,
+          body: event.body,
+        });
+        logger.info({ event: "inbound.stored", dbMessageId }, "Message stored");
+
+        if (isTeam) {
+          await contacts.startHumanTakeover(contact!.id, now);
+          logger.info({ event: "inbound.takeover_started", reason: "a team member wrote" }, "Human takeover started");
+          return "saved";
+        }
+
+        const processAt = new Date(now.getTime() + REPLY_DELAY_MS);
+        await conversations.scheduleReply(conversationId, { lastMessageAt: now, processAt });
+        const reason = `waits ${REPLY_DELAY_MS / 1000} s for more messages`;
+        logger.info({ event: "reply.scheduled", processAt, reason }, "Reply scheduled");
         return "saved";
-      }
-
-      const processAt = new Date(now.getTime() + REPLY_DELAY_MS);
-      await conversations.scheduleReply(conversationId, { lastMessageAt: now, processAt });
-      const reason = `waits ${REPLY_DELAY_MS / 1000} s for more messages`;
-      logger.info({ event: "reply.scheduled", processAt, reason }, "Reply scheduled");
-      return "saved";
       });
     });
   }

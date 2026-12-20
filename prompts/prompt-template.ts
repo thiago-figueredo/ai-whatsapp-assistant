@@ -7,16 +7,17 @@ const PLACEHOLDERS: PromptInput = {
     summary: "{business_summary}",
     services: ["{service}"],
     aiAssistant: { language: "{language}", guardrails: ["{guardrail}"] },
+    welcomeMessage: null,
   },
   workflows: [
     {
       slug: "{workflow_slug}",
       whenToUse: "{when_to_use}",
       intakeFields: [
-        { key: "{field_key}", label: "{field_label}", type: "{field_type}", example: "{field_example}" },
+        { key: "{field_key}", label: "{field_label}", type: "{field_type}" as "text", example: "{field_example}" },
       ],
       completionMessage: "{completion_message}",
-      welcomeMessage: null,
+      title: "{workflow_title}",
     },
   ],
   state: { workflowSlug: null, collectedData: {}, isFirstMessage: true },
