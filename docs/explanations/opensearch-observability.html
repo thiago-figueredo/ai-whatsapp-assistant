@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trace one message from webhook to reply</title>
+<style>
+  :root {
+    --bg: #fafaf7; --ink: #1d2327; --muted: #5d6a72; --line: #d9ddd8;
+    --card: #ffffff; --accent: #1f6f5c; --accent-soft: #e3f1ed;
+    --warn: #8a5a00; --warn-soft: #fbf1dc; --code: #f1f2ee; --head2: #5b6f8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181a; --ink: #e6e9e7; --muted: #9aa7ad; --line: #2c3438;
+      --card: #1b2023; --accent: #5fc2a8; --accent-soft: #19332c;
+      --warn: #e5b659; --warn-soft: #33290f; --code: #23292c; --head2: #7a8fae;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); padding-bottom: 72px;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .page { display: none; max-width: 920px; margin: 0 auto; padding: 40px 24px 32px; }
+  .page.active { display: block; }
+  .kicker { color: var(--accent); font-size: 0.8rem; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; margin: 0 0 6px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .page a:not(.next-page) { color: inherit; text-decoration: underline; text-decoration-color: #3b82f6;
+    text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px;
+    font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre code { background: none; padding: 0; }
+  .goal { background: var(--accent-soft); border-left: 4px solid var(--accent);
+    padding: 14px 18px; border-radius: 6px; }
+  .goal b { color: var(--accent); }
+  .note { background: var(--warn-soft); border-left: 4px solid var(--warn);
+    padding: 12px 16px; border-radius: 6px; margin-top: 16px; }
+  .note b { color: var(--warn); }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--code); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  svg { width: 100%; height: auto; display: block; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  svg text { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink); }
+  svg .title { font-weight: 700; font-size: 13.5px; fill: #fff; }
+  svg .dim, svg .legend { fill: var(--muted); }
+  svg .legend { font-size: 12px; }
+  svg .type { fill: var(--muted); text-anchor: end; }
+  svg .key { fill: var(--accent); font-weight: 700; }
+  svg .rel { fill: var(--accent); font-weight: 700; font-size: 12px; }
+  svg .group { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .edge-soft { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .head { fill: var(--accent); }
+  svg .head2 { fill: var(--head2); }
+  svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .comment { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 12px 0 0; }
+  .comment p { margin: 6px 0; }
+  .comment b { color: var(--accent); }
+  .ok::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+  ul.checks { list-style: none; padding-left: 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem;
+    min-width: 0; overflow-wrap: anywhere; }
+  .arrow { color: var(--muted); }
+  ul { padding-left: 22px; } li { margin: 5px 0; }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--warn-soft); color: var(--warn); vertical-align: middle; margin-left: 8px; }
+  .two { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .next-page { display: block; margin-top: 48px; padding: 16px 20px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer; }
+  .next-page small { display: block; color: var(--muted); }
+  .next-page strong { color: var(--accent); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: var(--card); border-top: 1px solid var(--line); }
+  nav button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); cursor: pointer; }
+  nav button:disabled { opacity: 0.4; cursor: default; }
+  .bar { flex: 1; height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  #menu { position: fixed; left: 0; top: 0; bottom: 56px; width: min(380px, 90%); overflow-y: auto;
+    background: var(--card); border-right: 1px solid var(--line); padding: 16px 0; display: none; z-index: 5; }
+  #menu.open { display: block; }
+  #menu h3 { margin: 14px 20px 4px; font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+  #menu a { display: block; padding: 4px 20px; color: var(--ink); text-decoration: none; font-size: 0.92rem; cursor: pointer; }
+  #menu a:hover, #menu a.current { background: var(--accent-soft); }
+  #count { color: var(--muted); min-width: 64px; text-align: right; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<!-- One article with class page for each explanation. -->
+<article class="page">
+<h1>Trace one message from webhook to reply</h1>
+<p class="sub">feature/opensearch-observability · 2026-12-19 · ready for review</p>
+<div class="goal"><b>Goal.</b> Find why a message got no answer from the logs alone. Search one place by <code>conversationId</code>.</div>
+
+<h2>How it works</h2>
+<div class="grid">
+<div class="card"><h3>One place to search</h3><p>The API and the worker send logs and spans through OpenTelemetry to OpenSearch. Without <code>OTEL_EXPORTER_OTLP_ENDPOINT</code>, they send nothing.</p></div>
+<div class="card"><h3>A log on every step</h3><p>Each step writes a log. A skipped, rejected or retried step also says why.</p></div>
+<div class="card"><h3>Specific errors</h3><p>An error log has the cause, code, provider status and provider answer, when they exist. A crash names the message or the job.</p></div>
+<div class="card"><h3>One command</h3><p><code>bun run dev:all</code> starts Postgres, the stack, the migrations, ngrok, the API and the worker. It waits when ngrok is still busy.</p></div>
+</div>
+
+<h2>The full flow</h2>
+<p>The diagram shows one message, its stops and where the telemetry goes.</p>
+<svg viewBox="0 0 860 640" role="img" aria-label="Flow of one message and its telemetry"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--muted)"/></marker></defs><rect class="box" x="20" y="20" width="390" height="128" rx="8"/><rect class="head" x="20" y="20" width="390" height="28" rx="8"/><text class="title" x="32" y="39">API: POST /whatsapp/webhook</text><text x="32" y="67">Webhook received (with the body)</text><text x="32" y="85">Check the signature</text><text x="32" y="103">Parse, then count messages and statuses</text><text x="32" y="121">Save each message, step by step</text><text x="32" y="139">Apply each delivery status</text><rect class="box" x="450" y="20" width="390" height="110" rx="8"/><rect class="head2" x="450" y="20" width="390" height="28" rx="8"/><text class="title" x="462" y="39">Stops, each with a reason</text><text x="462" y="67">401: which signature check failed</text><text x="462" y="85">400: why the body is not a webhook</text><text x="462" y="103">Not saved: duplicate, unknown_channel,</text><text x="462" y="121">or not_allowed</text><rect class="box" x="20" y="190" width="390" height="56" rx="8"/><rect class="head2" x="20" y="190" width="390" height="28" rx="8"/><text class="title" x="32" y="209">PostgreSQL</text><text x="32" y="237">Message stored, reply scheduled</text><rect class="box" x="20" y="290" width="390" height="146" rx="8"/><rect class="head" x="20" y="290" width="390" height="28" rx="8"/><text class="title" x="32" y="309">Worker: one reply job</text><text x="32" y="337">Claim the conversation</text><text x="32" y="355">Load history and business config</text><text x="32" y="373">Call the model (fallback on failure)</text><text x="32" y="391">Save the reply as pending</text><text x="32" y="409">Send to WhatsApp, then mark as sent</text><text x="32" y="427">Failure: retry, hold or stop</text><rect class="box" x="450" y="290" width="390" height="110" rx="8"/><rect class="head2" x="450" y="290" width="390" height="28" rx="8"/><text class="title" x="462" y="309">Telemetry (only with an OTLP endpoint)</text><text x="462" y="337">Logs: every step of both processes</text><text x="462" y="355">Spans: request, job, queries,</text><text x="462" y="373">model calls, WhatsApp send</text><text x="462" y="391">Each one has the conversationId</text><rect class="box" x="450" y="450" width="390" height="110" rx="8"/><rect class="head" x="450" y="450" width="390" height="28" rx="8"/><text class="title" x="462" y="469">Local stack (Docker)</text><text x="462" y="497">OpenTelemetry Collector  :4318</text><text x="462" y="515">Data Prepper</text><text x="462" y="533">OpenSearch  :9201, 14 days</text><text x="462" y="551">Dashboards  :5601</text><path class="edge" d="M410 70H448" marker-end="url(#a)"/><path class="edge" d="M215 148V188" marker-end="url(#a)"/><path class="edge" d="M215 246V288" marker-end="url(#a)"/><path class="edge" d="M410 360H448" marker-end="url(#a)"/><path class="edge" d="M645 400V448" marker-end="url(#a)"/><text class="legend" x="20" y="610">Solid arrow: the next step, or where the data goes.</text></svg>
+<div class="comment"><p><b>Order.</b> The body is the first log of a request. Before, it was in the last log, after all the steps.</p>
+<p><b>Quiet worker.</b> The worker looks for work each second. It writes no log when there is no work.</p>
+<p><b>Search.</b> <code>Webhook received</code> has no <code>conversationId</code> yet. Use its <code>traceId</code>.</p></div>
+
+<h2>Parts</h2>
+<table><tr><th>Part</th><th>What it does</th></tr><tr><td><code>lib/telemetry.ts</code></td><td>Opens spans, puts the conversation on them, wraps repositories.</td></tr><tr><td><code>lib/telemetry-sdk.ts</code></td><td>Starts the exporters. Records model calls with the AI SDK.</td></tr><tr><td><code>lib/logger.ts</code></td><td>Writes each line to the console and to OpenTelemetry.</td></tr><tr><td><code>utils/error.utils.ts</code></td><td>Builds the error fields. It leaves out the query values.</td></tr><tr><td><code>observability/</code>, <code>docker-compose.yml</code></td><td>Local stack, index patterns and the retention policy.</td></tr></table>
+
+<h2>Choices worth knowing</h2>
+<table><tr><th>Choice</th><th>Why</th></tr><tr><td>OpenSearch for production data, LangSmith for evals</td><td>See <a href="../adr/0001-opensearch-for-observability-langsmith-for-evals.md">ADR 0001</a>.</td></tr><tr><td>The body is always logged</td><td>Debugging was not possible without it. It includes production and wrong signatures.</td></tr><tr><td>Spans carry no phone, message text or WhatsApp id</td><td>Spans stay free of customer data. Model spans do hold the prompt and the reply.</td></tr><tr><td>A send with an unknown result is not repeated</td><td>The customer must not get the same reply two times.</td></tr></table>
+
+<div class="note"><b>Customer data.</b> Logs hold phone numbers and message text. The rejected-phone log also has the list of allowed phones. A provider error answer is logged up to 1000 characters.</div>
+
+<h2>Test cases</h2>
+<table><tr><th>Acceptance criterion</th><th>Proved by</th></tr><tr><td>One conversation shows request, queries, model call and send <b>(done when)</b></td><td><code>observability.test.ts</code></td></tr><tr><td>Every step and stop has a log</td><td><code>flow-logs.test.ts</code>, <code>webhook.test.ts</code></td></tr><tr><td>An error says what failed and why</td><td><code>error.utils.test.ts</code>, <code>flow-logs.test.ts</code></td></tr><tr><td>No telemetry without an endpoint</td><td><code>telemetry.test.ts</code></td></tr></table>
+<h3>New and changed tests</h3>
+<table><tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr><tr><td>observability: shows the webhook request, the queries, the model call and the send</td><td>A signed message, then the worker</td><td>The whole trace joins on one id; spans hold no phone or id.</td></tr><tr><td>telemetry: stamps the conversation on spans and logs</td><td>Tag, then query and log</td><td>Search by conversation must find both.</td></tr><tr><td>telemetry: gives a parent span every conversation</td><td>Two conversations in one request</td><td>One webhook can hold several customers.</td></tr><tr><td>telemetry: records a query as a child span without its values</td><td>A query in a span</td><td>Values are customer data.</td></tr><tr><td>telemetry: records the error of a failed query without its values</td><td>A failing query</td><td>Errors must not leak values.</td></tr><tr><td>telemetry: records no query span outside a span</td><td>A query with no parent</td><td>The claim each second must not fill the index.</td></tr><tr><td>telemetry: puts the model call under the current span</td><td>A model call in a job</td><td>Model calls belong to the trace.</td></tr><tr><td>telemetry: does nothing without an exporter endpoint</td><td>Empty endpoint</td><td>Production has no collector now.</td></tr><tr><td>telemetry: writes the conversation on the console line</td><td>A log in a tagged span</td><td>Console logs must be searchable too.</td></tr><tr><td>flow: why a message was not saved</td><td>Phone not allowed</td><td>The real failure that had no cause.</td></tr><tr><td>flow: unknown channel</td><td>No channel for the id</td><td>A wrong channel setup must be visible.</td></tr><tr><td>flow: each step of a saved message</td><td>New contact</td><td>No silent sub-step.</td></tr><tr><td>flow: team message starts takeover</td><td>Echo message</td><td>Explains why the bot stops.</td></tr><tr><td>flow: delivery status ignored</td><td>Unknown message id</td><td>A silent drop must be visible.</td></tr><tr><td>flow: webhook counts, also when empty</td><td>No messages, no statuses</td><td>An empty webhook gave no sign.</td></tr><tr><td>flow: which inbound message failed</td><td>Database is down</td><td>The log must name the message.</td></tr><tr><td>flow: which delivery status failed</td><td>Database is down</td><td>The log must name the status.</td></tr><tr><td>flow: which reply job crashed</td><td>Query fails in the job</td><td>The log must name the conversation.</td></tr><tr><td>flow: why the model reply was not usable</td><td>Invalid model output</td><td>The reason was lost before.</td></tr><tr><td>flow: each step of a reply</td><td>Successful job</td><td>No silent step.</td></tr><tr><td>flow: when a failed reply runs again</td><td>Model fails</td><td>Shows the next try.</td></tr><tr><td>flow: a person has the conversation</td><td>Takeover is set</td><td>Explains a missing reply.</td></tr><tr><td>flow: model request and answer</td><td>Fake model</td><td>Shows model and duration.</td></tr><tr><td>webhook: why a signature was rejected</td><td>Wrong secret</td><td>Names the failed check.</td></tr><tr><td>webhook: why a body was rejected</td><td>Not a webhook</td><td>Names the reason.</td></tr><tr><td>webhook: body is logged before the other steps</td><td>Wrong signature</td><td>The order the reader needs.</td></tr><tr><td>datafy.provider: verifySignature cases</td><td>Good, wrong secret, old, changed, no headers</td><td>Each failure has its own name.</td></tr><tr><td>error.utils: status and answer of a provider call</td><td>429 error</td><td>The provider answer explains the failure.</td></tr><tr><td>error.utils: code and message of the cause</td><td>Refused connection</td><td>The top message is not enough.</td></tr><tr><td>error.utils: last error of a retried call</td><td>Three tries</td><td>The status is only in the last error.</td></tr><tr><td>request-logger: leaves out headers, query string and body</td><td>One request line</td><td>The body has its own log now.</td></tr><tr><td>inbound-message: counts saved messages</td><td>Unknown channel error text</td><td>The text says which field to set.</td></tr><tr><td>message-status: failed status log</td><td>Failed after send</td><td>Uses our id, not the WhatsApp id.</td></tr><tr><td>reply-worker: unconfirmed send log</td><td>Sent but not saved</td><td>Uses our id, not the WhatsApp id.</td></tr><tr><td>dev-tunnel: tries again while ngrok holds the address</td><td>Error 334</td><td>A fast restart must work.</td></tr><tr><td>dev-tunnel: gives up after the last attempt</td><td>Always busy</td><td>No endless loop.</td></tr><tr><td>dev-tunnel: tries again while ngrok counts old sessions</td><td>Error 108</td><td>Same restart problem.</td></tr><tr><td>dev-tunnel: no retry after another error</td><td>Error 105</td><td>A real error must show at once.</td></tr></table>
+<div class="comment"><p><b>How they are built.</b> A real test database, a fake Datafy server, fake models and an in-memory exporter.</p>
+<p><b>What they cannot catch.</b> Wrong settings of the Docker stack, and the real ngrok and model services.</p></div>
+<h3>Gaps</h3>
+<ul><li>No automatic test for <code>observability/</code>, <code>docker-compose.yml</code> or <code>dev:all</code>.</li>
+<li>No test for the startup log of the allowed phones.</li>
+<li><code>bun run eval</code> was not run. The model calls got logs only; the prompt and the model did not change.</li></ul>
+<h3>Result</h3>
+<p><code>bunx tsc --noEmit</code> passes. <code>bun run test</code>: 335 tests passed.</p>
+
+<h2>Open points</h2>
+<ul><li><span class="tag">OPEN DECISION</span> Production sends nothing to OpenSearch until OpenSearch runs there.</li>
+<li>A log body longer than 256 characters is readable but not searchable.</li></ul>
+</article>
+
+<div id="menu" role="dialog" aria-label="Contents"></div>
+<nav>
+  <button type="button" id="toc">☰ Contents</button>
+  <button type="button" id="prev">← Back</button>
+  <button type="button" id="next">Next →</button>
+  <div class="bar"><i id="fill"></i></div>
+  <span id="count"></span>
+</nav>
+
+<script>
+  const pages = [...document.querySelectorAll('.page')]
+  const fill = document.getElementById('fill')
+  const count = document.getElementById('count')
+  const prev = document.getElementById('prev')
+  const next = document.getElementById('next')
+  const menu = document.getElementById('menu')
+  const links = []
+  let index = 0
+  let lastGroup = null
+
+  for (const [i, page] of pages.entries()) {
+    const group = page.dataset.group || ''
+    if (group && group !== lastGroup) {
+      const heading = document.createElement('h3')
+      heading.textContent = group
+      menu.append(heading)
+      lastGroup = group
+    }
+    if (group) {
+      const kicker = document.createElement('p')
+      kicker.className = 'kicker'
+      kicker.textContent = group
+      page.prepend(kicker)
+    }
+    const title = page.dataset.title || page.querySelector('h1, h2')?.textContent || `Page ${i + 1}`
+    const link = document.createElement('a')
+    link.textContent = title
+    link.onclick = () => { menu.classList.remove('open'); show(i) }
+    menu.append(link)
+    links.push(link)
+    const following = pages[i + 1]
+    if (following) {
+      const more = document.createElement('a')
+      more.className = 'next-page'
+      const label = document.createElement('small')
+      label.textContent = 'Next explanation'
+      const name = document.createElement('strong')
+      name.textContent = `${following.dataset.title || following.querySelector('h1, h2')?.textContent} →`
+      more.append(label, name)
+      more.onclick = () => show(i + 1)
+      page.append(more)
+    }
+  }
+
+  const groupStarts = pages.flatMap((page, i) =>
+    i === 0 || page.dataset.group !== pages[i - 1].dataset.group ? [i] : [])
+
+  function jumpGroup(direction) {
+    const current = groupStarts.filter((start) => start <= index).length - 1
+    const target = direction > 0 ? current + 1 : (index > groupStarts[current] ? current : current - 1)
+    show(groupStarts[Math.max(0, Math.min(groupStarts.length - 1, target))])
+  }
+
+  function show(n) {
+    index = Math.max(0, Math.min(pages.length - 1, n))
+    for (const [i, page] of pages.entries()) page.classList.toggle('active', i === index)
+    window.scrollTo(0, 0)
+    fill.style.width = `${((index + 1) / pages.length) * 100}%`
+    count.textContent = `${index + 1} / ${pages.length}`
+    for (const [i, link] of links.entries()) link.classList.toggle('current', i === index)
+    prev.disabled = index === 0
+    next.disabled = index === pages.length - 1
+    history.replaceState(null, '', `#${index + 1}`)
+  }
+
+  document.getElementById('toc').onclick = () => menu.classList.toggle('open')
+  prev.onclick = () => show(index - 1)
+  next.onclick = () => show(index + 1)
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key === 'ArrowRight') { event.preventDefault(); event.shiftKey ? jumpGroup(1) : show(index + 1) }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); event.shiftKey ? jumpGroup(-1) : show(index - 1) }
+    if (event.key === 'm') menu.classList.toggle('open')
+    if (event.key === 'Escape') menu.classList.remove('open')
+  })
+  show((Number.parseInt(location.hash.slice(1), 10) || 1) - 1)
+</script>
+</body>
+</html>

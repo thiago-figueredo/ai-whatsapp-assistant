@@ -1,6 +1,8 @@
 import {
   isLocal,
+  isTunnelBusy,
   parseTunnelUrl,
+  retryBusyTunnel,
 } from "../utils/dev-tunnel.utils";
 
 const port = process.env.PORT ?? "3000";
@@ -16,7 +18,8 @@ function startTunnel(): Promise<string> {
     ["ngrok", "http", port, "--log=stdout", "--log-format=json"],
     {
       stdout: "pipe",
-      stderr: "inherit",
+      // The log on stdout already has the error.
+      stderr: "ignore",
     },
   );
   children.push(ngrok);
@@ -50,7 +53,14 @@ process.on("SIGTERM", () => stop(0));
 
 if (isLocal(process.env)) {
   try {
-    const url = await startTunnel();
+    const url = await retryBusyTunnel(
+      () =>
+        startTunnel().catch((error) => {
+          if (isTunnelBusy(error)) console.log("ngrok still holds the last session. Trying again...");
+          throw error;
+        }),
+      { attempts: 15, delayMs: 2000 },
+    );
     console.log(`🌐 Webhook URL: ${url}/whatsapp/webhook`);
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
@@ -58,9 +68,12 @@ if (isLocal(process.env)) {
   }
 }
 
-const api = Bun.spawn(["bun", "run", "--watch", "src/index.ts"], {
-  stdio: ["inherit", "inherit", "inherit"],
-});
-children.push(api);
+const entries = ["src/index.ts", ...(process.argv.includes("--worker") ? ["src/worker.ts"] : [])];
+const apps = entries.map((entry) =>
+  Bun.spawn(["bun", "run", "--watch", entry], {
+    stdio: ["inherit", "inherit", "inherit"],
+  }),
+);
+children.push(...apps);
 
-stop(await api.exited);
+stop(await Promise.race(apps.map((app) => app.exited)));

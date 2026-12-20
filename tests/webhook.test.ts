@@ -5,6 +5,7 @@ import { buildNewChannel, createBusiness } from "./factories";
 import { allConversations, allMessages } from "./inbound-message.utils";
 import { metadata, SECRET, signedRequest, statusEvent, textMessage, webhook, type PostOptions } from "./webhook.utils";
 import { logger } from "../lib/logger";
+import { captureLogs } from "./flow-logs.utils";
 
 const ENCRYPTION_KEY = "webhook-test-key-0123456789-abcdefghij";
 
@@ -74,6 +75,31 @@ describe("POST /whatsapp/webhook", () => {
     expect(response.status).toBe(401);
   });
 
+  it("says why a signature was rejected", async () => {
+    const logs = captureLogs();
+
+    await post(textMessage, { secret: "wrong" });
+
+    expect(logs.fieldsOf("Webhook signature rejected")).toMatchObject({ reason: "signature_mismatch" });
+  });
+
+  it("logs the body before the other steps, also for a wrong signature", async () => {
+    const logs = captureLogs();
+
+    await post({ a: 1 }, { secret: "wrong" });
+
+    expect(logs.messages()[0]).toBe("Webhook received");
+    expect(logs.fieldsOf("Webhook received")).toMatchObject({ webhookBody: expect.stringContaining('"a": 1') });
+  });
+
+  it("says why a body was rejected", async () => {
+    const logs = captureLogs();
+
+    await post({ a: 1 });
+
+    expect(logs.fieldsOf("Webhook body rejected")).toMatchObject({ reason: expect.any(String) });
+  });
+
   it.each([
     ["text that is not JSON", "nope"],
     ["JSON that is not a webhook", { a: 1 }],
@@ -113,6 +139,9 @@ describe("POST /whatsapp/webhook", () => {
 
     expect(response.status).toBe(200);
     expect((await allMessages(testDb.db)).filter((m) => m.externalId === "wamid.unknown")).toHaveLength(0);
-    expect(logger.error).toHaveBeenCalledWith("No channel for phone number id UNKNOWN");
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "inbound.unknown_channel_config" }),
+      "No channel for phone number id UNKNOWN. Set channels.external_id to this value.",
+    );
   });
 });

@@ -27,6 +27,7 @@
 - Always move the helper functions of a test file into their own file (`tests/<name>.utils.ts`). The main test file keeps only `describe`, `it` and setup, so it stays short and easy to read.
 - Build test data with the factories in `tests/factories/`: one factory for each table, with `build<Entity>` (plain values) and `create<Entity>` (inserts the row). Do not write row values by hand in a test.
 - Check library docs with Context7 before you write code that uses a library.
+- Log every step and sub-step of a flow, and why a step was skipped, rejected or retried, so that one flow can be traced from the logs alone.
 - Never log or commit secrets. Provider tokens stay encrypted in Postgres.
 
 ## Database

@@ -16,6 +16,10 @@ The first message that the business sends to a customer. It greets the customer 
 **Intake Field**:
 One piece of data that a Workflow needs from the customer.
 
+**Intake Form**:
+A form that the customer fills inside WhatsApp to give the values of Intake Fields. A Workflow has at most one current Intake Form, and it has the same Intake Fields as the Workflow.
+_Avoid_: Menu, choice list
+
 **Eval Case**:
 A fixed conversation that ends with a customer message, together with what a good answer to that message must satisfy. Only the answer to that last message is judged.
 _Avoid_: Test case, scenario, simulation

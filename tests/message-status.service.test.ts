@@ -57,7 +57,10 @@ describe("MessageStatusService.processStatuses", () => {
     await service().processStatuses([event({ status: "failed", errorCode: "131047" })], NOW);
 
     expect(await bot()).toMatchObject({ status: "failed", errorCode: "131047", failedAt: NOW });
-    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("WINDOW_CLOSED"));
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: "WINDOW_CLOSED", replyId: (await bot()).id }),
+      "Reply failed after the send",
+    );
   });
 
   it("ignores a failed status for a message that was delivered", async () => {

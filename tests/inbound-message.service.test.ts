@@ -309,7 +309,10 @@ describe("InboundMessageService.processEvents", () => {
     const saved = await service.processEvents([first, first, echo, unknown], NOW);
 
     expect(saved).toBe(2);
-    expect(error).toHaveBeenCalledWith("No channel for phone number id UNKNOWN");
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "inbound.unknown_channel_config" }),
+      "No channel for phone number id UNKNOWN. Set channels.external_id to this value.",
+    );
     error.mockRestore();
   });
 });
