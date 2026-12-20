@@ -60,6 +60,8 @@ export function startTelemetry({
   logExporter,
   batch = true,
 }: Options) {
+  // The stdout logs need the conversationId even when nothing is exported.
+  context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
   if (!endpoint && !spanExporter) return { shutdown: async () => {} };
 
   const spans = spanExporter ?? new OTLPTraceExporter({ timeoutMillis: EXPORT_TIMEOUT_MS });
@@ -83,7 +85,6 @@ export function startTelemetry({
     ],
   });
 
-  context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
   trace.setGlobalTracerProvider(tracerProvider);
   logs.setGlobalLoggerProvider(loggerProvider);
   registerTelemetry(new OpenTelemetry());

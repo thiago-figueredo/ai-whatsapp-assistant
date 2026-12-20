@@ -85,7 +85,7 @@ describe("telemetry", () => {
 });
 
 describe("startTelemetry", () => {
-  it("does nothing without an exporter endpoint", async () => {
+  it("exports nothing without an exporter endpoint", async () => {
     const disabled = startTelemetry({ serviceName: "test", endpoint: "" });
 
     await expect(disabled.shutdown()).resolves.toBeUndefined();
