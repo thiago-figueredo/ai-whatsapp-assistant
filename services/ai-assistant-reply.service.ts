@@ -6,6 +6,7 @@ import {
 import {
   PROMPT_BUSINESS_SCHEMA,
   PROMPT_WORKFLOW_SCHEMA,
+  type PromptBusiness,
   type PromptWorkflow,
 } from "../schemas/prompt-input.schema";
 import {
@@ -73,14 +74,9 @@ export class AIAssistantReplyService {
       return { ok: false, reason };
     }
 
-    return {
-      ok: true,
-      value: withWelcomeMessage(
-        withWhatsappFormat(withHumanHandoff(output.data), workflows.value, input.state),
-        workflows.value,
-        input.state,
-      ),
-    };
+    const formatted = withWhatsappFormat(withHumanHandoff(output.data), workflows.value, input.state);
+
+    return { ok: true, value: withWelcomeMessage(formatted, business.value, workflows.value, input.state) };
   }
 }
 
@@ -114,20 +110,16 @@ function withWhatsappFormat(
   return { ...output, reply: asksForData ? appendMissingFields(formatted, missing) : formatted };
 }
 
-// The template asks for every field, so it fits only a request that brings no data yet.
+// A request goes on without the welcome, so only a bare greeting gets it.
 function withWelcomeMessage(
   output: AIAssistantOutput,
+  { welcomeMessage }: PromptBusiness,
   workflows: PromptWorkflow[],
   { isFirstMessage }: PromptState,
 ): AIAssistantOutput {
-  const startsWorkflow =
-    isFirstMessage &&
-    output.primary_intent === "intake" &&
-    !output.needs_human &&
-    output.collected_data.length === 0;
+  const onlyGreets = isFirstMessage && output.primary_intent === "greeting" && !output.needs_human;
+  if (!onlyGreets || !welcomeMessage) return output;
 
-  const welcome = workflows.find(
-    (w) => w.slug === output.workflow,
-  )?.welcomeMessage;
-  return startsWorkflow && welcome ? { ...output, reply: welcome, options: [] } : output;
+  const options = workflows.flatMap(({ title }) => title ?? []);
+  return { ...output, reply: welcomeMessage, options, workflow: null, collected_data: [] };
 }

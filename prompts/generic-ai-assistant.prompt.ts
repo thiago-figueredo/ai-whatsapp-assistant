@@ -17,6 +17,11 @@ export type PromptInput = {
 
 const list = (items: string[]) => items.map((item) => `- ${item}`).join("\n");
 
+function describeField(f: PromptWorkflow["intakeFields"][number]) {
+  const type = f.type === "choice" ? `choice: ${f.options.join(" | ")}` : f.type;
+  return `${f.key}: ${f.label} (${type}, example: ${f.example})`;
+}
+
 function describeWorkflows(workflows: PromptWorkflow[]): string {
   if (workflows.length === 0) {
     return "This business has no workflows. Answer every question from the business summary and services.";
@@ -24,10 +29,8 @@ function describeWorkflows(workflows: PromptWorkflow[]): string {
   return workflows
     .map(
       (w) =>
-        `Workflow "${w.slug}"\nUse when: ${w.whenToUse}\nFields to collect:\n${list(
-          w.intakeFields.map(
-            (f) => `${f.key}: ${f.label} (${f.type}, example: ${f.example})`,
-          ),
+        `Workflow "${w.slug}"\n${w.title ? `Title shown to the customer: ${w.title}\n` : ""}Use when: ${w.whenToUse}\nFields to collect:\n${list(
+          w.intakeFields.map(describeField),
         )}`,
     )
     .join("\n\n");

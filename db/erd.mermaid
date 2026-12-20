@@ -14,6 +14,7 @@ erDiagram
         text summary
         text_array services
         jsonb ai_assistant
+        text welcome_message "nullable"
         timestamptz created_at
         timestamptz updated_at
     }
@@ -33,10 +34,10 @@ erDiagram
         uuid id PK
         uuid business_id FK, UK "unique with slug"
         text slug UK "unique with business_id"
+        text title "nullable, shown to the customer"
         text when_to_use
         jsonb intake_fields "default []"
         text completion_message
-        text welcome_message "nullable"
         timestamptz created_at
         timestamptz updated_at
     }

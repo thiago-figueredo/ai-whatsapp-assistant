@@ -13,6 +13,7 @@ export class BusinessConfigRepository {
         summary: businesses.summary,
         services: businesses.services,
         aiAssistant: businesses.aiAssistant,
+        welcomeMessage: businesses.welcomeMessage,
       })
       .from(channels)
       .innerJoin(businesses, eq(businesses.id, channels.businessId))
@@ -27,7 +28,7 @@ export class BusinessConfigRepository {
         whenToUse: workflows.whenToUse,
         intakeFields: workflows.intakeFields,
         completionMessage: workflows.completionMessage,
-        welcomeMessage: workflows.welcomeMessage,
+        title: workflows.title,
       })
       .from(workflows)
       .where(eq(workflows.businessId, businessId))

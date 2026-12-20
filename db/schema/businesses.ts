@@ -9,6 +9,7 @@ export const businesses = pgTable("businesses", {
   summary: text("summary").notNull(),
   services: text("services").array().notNull(),
   aiAssistant: jsonb("ai_assistant").$type<AIAssistant>().notNull(),
+  welcomeMessage: text("welcome_message"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

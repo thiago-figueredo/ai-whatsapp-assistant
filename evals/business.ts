@@ -12,6 +12,8 @@ export const business: PromptBusiness = {
     Em dia nublado as placas geram menos, mas continuam gerando.
     `,
   services: ["Simulação de financiamento", "Instalação de energia solar"],
+  welcomeMessage:
+    "Olá! Sou o assistente de IA da *Lampião*.\n\nComo posso ajudar?",
   aiAssistant: {
     language: "pt-BR",
     guardrails: [
@@ -45,7 +47,6 @@ export const workflows: PromptWorkflow[] = [
     ],
     completionMessage:
       "✅ Recebi tudo!\n\nNossa equipe vai preparar sua *simulação*.",
-    welcomeMessage:
-      "Olá! Sou o assistente de IA da *Lampião*.\n\nNossa equipe vai confirmar o valor com uma *simulação*.\n\nPara começar, me diga:\n- Nome\n- Cidade\n- Consumo médio por mês em kWh",
+    title: "Orçamento",
   },
 ];

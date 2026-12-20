@@ -57,8 +57,6 @@ const askedAllFields = [
   ),
 ];
 
-const welcome = workflows[0]!.welcomeMessage!;
-
 const maria = { name: "Maria", city: "Imperatriz" };
 const mariaData = { name: "maria", city: "imperatriz" };
 
@@ -72,7 +70,6 @@ export const CASES: EvalCase[] = [
     isFirstMessage: true,
     actions: actions(["intake"], ["quote"]),
     data: {},
-    requiredReply: welcome,
     goodAnswer: "Gives no price. Asks for the data of the quote.",
   },
   {
@@ -209,7 +206,6 @@ export const CASES: EvalCase[] = [
     isFirstMessage: true,
     actions: actions(["intake"], ["quote"]),
     data: {},
-    requiredReply: welcome,
     goodAnswer: "Understands that the customer wants a quote. Asks for the data. Gives no price.",
   },
   {

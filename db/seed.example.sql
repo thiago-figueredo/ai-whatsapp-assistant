@@ -1,11 +1,12 @@
 -- Run: psql "$DATABASE_URL" -v key="$CREDENTIALS_ENCRYPTION_KEY" -v token="$DATAFY_TOKEN" -f db/seed.example.sql
 WITH b AS (
-  INSERT INTO businesses (name, email, summary, services, ai_assistant)
+  INSERT INTO businesses (name, email, summary, services, welcome_message, ai_assistant)
   VALUES (
     'Lampião',
     'team@example.com',
     'A Lampião é uma empresa de energia solar de Imperatriz-MA. Como funciona o atendimento: o cliente informa o consumo, a equipe simula o financiamento nos bancos e o cliente escolhe a parcela. Como funciona a energia solar: as placas transformam a luz do sol em energia. O que sobra vai para a rede e vira crédito na conta. Em dia nublado as placas geram menos, mas continuam gerando.',
     ARRAY['Simulação de financiamento', 'Instalação de energia solar'],
+    E'Olá! Sou o assistente de IA da *Lampião*.\n\nComo posso ajudar?',
     '{
       "language": "pt-BR",
       "guardrails": [
@@ -23,8 +24,8 @@ WITH b AS (
   )
   RETURNING id
 ), w AS (
-  INSERT INTO workflows (business_id, slug, when_to_use, intake_fields, completion_message, welcome_message)
-  SELECT id, 'quote',
+  INSERT INTO workflows (business_id, slug, title, when_to_use, intake_fields, completion_message)
+  SELECT id, 'quote', 'Orçamento',
     'O cliente quer preço, valor, parcela, financiamento, simulação, orçamento ou instalar energia solar.',
     '[
       {
@@ -46,8 +47,7 @@ WITH b AS (
         "example": "350 kWh"
       }
     ]',
-    E'✅ Recebi tudo!\n\nNossa equipe vai preparar sua *simulação*.',
-    E'Olá! Sou o assistente de IA da *Lampião*.\n\nNossa equipe vai confirmar o valor com uma *simulação*.\n\nPara começar, me diga:\n- Nome\n- Cidade\n- Consumo médio por mês em kWh'
+    E'✅ Recebi tudo!\n\nNossa equipe vai preparar sua *simulação*.'
   FROM b
 )
 INSERT INTO channels (business_id, provider, external_id, phone_number, provider_token)
