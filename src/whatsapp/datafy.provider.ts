@@ -89,6 +89,9 @@ function sendFailure(httpStatus: number, data: unknown) {
 
 type Message = z.infer<typeof MESSAGE>;
 
+const dropped = (reason: string, fields: Record<string, unknown> = {}) =>
+  logger.warn({ event: "webhook.item_dropped", reason, ...fields }, "Webhook item dropped");
+
 function bodyOf({ type, text, interactive }: Message) {
   if (type === "text" && text) return text.body;
   const tapped = interactive?.button_reply ?? interactive?.list_reply;
@@ -120,13 +123,20 @@ export class DatafyProvider implements WhatsappProvider {
     return webhook.data.entry
       .flatMap(({ changes }) => changes)
       .flatMap(({ value: { metadata, messages = [], message_echoes = [] } }) => {
-        if (!metadata) return [];
+        if (!metadata) {
+          const items = messages.length + message_echoes.length;
+          if (items > 0) dropped("the change has no metadata", { items });
+          return [];
+        }
         const businessPhone = metadata.display_phone_number ?? null;
         const channelExternalId = metadata.phone_number_id;
 
         const fromCustomer = messages.flatMap((message) => {
           const customerId = message.from_user_id ?? message.from;
-          if (!customerId) return [];
+          if (!customerId) {
+            dropped("the message has no customer id", { waMessageId: message.id });
+            return [];
+          }
 
           return [
             {
@@ -143,7 +153,10 @@ export class DatafyProvider implements WhatsappProvider {
 
         const fromTeam = message_echoes.flatMap((message) => {
           const customerId = message.to_user_id ?? message.to;
-          if (!customerId) return [];
+          if (!customerId) {
+            dropped("the echo has no customer id", { waMessageId: message.id });
+            return [];
+          }
 
           return [
             {
@@ -169,11 +182,19 @@ export class DatafyProvider implements WhatsappProvider {
     return webhook.data.entry
       .flatMap(({ changes }) => changes)
       .flatMap(({ value: { metadata, statuses = [] } }) => {
-        if (!metadata) return [];
+        if (!metadata) {
+          if (statuses.length > 0) dropped("the change has no metadata", { statuses: statuses.length });
+          return [];
+        }
         return statuses
           .flatMap((entry) => {
             const parsed = STATUS.safeParse(entry);
-            return parsed.success && DELIVERY_STATUSES.has(parsed.data.status) ? [parsed.data] : [];
+            if (parsed.success && DELIVERY_STATUSES.has(parsed.data.status)) return [parsed.data];
+            dropped(
+              parsed.success ? `status ${parsed.data.status} is not a delivery status` : "the status is not readable",
+              parsed.success ? { waMessageId: parsed.data.id } : {},
+            );
+            return [];
           })
           .map(({ id, status, errors }) => ({
             channelExternalId: metadata.phone_number_id,
@@ -184,17 +205,22 @@ export class DatafyProvider implements WhatsappProvider {
       });
   }
 
-  async sendText({ phoneNumberId, token, to, body, options }: SendTextProps) {
+  async sendText({ phoneNumberId, token, to, body, options }: SendTextProps): Promise<{ externalId: string; httpStatus?: number }> {
     const message = buildMenuMessage(body, options);
     logger.info(
-      { kind: message.kind, optionCount: options?.length ?? 0 },
+      {
+        event: "reply.send.message_kind",
+        messageKind: message.kind,
+        optionCount: options?.length ?? 0,
+        reason: message.reason,
+      },
       `Send a ${message.kind} message because ${message.reason}`,
     );
     if (message.length > MAX_TEXT_LENGTH) {
       throw new SendFailedError(classifySendError({ httpStatus: 400 }), "text_too_long", `${message.length} characters`);
     }
     try {
-      const { data } = await this.http.post(
+      const { data, status: httpStatus } = await this.http.post(
         `/${encodeURIComponent(phoneNumberId)}/messages`,
         {
           messaging_product: "whatsapp",
@@ -208,7 +234,7 @@ export class DatafyProvider implements WhatsappProvider {
       const response = SEND_RESPONSE.safeParse(data);
       if (!response.success) throw new SendOutcomeUnknownError("Datafy response has no message id");
 
-      return { externalId: response.data.messages[0].id };
+      return { externalId: response.data.messages[0].id, httpStatus };
     } catch (error) {
       if (!axios.isAxiosError(error)) throw error;
       if (error.response) throw sendFailure(error.response.status, error.response.data);

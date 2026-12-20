@@ -57,8 +57,7 @@ describe("flow logs", () => {
     expect(logs.fieldsOf("Inbound message not_allowed")).toMatchObject({
       result: "not_allowed",
       sender: "customer",
-      customerPhone: "5599",
-      allowedPhones: ["5500000000000"],
+            allowedPhones: ["5500000000000"],
       reason: "the customer phone is not in ALLOWED_PHONES",
     });
   });
@@ -81,7 +80,7 @@ describe("flow logs", () => {
     ).rejects.toThrow("database is down");
 
     expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ errorMessage: "database is down", externalId: "wamid.crash" }),
+      expect.objectContaining({ errorMessage: "database is down", waMessageId: "wamid.crash" }),
       "Inbound message failed",
     );
   });
@@ -94,7 +93,7 @@ describe("flow logs", () => {
     ).rejects.toThrow("database is down");
 
     expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ errorMessage: "database is down", externalId: "wamid.crash" }),
+      expect.objectContaining({ errorMessage: "database is down", waMessageId: "wamid.crash" }),
       "Delivery status failed",
     );
   });
@@ -165,8 +164,8 @@ describe("flow logs", () => {
 
     await new WebhookService(inbound(), statuses()).process({ events: [], statuses: [] });
 
-    expect(logs.fieldsOf("Webhook parsed")).toEqual({ messages: 0, statuses: 0 });
-    expect(logs.fieldsOf("Webhook processed")).toEqual({ saved: 0, statusesApplied: 0 });
+    expect(logs.fieldsOf("Webhook parsed")).toMatchObject({ messages: 0, statuses: 0 });
+    expect(logs.fieldsOf("Webhook processed")).toMatchObject({ saved: 0, statusesApplied: 0 });
   });
 
   it("logs each step of a reply", async () => {
@@ -178,7 +177,9 @@ describe("flow logs", () => {
     expect(logs.messages()).toEqual([
       "Conversation claimed",
       "Reply job started",
+      "History loaded",
       "Business config loaded",
+      "Reply decided",
       "Reply generated",
       "Reply saved as pending",
       "Sending reply to WhatsApp",
@@ -196,7 +197,7 @@ describe("flow logs", () => {
 
     await buildWorker(testDb.db, { baseUrl, generate: gemini.generate }).processDue(NOW);
 
-    expect(logs.fieldsOf("Reply rescheduled")).toEqual({
+    expect(logs.fieldsOf("Reply rescheduled")).toMatchObject({
       attempts: 1,
       processAt: new Date(NOW.getTime() + 30_000),
     });
@@ -208,7 +209,11 @@ describe("flow logs", () => {
 
     await work();
 
-    expect(logs.messages()).toEqual(["Conversation claimed", "Reply skipped: a person has the conversation"]);
+    expect(logs.messages()).toEqual([
+      "Conversation claimed",
+      "Reply skipped: a person has the conversation",
+      "Messages closed without a reply",
+    ]);
   });
 
   it("logs the model request and its answer", async () => {

@@ -10,10 +10,13 @@ export class WebhookService {
   ) {}
 
   async process({ events, statuses }: { events: WhatsappEvent[]; statuses: WhatsappStatusEvent[] }) {
-    logger.info({ messages: events.length, statuses: statuses.length }, "Webhook parsed");
+    logger.info(
+      { event: "webhook.parsed", messages: events.length, statuses: statuses.length },
+      "Webhook parsed",
+    );
     const received = await this.inboundMessages.processEvents(events);
     const statusesApplied = await this.messageStatuses.processStatuses(statuses);
-    logger.info({ saved: received, statusesApplied }, "Webhook processed");
+    logger.info({ event: "webhook.processed", saved: received, statusesApplied }, "Webhook processed");
     return received;
   }
 }

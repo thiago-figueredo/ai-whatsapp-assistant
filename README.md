@@ -59,6 +59,8 @@ Each step and sub-step of the webhook and worker flows writes a log. To find a p
 - `logs-otel-v1*`: API and worker logs.
 - `otel-v1-apm-span*`: webhook request, queries, model calls and WhatsApp send. Open the `traceId` in Observability > Trace Analytics to see one request or job as a whole.
 
+The API and the worker log each query as `DB query: <SQL>`, without the parameter values. The log also has the row count, `durationMs` and `waitMs` (the wait for a connection). A failed query is `DB query failed: <SQL>`. Queries outside a request or job, such as the worker claim every second, show only with `LOG_LEVEL=debug`.
+
 The data is deleted after 14 days. The API logs always have the webhook body (`attributes.body` of `Webhook received`, the first log of a request; it has no `conversationId`, so search for its `traceId`), also in production and for requests with a wrong signature. The body has customer phone numbers and message text.
 
 ## Allowed phones

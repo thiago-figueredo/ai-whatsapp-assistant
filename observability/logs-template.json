@@ -1,0 +1,22 @@
+{
+  "index_patterns": ["logs-otel-v1-*"],
+  "order": 1,
+  "mappings": {
+    "properties": {
+      "attributes": {
+        "properties": {
+          "webhookBody": { "type": "text" },
+          "responseBody": { "type": "text" },
+          "errorMessage": { "type": "text" },
+          "errorCause": { "type": "text" },
+          "errorStack": { "type": "text" },
+          "errorResponse": { "type": "text" },
+          "query": { "type": "text" },
+          "reason": { "type": "text", "fields": { "keyword": { "type": "keyword", "ignore_above": 256 } } },
+          "httpStatus": { "type": "long" },
+          "deliveryStatus": { "type": "keyword" }
+        }
+      }
+    }
+  }
+}

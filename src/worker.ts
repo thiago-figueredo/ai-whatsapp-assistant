@@ -13,8 +13,8 @@ import { startTelemetry } from "../lib/telemetry-sdk";
 import { enableLlmTracing, flushTraces } from "../lib/tracing";
 import { logCrashes } from "../utils/crash-logger.utils";
 
-logCrashes(logger);
 const telemetry = startTelemetry({ serviceName: "worker" });
+logCrashes(logger, telemetry.shutdown);
 enableLlmTracing();
 
 const worker = new ReplyWorkerService({
@@ -33,7 +33,7 @@ const worker = new ReplyWorkerService({
 });
 
 const stop = startReplyLoop(worker);
-logger.info("Reply worker is running");
+logger.info({ event: "worker.started" }, "Reply worker is running");
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, async () => {

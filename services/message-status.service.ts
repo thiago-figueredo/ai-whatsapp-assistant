@@ -13,7 +13,10 @@ export class MessageStatusService {
     for (const status of statuses) {
       const changed = await inSpan("message-status", () =>
         this.applyStatus(status, now).catch((error: unknown) => {
-          logger.error({ ...errorFields(error), externalId: status.externalId }, "Delivery status failed");
+          logger.error(
+            { event: "delivery.failed", ...errorFields(error), waMessageId: status.externalId },
+            "Delivery status failed",
+          );
           throw error;
         }),
       );
@@ -24,23 +27,28 @@ export class MessageStatusService {
 
   private async applyStatus(status: WhatsappStatusEvent, now: Date) {
     const { externalId, errorCode } = status;
-    logger.info({ externalId, status: status.status, errorCode }, "Delivery status received");
+    const fields = { waMessageId: externalId, deliveryStatus: status.status };
+    logger.info({ event: "delivery.received", ...fields, errorCode }, "Delivery status received");
     const message = await this.unitOfWork.run(({ outbox }) => outbox.applyStatus({ ...status, at: now }));
     if (!message) {
       // Either no reply of ours has this id, or it already has this status or a later one.
-      logger.info({ externalId, status: status.status }, "Delivery status ignored");
+      const reason = "no reply has this id, or it already has this status or a later one";
+      logger.info({ event: "delivery.ignored", ...fields, reason }, "Delivery status ignored");
       return false;
     }
 
     const { conversationId, messageId } = message;
     tagConversation(conversationId);
-    logger.info({ messageId, status: status.status }, "Delivery status applied");
+    logger.info({ event: "delivery.applied", ...fields, replyId: messageId }, "Delivery status applied");
     if (status.status === "failed") this.logFailure(messageId, status);
     return true;
   }
 
   private logFailure(messageId: string, { errorCode }: WhatsappStatusEvent) {
     const { kind } = classifySendError({ metaCode: errorCode === null ? undefined : Number(errorCode) });
-    logger.error(`Message ${messageId} failed after the send (${kind}, ${errorCode ?? "no code"})`);
+    logger.error(
+      { event: "delivery.send_failed", replyId: messageId, errorCode, reason: kind },
+      "Reply failed after the send",
+    );
   }
 }

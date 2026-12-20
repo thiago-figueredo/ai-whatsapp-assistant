@@ -1,0 +1,31 @@
+{
+  "attributes": {
+    "title": "App logs",
+    "columns": [
+      "severityText",
+      "resource.attributes.service.name",
+      "body",
+      "attributes.reason",
+      "attributes.conversationId",
+      "attributes.waMessageId",
+      "attributes.durationMs",
+      "traceId"
+    ],
+    "sort": [
+      [
+        "time",
+        "desc"
+      ]
+    ],
+    "kibanaSavedObjectMeta": {
+      "searchSourceJSON": "{\"query\": {\"language\": \"kuery\", \"query\": \"not attributes.event: \\\"db.query\\\"\"}, \"filter\": [], \"indexRefName\": \"kibanaSavedObjectMeta.searchSourceJSON.index\"}"
+    }
+  },
+  "references": [
+    {
+      "name": "kibanaSavedObjectMeta.searchSourceJSON.index",
+      "type": "index-pattern",
+      "id": "logs-otel-v1"
+    }
+  ]
+}

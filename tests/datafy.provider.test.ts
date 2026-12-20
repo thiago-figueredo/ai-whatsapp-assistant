@@ -165,7 +165,7 @@ describe("sendText", () => {
     provider.sendText({ phoneNumberId: "PNID", token: "sk_channel", to: "5599", body: "ola" });
 
   it("sends the text with the token of the channel and returns the wamid", async () => {
-    expect(await send()).toEqual({ externalId: fakeDatafy.sentWamid });
+    expect(await send()).toEqual({ externalId: fakeDatafy.sentWamid, httpStatus: 200 });
 
     const [sent] = fakeDatafy.requests;
     expect(sent.path).toBe("/v1/PNID/messages");

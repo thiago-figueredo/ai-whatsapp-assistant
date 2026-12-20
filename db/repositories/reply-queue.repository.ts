@@ -7,6 +7,7 @@ export type ClaimedConversation = {
   lease: Date;
   collectedData: Record<string, string>;
   contact: {
+    id: string;
     phone: string | null;
     customerId: string;
     humanTakeoverAt: Date | null;
@@ -19,7 +20,7 @@ export type ClaimedConversation = {
   };
 };
 
-export type GroupMessage = { id: string; attempts: number; createdAt: Date };
+export type GroupMessage = { id: string; externalId: string | null; attempts: number; createdAt: Date };
 
 export class ReplyQueueRepository {
   constructor(private readonly db: Executor) {}
@@ -61,6 +62,7 @@ export class ReplyQueueRepository {
         id: conversations.id,
         collectedData: conversations.collectedData,
         contact: {
+          id: contacts.id,
           phone: contacts.phone,
           customerId: contacts.customerId,
           humanTakeoverAt: contacts.humanTakeoverAt,
@@ -89,6 +91,7 @@ export class ReplyQueueRepository {
     return this.db
       .select({
         id: messages.id,
+        externalId: messages.externalId,
         attempts: messages.attempts,
         createdAt: messages.createdAt,
       })

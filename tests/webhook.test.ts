@@ -80,7 +80,7 @@ describe("POST /whatsapp/webhook", () => {
 
     await post(textMessage, { secret: "wrong" });
 
-    expect(logs.fieldsOf("Webhook signature rejected")).toEqual({ reason: "signature_mismatch" });
+    expect(logs.fieldsOf("Webhook signature rejected")).toMatchObject({ reason: "signature_mismatch" });
   });
 
   it("logs the body before the other steps, also for a wrong signature", async () => {
@@ -89,7 +89,7 @@ describe("POST /whatsapp/webhook", () => {
     await post({ a: 1 }, { secret: "wrong" });
 
     expect(logs.messages()[0]).toBe("Webhook received");
-    expect(logs.fieldsOf("Webhook received")).toEqual({ body: expect.stringContaining('"a": 1') });
+    expect(logs.fieldsOf("Webhook received")).toMatchObject({ webhookBody: expect.stringContaining('"a": 1') });
   });
 
   it("says why a body was rejected", async () => {
@@ -139,6 +139,9 @@ describe("POST /whatsapp/webhook", () => {
 
     expect(response.status).toBe(200);
     expect((await allMessages(testDb.db)).filter((m) => m.externalId === "wamid.unknown")).toHaveLength(0);
-    expect(logger.error).toHaveBeenCalledWith("No channel for phone number id UNKNOWN. Set channels.external_id to this value.");
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "inbound.unknown_channel_config" }),
+      "No channel for phone number id UNKNOWN. Set channels.external_id to this value.",
+    );
   });
 });

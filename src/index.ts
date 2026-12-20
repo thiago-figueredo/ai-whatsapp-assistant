@@ -29,13 +29,15 @@ export const app = new Elysia().use(requestLogger(logger)).post(
     traceRequest(request, async () => {
       const rawBody = body as string;
 
-      logger.info({ body: rawBody }, "Webhook received");
+      logger.info({ event: "webhook.received", webhookBody: rawBody }, "Webhook received");
 
       const signatureFailure = provider.signatureFailure({ rawBody, headers });
       if (signatureFailure) {
-        logger.warn({ reason: signatureFailure }, "Webhook signature rejected");
+        logger.warn({ event: "webhook.signature_rejected", reason: signatureFailure }, "Webhook signature rejected");
         return status(401, { error: "Invalid webhook signature" });
       }
+
+      logger.info({ event: "webhook.verified" }, "Webhook signature accepted");
 
       let events;
       let statuses;
@@ -44,7 +46,7 @@ export const app = new Elysia().use(requestLogger(logger)).post(
         statuses = provider.parseStatuses(rawBody);
       } catch (error) {
         if (!(error instanceof InvalidWebhookError)) throw error;
-        logger.warn({ reason: error.reason }, "Webhook body rejected");
+        logger.warn({ event: "webhook.body_rejected", reason: error.reason }, "Webhook body rejected");
         return status(400, {
           error: "Invalid webhook body",
           reason: error.reason,
@@ -59,8 +61,8 @@ export const app = new Elysia().use(requestLogger(logger)).post(
 );
 
 if (import.meta.main) {
-  logCrashes(logger);
   const telemetry = startTelemetry({ serviceName: "api" });
+  logCrashes(logger, telemetry.shutdown);
 
   for (const signal of ["SIGINT", "SIGTERM"]) {
     process.on(signal, async () => {
@@ -73,12 +75,13 @@ if (import.meta.main) {
 
   if (env.ALLOWED_PHONES.length > 0) {
     logger.info(
-      { allowedPhones: env.ALLOWED_PHONES },
+      { event: "app.allowed_phones", allowedPhones: env.ALLOWED_PHONES },
       `Accepts only ${env.ALLOWED_PHONES.length} allowed phone(s)`,
     );
   }
 
   logger.info(
+    { event: "app.started" },
     `🦊 Elysia is running at ${app.server?.hostname}:${app.server?.port}`,
   );
 }

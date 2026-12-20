@@ -17,6 +17,13 @@ type Scope = {
 };
 
 const SCOPE = createContextKey("telemetry.scope");
+const FIELDS = createContextKey("log.fields");
+
+export const logFields = (ctx = context.active()) => (ctx.getValue(FIELDS) ?? {}) as Record<string, unknown>;
+
+export function withLogFields<T>(fields: Record<string, unknown>, work: () => T): T {
+  return context.with(context.active().setValue(FIELDS, { ...logFields(), ...fields }), work);
+}
 const scopeOf = (ctx: Context) => ctx.getValue(SCOPE) as Scope | undefined;
 const asAttribute = (ids: Set<string>) => (ids.size > 1 ? [...ids] : [...ids][0]);
 

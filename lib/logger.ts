@@ -1,7 +1,7 @@
 import { context } from "@opentelemetry/api";
 import { logs, SeverityNumber } from "@opentelemetry/api-logs";
 import pino, { type DestinationStream } from "pino";
-import { conversationOf } from "./telemetry";
+import { conversationOf, logFields } from "./telemetry";
 
 const SEVERITIES: Record<string, SeverityNumber> = {
   trace: SeverityNumber.TRACE,
@@ -33,7 +33,7 @@ export function createLogger(destination?: DestinationStream, level = "info") {
       messageKey: "message",
       mixin: () => {
         const conversationId = conversationOf(context.active());
-        return conversationId ? { conversationId } : {};
+        return { ...logFields(), ...(conversationId && { conversationId }) };
       },
       timestamp: pino.stdTimeFunctions.isoTime,
       formatters: { level: (label) => ({ level: label }) },

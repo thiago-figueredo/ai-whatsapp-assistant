@@ -15,7 +15,7 @@ describe("requestLogger", () => {
         message: "POST /ok 200",
         method: "POST",
         path: "/ok",
-        status: 200,
+        httpStatus: 200,
         durationMs: expect.any(Number),
         requestId: expect.any(String),
       }),
@@ -23,18 +23,18 @@ describe("requestLogger", () => {
   });
 
   it("log a returned error status as a warning", async () => {
-    expect(await send("/denied")).toEqual([expect.objectContaining({ level: "warn", status: 401 })]);
+    expect(await send("/denied")).toEqual([expect.objectContaining({ level: "warn", httpStatus: 401 })]);
   });
 
   it("log an unknown route", async () => {
-    expect(await send("/missing")).toEqual([expect.objectContaining({ level: "warn", status: 404 })]);
+    expect(await send("/missing")).toEqual([expect.objectContaining({ level: "warn", httpStatus: 404 })]);
   });
 
   it("log a thrown server error without the query values", async () => {
     const lines = await send("/broken");
 
     expect(lines).toEqual([
-      expect.objectContaining({ level: "error", status: 500, errorMessage: "relation does not exist" }),
+      expect.objectContaining({ level: "error", httpStatus: 500, errorMessage: "relation does not exist" }),
     ]);
     expect(JSON.stringify(lines)).not.toContain("secret-param");
   });
@@ -44,7 +44,7 @@ describe("requestLogger", () => {
   });
 
   it("log the response of a failed request", async () => {
-    expect(await send("/denied")).toEqual([expect.objectContaining({ response: { error: "no" } })]);
+    expect(await send("/denied")).toEqual([expect.objectContaining({ responseBody: '{"error":"no"}' })]);
   });
 
   it("leave out the headers and the query string", async () => {

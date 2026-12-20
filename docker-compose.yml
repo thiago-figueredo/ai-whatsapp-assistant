@@ -57,6 +57,7 @@ services:
     volumes:
       - ./observability/setup.sh:/setup.sh:ro
       - ./observability/retention-policy.json:/retention-policy.json:ro
+      - ./observability/logs-template.json:/logs-template.json:ro
     depends_on:
       opensearch:
         condition: service_healthy
@@ -106,6 +107,7 @@ services:
     entrypoint: ["sh", "/setup.sh"]
     volumes:
       - ./observability/dashboards-setup.sh:/setup.sh:ro
+      - ./observability/app-logs-search.json:/app-logs-search.json:ro
     depends_on:
       opensearch-dashboards:
         condition: service_healthy

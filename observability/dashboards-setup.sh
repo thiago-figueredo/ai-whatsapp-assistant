@@ -15,3 +15,13 @@ create_index_pattern() {
 
 create_index_pattern logs-otel-v1 time
 create_index_pattern otel-v1-apm-span startTime
+
+status=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+  -H 'Content-Type: application/json' -H 'osd-xsrf: true' \
+  --data-binary @/app-logs-search.json \
+  'http://opensearch-dashboards:5601/api/saved_objects/search/app-logs?overwrite=true')
+
+case "$status" in
+  200) echo "Saved search App logs is in place" ;;
+  *) echo "Saved search App logs failed with HTTP $status" >&2 && exit 1 ;;
+esac

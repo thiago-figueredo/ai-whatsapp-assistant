@@ -1,7 +1,7 @@
 import type { UnitOfWork } from "../db/repositories/unit-of-work";
 import type { WhatsappEvent } from "../src/whatsapp/provider";
 import { logger } from "../lib/logger";
-import { inSpan, tagConversation } from "../lib/telemetry";
+import { inSpan, tagConversation, withLogFields } from "../lib/telemetry";
 import { errorFields } from "../utils/error.utils";
 
 const PROVIDER = "datafy";
@@ -25,10 +25,12 @@ export class InboundMessageService {
   async processEvents(events: WhatsappEvent[], now = new Date()) {
     let saved = 0;
     for (const event of events) {
-      const result = await inSpan("inbound-message", () => this.saveAndLog(event, now));
+      const fields = { waMessageId: event.externalId, customerPhone: customerPhoneOf(event) };
+      const result = await inSpan("inbound-message", () => withLogFields(fields, () => this.saveAndLog(event, now)));
       if (result === "saved") saved++;
       if (result === "unknown_channel") {
         logger.error(
+          { event: "inbound.unknown_channel_config", waMessageId: event.externalId },
           `No channel for phone number id ${event.channelExternalId}. Set channels.external_id to this value.`,
         );
       }
@@ -38,19 +40,18 @@ export class InboundMessageService {
 
   private async saveAndLog(event: WhatsappEvent, now: Date) {
     const { sender, channelExternalId, externalId } = event;
-    logger.info({ sender, channelExternalId, externalId }, "Inbound message received");
+    logger.info({ event: "inbound.received", sender, channelExternalId }, "Inbound message received");
     const result = await this.saveEvent(event, now).catch((error: unknown) => {
-      logger.error({ ...errorFields(error), externalId }, "Inbound message failed");
+      logger.error({ event: "inbound.failed", ...errorFields(error), waMessageId: externalId }, "Inbound message failed");
       throw error;
     });
     logger.info(
       {
+        event: `inbound.${result}`,
         result,
         sender,
-        externalId,
         reason: NOT_SAVED_REASONS[result],
         ...(result === "not_allowed" && {
-          customerPhone: customerPhoneOf(event),
           allowedPhones: this.allowedPhones,
         }),
       },
@@ -76,7 +77,8 @@ export class InboundMessageService {
       // The row lock makes two messages of one customer run one after the other.
       const contact = await contacts.findForUpdate(key);
 
-      logger.info({ channelId, contactId: contact!.id }, "Contact loaded");
+      return withLogFields({ channelId, contactId: contact!.id }, async () => {
+      logger.info({ event: "inbound.contact_loaded" }, "Contact loaded");
 
       // The bot saves its own messages first, so its echo ends here.
       if (await messages.existsForContact(contact!.id, event.externalId)) return "duplicate";
@@ -87,8 +89,14 @@ export class InboundMessageService {
       const conversationId = isCurrent ? latest.id : await conversations.create(contact!.id, now);
 
       tagConversation(conversationId);
-      logger.info(isCurrent ? "Conversation reused" : "Conversation created");
-      await messages.insert({
+      logger.info(
+        {
+          event: "inbound.conversation_opened",
+          reason: isCurrent ? "the last message is less than 24 h old" : "no conversation with a message in 24 h",
+        },
+        isCurrent ? "Conversation reused" : "Conversation created",
+      );
+      const dbMessageId = await messages.insert({
         conversationId,
         externalId: event.externalId,
         sender: event.sender,
@@ -96,18 +104,20 @@ export class InboundMessageService {
         toPhone: event.toPhone,
         body: event.body,
       });
-      logger.info("Message stored");
+      logger.info({ event: "inbound.stored", dbMessageId }, "Message stored");
 
       if (isTeam) {
         await contacts.startHumanTakeover(contact!.id, now);
-        logger.info("Human takeover started");
+        logger.info({ event: "inbound.takeover_started", reason: "a team member wrote" }, "Human takeover started");
         return "saved";
       }
 
       const processAt = new Date(now.getTime() + REPLY_DELAY_MS);
       await conversations.scheduleReply(conversationId, { lastMessageAt: now, processAt });
-      logger.info({ processAt }, "Reply scheduled");
+      const reason = `waits ${REPLY_DELAY_MS / 1000} s for more messages`;
+      logger.info({ event: "reply.scheduled", processAt, reason }, "Reply scheduled");
       return "saved";
+      });
     });
   }
 

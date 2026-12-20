@@ -1,15 +1,20 @@
 import { type Context, context } from "@opentelemetry/api";
 import { Elysia } from "elysia";
 import type { Logger } from "../lib/logger";
-import { inSpan } from "../lib/telemetry";
+import { inSpan, withLogFields } from "../lib/telemetry";
 import { errorFields } from "./error.utils";
 
 const traced = new WeakMap<Request, Context>();
+const requestIds = new WeakMap<Request, string>();
 
 export function traceRequest<T>(request: Request, handle: () => Promise<T>) {
   return inSpan(`${request.method} ${new URL(request.url).pathname}`, () => {
-    traced.set(request, context.active());
-    return handle();
+    const requestId = crypto.randomUUID();
+    requestIds.set(request, requestId);
+    return withLogFields({ requestId }, () => {
+      traced.set(request, context.active());
+      return handle();
+    });
   });
 }
 
@@ -36,12 +41,13 @@ export function requestLogger(logger: Logger) {
       context.with(requestContext, () =>
         logger[level](
           {
-            requestId: crypto.randomUUID(),
+            event: "http.request",
+            requestId: requestIds.get(request) ?? crypto.randomUUID(),
             method,
             path,
-            status,
+            httpStatus: status,
             durationMs,
-            ...(status >= 400 && { response: responseBody(responseValue) }),
+            ...(status >= 400 && { responseBody: JSON.stringify(responseBody(responseValue)) }),
             ...failures.get(request),
           },
           `${method} ${path} ${status}`,

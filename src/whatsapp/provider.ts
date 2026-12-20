@@ -36,7 +36,7 @@ export interface WhatsappProvider {
   signatureFailure(props: VerifySignatureProps): SignatureFailure | undefined;
   parseWebhook(rawBody: string): WhatsappEvent[];
   parseStatuses(rawBody: string): WhatsappStatusEvent[];
-  sendText(props: SendTextProps): Promise<{ externalId: string }>;
+  sendText(props: SendTextProps): Promise<{ externalId: string; httpStatus?: number }>;
 }
 
 export class InvalidWebhookError extends Error {
