@@ -7,6 +7,7 @@ const input: PromptInput = {
     summary: "A dental clinic in Imperatriz. Open Monday to Friday.",
     services: ["Cleaning", "Braces"],
     aiAssistant: { language: "pt-BR", guardrails: ["Never promise a price.", "Never give medical advice."] },
+    welcomeMessage: null,
   },
   workflows: [
     {
@@ -17,7 +18,7 @@ const input: PromptInput = {
         { key: "date", label: "Preferred day", type: "text", example: "Tuesday" },
       ],
       completionMessage: "Thanks! We will confirm your visit.",
-      welcomeMessage: null,
+      title: null,
     },
   ],
   state: { workflowSlug: null, collectedData: {}, isFirstMessage: true },
@@ -39,6 +40,16 @@ describe("buildSystemPrompt", () => {
     expect(prompt).toContain("The customer wants to book a visit.");
     expect(prompt).toContain("name: Full name");
     expect(prompt).toContain("Ana Souza");
+  });
+
+  it("show the title and the options of a choice field", () => {
+    const [workflow] = input.workflows;
+    const choice = { key: "plan", label: "Plan", type: "choice" as const, options: ["Basic", "Pro"], example: "Pro" };
+
+    const prompt = buildSystemPrompt({ ...input, workflows: [{ ...workflow!, title: "Book", intakeFields: [choice] }] });
+
+    expect(prompt).toContain("Title shown to the customer: Book");
+    expect(prompt).toContain("plan: Plan (choice: Basic | Pro, example: Pro)");
   });
 
   it.each(REMOVED)("not contain the removed text %s", (pattern) => {

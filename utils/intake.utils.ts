@@ -31,3 +31,23 @@ export function deduplicateIntakeFields(fields: IntakeField[]): IntakeField[] {
   const seen = new Set<string>();
   return fields.filter(({ key }) => !seen.has(key) && seen.add(key));
 }
+
+export type IntakeState = { workflowSlug: string | null; collectedData: Record<string, string> };
+
+export type Intake = IntakeState & { complete: boolean };
+
+export function intakeAfterReply(
+  output: AIAssistantOutput,
+  workflows: { slug: string; intakeFields: IntakeField[] }[],
+  previous: IntakeState,
+): Intake {
+  const chosen = workflows.find((w) => w.slug === output.workflow);
+  if (!chosen) return { ...previous, complete: false };
+
+  const collectedData = carryOverCollectedData(
+    { ...previous.collectedData, ...collectedDataToRecord(output.collected_data) },
+    chosen.intakeFields,
+  );
+  const complete = !output.needs_human && allIntakeFieldsFilled(chosen.intakeFields, collectedData);
+  return { workflowSlug: chosen.slug, collectedData, complete };
+}

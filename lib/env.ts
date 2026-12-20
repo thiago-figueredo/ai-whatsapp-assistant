@@ -15,6 +15,7 @@ export const envSchema = z.object({
   GEMINI_MODEL: z.string().min(1).default("gemini-3-flash-preview"),
   GEMINI_FALLBACK_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
   ALLOWED_PHONES: ALLOWED_PHONES_SCHEMA,
+  ADMIN_API_KEY: z.preprocess((value) => value || undefined, z.string().min(32).optional()),
   PORT: z.coerce.number().default(3000),
 });
 

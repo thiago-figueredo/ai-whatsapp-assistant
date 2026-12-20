@@ -8,7 +8,9 @@ import {
 import { parseConfig, type ConfigResult } from "../utils/config.utils";
 import { logger } from "../lib/logger";
 
-export type BusinessConfig = Pick<PromptInput, "business" | "workflows">;
+export type BusinessConfig = Pick<PromptInput, "business" | "workflows"> & {
+  workflowIds: Record<string, string>;
+};
 
 export class BusinessConfigService {
   constructor(private readonly configs: BusinessConfigRepository) {}
@@ -25,13 +27,15 @@ export class BusinessConfigService {
 
     const { id, ...rawBusiness } = row;
     const business = parseConfig(PROMPT_BUSINESS_SCHEMA, rawBusiness, `business ${row.name}`);
+    const rows = await this.configs.findWorkflows(id);
     const workflows = parseConfig(
       z.array(PROMPT_WORKFLOW_SCHEMA),
-      await this.configs.findWorkflows(id),
+      rows,
       `workflows of ${row.name}`,
     );
     if (!business.ok || !workflows.ok) return { ok: false };
 
-    return { ok: true, value: { business: business.value, workflows: workflows.value } };
+    const workflowIds = Object.fromEntries(rows.map((row) => [row.slug, row.id]));
+    return { ok: true, value: { business: business.value, workflows: workflows.value, workflowIds } };
   }
 }

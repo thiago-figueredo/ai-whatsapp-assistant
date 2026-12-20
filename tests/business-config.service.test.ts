@@ -18,13 +18,13 @@ afterEach(() => vi.restoreAllMocks());
 
 describe("BusinessConfigService.loadForChannel", () => {
   it("returns the business and its workflows", async () => {
-    const business = await createBusiness(testDb.db, { name: "Acme", services: ["Cut", "Dye"] });
+    const business = await createBusiness(testDb.db, { name: "Acme", services: ["Cut", "Dye"], welcomeMessage: "Hello!" });
     const channel = await createChannel(testDb.db, { businessId: business.id });
-    await createWorkflow(testDb.db, {
+    const workflow = await createWorkflow(testDb.db, {
       businessId: business.id,
       slug: "booking",
       intakeFields: [{ key: "date", label: "Date", type: "text", example: "monday" }],
-      welcomeMessage: "Hello!",
+      title: "Book a visit",
     });
 
     const result = await service.loadForChannel(channel.id);
@@ -37,6 +37,7 @@ describe("BusinessConfigService.loadForChannel", () => {
           summary: business.summary,
           services: ["Cut", "Dye"],
           aiAssistant: business.aiAssistant,
+          welcomeMessage: "Hello!",
         },
         workflows: [
           {
@@ -44,9 +45,10 @@ describe("BusinessConfigService.loadForChannel", () => {
             whenToUse: "When the customer wants to buy.",
             intakeFields: [{ key: "date", label: "Date", type: "text", example: "monday" }],
             completionMessage: "Thanks. We will contact you.",
-            welcomeMessage: "Hello!",
+            title: "Book a visit",
           },
         ],
+        workflowIds: { booking: workflow.id },
       },
     });
   });

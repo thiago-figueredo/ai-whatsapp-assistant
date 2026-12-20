@@ -63,6 +63,17 @@ The API and the worker log each query as `DB query: <SQL>`, without the paramete
 
 The data is deleted after 14 days. The API logs always have the webhook body (`attributes.body` of `Webhook received`, the first log of a request; it has no `conversationId`, so search for its `traceId`), also in production and for requests with a wrong signature. The body has customer phone numbers and message text.
 
+## Workflows API
+
+Set `ADMIN_API_KEY` (32 or more characters) on the API service. Without it, these endpoints answer 401.
+
+| Endpoint | Body | Answer |
+|---|---|---|
+| `POST /workflows` | `businessId`, `slug`, `title`, `whenToUse`, `intakeFields`, `completionMessage` | 201 with the `id` |
+| `PUT /workflows/:id` | the same, without `businessId` | 200 with the `id` |
+
+Send the key in the `x-admin-key` header. `title` has at most 20 characters. An intake field has `key`, `label`, `example` and `type`: `text`, `number`, `date`, `email` or `choice`. A `choice` field also has `options`, a list of texts.
+
 ## Allowed phones
 
 Set `ALLOWED_PHONES` on the API service to answer only some phones. Separate the numbers with commas and include the country code. Empty or not set means that the assistant answers everyone.

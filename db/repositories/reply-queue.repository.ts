@@ -6,6 +6,7 @@ export type ClaimedConversation = {
   id: string;
   lease: Date;
   collectedData: Record<string, string>;
+  workflowId: string | null;
   contact: {
     id: string;
     phone: string | null;
@@ -61,6 +62,7 @@ export class ReplyQueueRepository {
       .select({
         id: conversations.id,
         collectedData: conversations.collectedData,
+        workflowId: conversations.workflowId,
         contact: {
           id: contacts.id,
           phone: contacts.phone,
@@ -85,6 +87,10 @@ export class ReplyQueueRepository {
       );
 
     return rows.map((row): ClaimedConversation => ({ ...row, lease }));
+  }
+
+  async saveIntake(id: string, intake: { workflowId: string; collectedData: Record<string, string> }) {
+    await this.db.update(conversations).set(intake).where(eq(conversations.id, id));
   }
 
   unansweredCustomerMessages(conversationId: string): Promise<GroupMessage[]> {
