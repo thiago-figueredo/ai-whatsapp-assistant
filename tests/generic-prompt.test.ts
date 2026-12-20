@@ -74,6 +74,12 @@ describe("buildSystemPrompt", () => {
     expect(prompt).toContain("ask nothing");
   });
 
+  it("ask for each missing field in bold on its own line", () => {
+    const prompt = buildSystemPrompt(input);
+    expect(prompt).toContain("one line for each missing field");
+    expect(prompt).toContain("*Field one:*\\n*Field two:*");
+  });
+
   it("put each section between an opening and a closing tag", () => {
     const prompt = buildSystemPrompt(input);
     const opened = [...prompt.matchAll(/^<([a-z_]+)>$/gm)].map((match) => match[1]);
@@ -98,6 +104,22 @@ describe("buildSystemPrompt", () => {
 
   it("introduce the AI assistant only on the first message", () => {
     expect(buildSystemPrompt(input)).toContain("This is the first message");
+  });
+
+  it("ask for the introduction also when the first message completes the collection", () => {
+    expect(buildSystemPrompt(input)).toContain("also when the reply only thanks the customer");
+  });
+
+  it("keep the introduction and the thank you together", () => {
+    expect(buildSystemPrompt(input)).toContain("The introduction never replaces the rest of the reply");
+  });
+
+  it("ask for the unit of a number that has none", () => {
+    expect(buildSystemPrompt(input)).toContain("a number without a unit is not a value yet");
+  });
+
+  it("forbid any statement about a topic that a business rule forbids", () => {
+    expect(buildSystemPrompt(input)).toContain("not even a general statement");
   });
 
   it("work for a business without workflows", () => {

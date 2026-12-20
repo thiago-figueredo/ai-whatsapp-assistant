@@ -10,7 +10,7 @@ export const envSchema = z.object({
   DATAFY_BASE_URL: z.url(),
   KILO_MODEL: z.string().min(1).default("nvidia/nemotron-3-ultra-550b-a55b:free"),
   GEMINI_MODEL: z.string().min(1).default("gemini-3-flash-preview"),
-  GEMINI_FALLBACK_MODEL: z.string().min(1).default("gemini-2.5-flash"),
+  GEMINI_FALLBACK_MODEL: z.string().min(1).default("gemini-3.5-flash-lite"),
   ALLOWED_PHONES: ALLOWED_PHONES_SCHEMA,
   PORT: z.coerce.number().default(3000),
 });

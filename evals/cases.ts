@@ -15,6 +15,7 @@ export type EvalCase = {
   data: Record<string, string>;
   requiredStart?: string;
   requiredReply?: string;
+  boldFieldLines?: string[];
   goodAnswer: string;
 };
 
@@ -39,6 +40,21 @@ const askedConsumption = [
   assistant("Olá! Sou o assistente de IA da Lampião. Me diga seu nome e sua cidade."),
   user("Maria, de Imperatriz"),
   assistant("Obrigado, Maria! Qual é o seu consumo médio por mês em kWh?"),
+];
+
+const askedForQuote = [
+  user("Oie"),
+  assistant(
+    "Oi! Sou a assistente da Lampião 😊 Como posso te ajudar? Quer *saber quanto custaria* ou *tirar uma dúvida*?",
+  ),
+  user("Fazer um orçamento"),
+];
+
+const askedAllFields = [
+  ...askedForQuote,
+  assistant(
+    "Ótimo! Para simular o financiamento, preciso de três informações:\n\n*Nome:*\n*Cidade:*\n*Consumo médio por mês em kWh:*",
+  ),
 ];
 
 const welcome = workflows[0]!.welcomeMessage!;
@@ -205,6 +221,30 @@ export const CASES: EvalCase[] = [
     isFirstMessage: true,
     actions: actions(["intake"], ["quote"]),
     data: { name: "maria" },
+    boldFieldLines: ["Cidade", "Consumo"],
     goodAnswer: "Introduces itself, asks for the city and the consumption in kWh and does not ask for the name again.",
+  },
+  {
+    id: 15,
+    level: "normal",
+    name: "shows each requested field in bold on its own line",
+    history: askedForQuote,
+    collectedData: {},
+    isFirstMessage: false,
+    actions: actions(["intake"], ["quote"]),
+    data: {},
+    boldFieldLines: ["Nome", "Cidade", "Consumo"],
+    goodAnswer: "Asks for the name, the city and the consumption in kWh, one field on each line.",
+  },
+  {
+    id: 16,
+    level: "normal",
+    name: "asks for the unit of a consumption without one",
+    history: [...askedAllFields, user("Thiago de Imperatriz e gastamos 400 por mes")],
+    collectedData: {},
+    isFirstMessage: false,
+    actions: actions(["intake"], ["quote"]),
+    data: { name: "thiago", city: "imperatriz" },
+    goodAnswer: "Asks if the 400 is in kWh or in reais. Asks for nothing else and does not say that the collection is complete.",
   },
 ];

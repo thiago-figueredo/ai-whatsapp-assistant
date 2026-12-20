@@ -24,7 +24,7 @@ Use `bun run test`, not `bun test`. `bun test` starts the Bun test runner, not V
 
 ## Evals
 
-Evals check what the assistant answers. They call real models, so `bun run test` does not run them. Set `GONKA_API_KEY` (for the judge), `GROQ_API_KEY` (for the judge fallback) and `LANGSMITH_API_KEY` in `.env`. The Gonka account has a monthly token limit. The assistant uses Nemotron through the free Kilo gateway first and Gemini as the fallback, in the worker too. The gateway works without a key up to a limit (set `KILO_API_KEY` to use an account), and the model provider can log the prompts and use them for training.
+Evals check what the assistant answers. They call real models, so `bun run test` does not run them. Set `GROQ_API_KEY` (for the judge fallbacks) and `LANGSMITH_API_KEY` in `.env`. The judge uses a free model on the Kilo gateway. The free gateway has an hourly request limit, which the judge and the assistant share. The assistant uses Nemotron through the free Kilo gateway first and Gemini as the fallback, in the worker too. The gateway works without a key up to a limit (set `KILO_API_KEY` to use an account), and the model provider can log the prompts and use them for training.
 
 | Command | What it does |
 | - | - |
