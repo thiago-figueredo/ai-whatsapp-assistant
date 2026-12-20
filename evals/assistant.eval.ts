@@ -94,7 +94,7 @@ async function score(
     isFirstMessage,
     collectedData,
     goodAnswer,
-    reply: output.reply,
+    reply: [output.reply, ...output.options.map((option) => `[button] ${option}`)].join("\n"),
   }).catch(judgeFailure);
 
   return {

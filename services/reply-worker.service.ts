@@ -21,7 +21,8 @@ const CLAIM_LIMIT = 10;
 const RETRY_DELAYS_MS = [30_000, 120_000, 600_000];
 const CHANNEL_BLOCKED_DELAY_MS = 10 * 60 * 1000;
 
-type PendingReply = { id: string; token: string; body: string };
+type Reply = { body: string; options: string[] };
+type PendingReply = Reply & { id: string; token: string };
 
 type Dependencies = {
   unitOfWork: UnitOfWork;
@@ -81,7 +82,7 @@ export class ReplyWorkerService {
     }
     logger.info({ messages: group.length }, "Reply job started");
 
-    let reply: string;
+    let reply: Reply;
     try {
       reply = await this.writeReply(conversation, group);
       logger.info("Reply generated");
@@ -120,7 +121,7 @@ export class ReplyWorkerService {
   private async savePendingReply(
     conversation: ClaimedConversation,
     group: GroupMessage[],
-    body: string,
+    { body, options }: Reply,
     now: Date,
   ): Promise<PendingReply> {
     const { unitOfWork, encryptionKey } = this.deps;
@@ -142,7 +143,7 @@ export class ReplyWorkerService {
         body,
       });
     });
-    return { id, token: withToken.providerToken, body };
+    return { id, token: withToken.providerToken, body, options };
   }
 
   private async deliver(
@@ -165,6 +166,7 @@ export class ReplyWorkerService {
             token: pending.token,
             to: contact.phone ?? contact.customerId,
             body: pending.body,
+            options: pending.options,
           }),
         { messageId: pending.id },
       ));
@@ -265,7 +267,7 @@ export class ReplyWorkerService {
       this.aiAssistant.generateReply(input, this.deps.generate),
     );
     if (!result.ok) throw new Error(`The AI assistant gave no usable reply: ${result.reason}`);
-    return result.value.reply;
+    return { body: result.value.reply, options: result.value.options };
   }
 
   private release({ id, lease }: ClaimedConversation) {

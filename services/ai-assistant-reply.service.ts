@@ -129,5 +129,5 @@ function withWelcomeMessage(
   const welcome = workflows.find(
     (w) => w.slug === output.workflow,
   )?.welcomeMessage;
-  return startsWorkflow && welcome ? { ...output, reply: welcome } : output;
+  return startsWorkflow && welcome ? { ...output, reply: welcome, options: [] } : output;
 }

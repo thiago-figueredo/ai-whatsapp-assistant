@@ -182,6 +182,7 @@ describe("flow logs", () => {
       "Reply generated",
       "Reply saved as pending",
       "Sending reply to WhatsApp",
+      "Send a text message because the reply has no options",
       "WhatsApp accepted the reply",
       "Reply sent",
     ]);
