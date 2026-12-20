@@ -27,7 +27,7 @@ describe("eval cases", () => {
       business.summary,
       ...business.services,
       ...business.aiAssistant.guardrails,
-      ...workflows.flatMap((w) => [w.slug, w.whenToUse, ...w.title!, ...w.intakeFields.map((f) => f.label)]),
+      ...workflows.flatMap((w) => [w.slug, w.whenToUse, w.title!, ...w.intakeFields.map((f) => f.label)]),
     ];
     for (const text of texts) expect(oneLine(seed)).toContain(oneLine(text));
   });
