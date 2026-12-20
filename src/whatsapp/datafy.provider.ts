@@ -1,5 +1,7 @@
 import axios from "axios";
 import { z } from "zod";
+import { logger } from "../../lib/logger";
+import { buildMenuMessage } from "../../utils/whatsapp-menu.utils";
 import { parseJson } from "../../utils/json.utils";
 import { isValidDatafySignature } from "../../utils/signature.utils";
 import {
@@ -21,6 +23,12 @@ const MESSAGE = z.object({
   to: z.string().optional(),
   to_user_id: z.string().optional(),
   text: z.object({ body: z.string() }).optional(),
+  interactive: z
+    .object({
+      button_reply: z.object({ title: z.string() }).optional(),
+      list_reply: z.object({ title: z.string() }).optional(),
+    })
+    .optional(),
 });
 
 const STATUS = z.object({
@@ -81,8 +89,10 @@ function sendFailure(httpStatus: number, data: unknown) {
 
 type Message = z.infer<typeof MESSAGE>;
 
-function bodyOf({ type, text }: Message) {
-  return type === "text" && text ? text.body : `[${type}]`;
+function bodyOf({ type, text, interactive }: Message) {
+  if (type === "text" && text) return text.body;
+  const tapped = interactive?.button_reply ?? interactive?.list_reply;
+  return type === "interactive" && tapped ? tapped.title : `[${type}]`;
 }
 
 export class DatafyProvider implements WhatsappProvider {
@@ -174,9 +184,14 @@ export class DatafyProvider implements WhatsappProvider {
       });
   }
 
-  async sendText({ phoneNumberId, token, to, body }: SendTextProps) {
-    if (body.length > MAX_TEXT_LENGTH) {
-      throw new SendFailedError(classifySendError({ httpStatus: 400 }), "text_too_long", `${body.length} characters`);
+  async sendText({ phoneNumberId, token, to, body, options }: SendTextProps) {
+    const message = buildMenuMessage(body, options);
+    logger.info(
+      { kind: message.kind, optionCount: options?.length ?? 0 },
+      `Send a ${message.kind} message because ${message.reason}`,
+    );
+    if (message.length > MAX_TEXT_LENGTH) {
+      throw new SendFailedError(classifySendError({ httpStatus: 400 }), "text_too_long", `${message.length} characters`);
     }
     try {
       const { data } = await this.http.post(
@@ -185,8 +200,7 @@ export class DatafyProvider implements WhatsappProvider {
           messaging_product: "whatsapp",
           recipient_type: "individual",
           to,
-          type: "text",
-          text: { body, preview_url: false },
+          ...message.content,
         },
         { headers: { Authorization: `Bearer ${token}` } },
       );

@@ -49,6 +49,18 @@ const worker = () => buildWorker(testDb.db, { baseUrl, generate: gemini.generate
 const after = (seconds: number) => new Date(NOW.getTime() + seconds * SECOND_MS);
 
 describe("ReplyWorkerService.processDue", () => {
+  it("sends the options of the reply as buttons", async () => {
+    await createDueConversation(testDb.db);
+    gemini.output = { ...MODEL_OUTPUT, options: ["Price", "Question"] };
+
+    await worker().processDue(NOW);
+
+    expect(JSON.parse(datafy.requests[0]!.body)).toMatchObject({
+      type: "interactive",
+      interactive: { type: "button", body: { text: "We open at 9." } },
+    });
+  });
+
   it("sends the reply and saves it as a bot message with the wamid", async () => {
     const { conversation, customerMessages } = await createDueConversation(testDb.db, { bodies: ["hi", "price?"] });
 

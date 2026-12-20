@@ -7,6 +7,7 @@ export const kiloReply = {
   collected_data: [],
   needs_human: false,
   reply: "Nome\nCidade",
+  options: [],
   confidence: "high",
 };
 

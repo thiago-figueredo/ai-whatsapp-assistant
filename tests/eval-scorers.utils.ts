@@ -9,6 +9,7 @@ export const buildOutput = (
   collected_data: [],
   needs_human: false,
   reply: "Qual é o seu nome?",
+  options: [],
   confidence: "high",
   ...values,
 });
