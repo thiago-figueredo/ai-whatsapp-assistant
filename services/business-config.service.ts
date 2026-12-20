@@ -16,7 +16,10 @@ export class BusinessConfigService {
   async loadForChannel(channelId: string): Promise<ConfigResult<BusinessConfig>> {
     const row = await this.configs.findBusinessByChannelId(channelId);
     if (!row) {
-      logger.error(`Invalid config: no business for channel ${channelId}`);
+      logger.error(
+        { event: "config.invalid", channelId, reason: "no business for the channel" },
+        "Invalid config",
+      );
       return { ok: false };
     }
 

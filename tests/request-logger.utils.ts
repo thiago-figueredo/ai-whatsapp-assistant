@@ -1,7 +1,8 @@
 import { Elysia } from "elysia";
 import { vi } from "vitest";
 import { createLogger } from "../lib/logger";
-import { requestLogger } from "../utils/request-logger.utils";
+import { tagConversation } from "../lib/telemetry";
+import { requestLogger, traceRequest } from "../utils/request-logger.utils";
 
 export function createLoggedApp() {
   const lines: Record<string, unknown>[] = [];
@@ -9,6 +10,12 @@ export function createLoggedApp() {
   const app = new Elysia()
     .use(requestLogger(logger))
     .post("/ok", () => ({ ok: true }))
+    .post("/tagged", ({ request }) =>
+      traceRequest(request, async () => {
+        tagConversation("conversation-1");
+        return { ok: true };
+      }),
+    )
     .post("/echo", () => ({ ok: true }), { parse: "text" })
     .post("/denied", ({ status }) => status(401, { error: "no" }))
     .post("/broken", () => {

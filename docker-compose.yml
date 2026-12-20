@@ -30,5 +30,88 @@ services:
       postgres:
         condition: service_healthy
 
+  # Local observability: bun run observability:up, then open http://localhost:5601.
+  # Security is off, so every port stays on localhost.
+  opensearch:
+    profiles: ["observability"]
+    image: opensearchproject/opensearch:3.10.0
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+    ports:
+      - "127.0.0.1:9201:9200"
+    volumes:
+      - opensearchdata:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:9200/_cluster/health?wait_for_status=yellow"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  opensearch-setup:
+    profiles: ["observability"]
+    image: opensearchproject/opensearch:3.10.0
+    entrypoint: ["sh", "/setup.sh"]
+    volumes:
+      - ./observability/setup.sh:/setup.sh:ro
+      - ./observability/retention-policy.json:/retention-policy.json:ro
+      - ./observability/logs-template.json:/logs-template.json:ro
+    depends_on:
+      opensearch:
+        condition: service_healthy
+
+  data-prepper:
+    profiles: ["observability"]
+    image: opensearchproject/data-prepper:2.17.1
+    environment:
+      JAVA_OPTS: -Xms256m -Xmx384m
+    volumes:
+      - ./observability/pipelines.yaml:/usr/share/data-prepper/pipelines/pipelines.yaml:ro
+      - ./observability/data-prepper-config.yaml:/usr/share/data-prepper/config/data-prepper-config.yaml:ro
+    depends_on:
+      opensearch-setup:
+        condition: service_completed_successfully
+
+  otel-collector:
+    profiles: ["observability"]
+    image: otel/opentelemetry-collector:0.167.0
+    volumes:
+      - ./observability/collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "127.0.0.1:4318:4318"
+    depends_on:
+      - data-prepper
+
+  opensearch-dashboards:
+    profiles: ["observability"]
+    image: opensearchproject/opensearch-dashboards:3.10.0
+    environment:
+      OPENSEARCH_HOSTS: '["http://opensearch:9200"]'
+      DISABLE_SECURITY_DASHBOARDS_PLUGIN: "true"
+    ports:
+      - "127.0.0.1:5601:5601"
+    depends_on:
+      opensearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:5601/api/status"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  dashboards-setup:
+    profiles: ["observability"]
+    image: opensearchproject/opensearch-dashboards:3.10.0
+    entrypoint: ["sh", "/setup.sh"]
+    volumes:
+      - ./observability/dashboards-setup.sh:/setup.sh:ro
+      - ./observability/app-logs-search.json:/app-logs-search.json:ro
+    depends_on:
+      opensearch-dashboards:
+        condition: service_healthy
+
 volumes:
   pgdata:
+  opensearchdata:

@@ -24,6 +24,34 @@ type OnUsage = (usage: LanguageModelUsage) => void;
 
 type ModelSettings = Pick<Parameters<typeof generateText>[0], "providerOptions">;
 
+async function logModelCall<T>(model: LanguageModel, call: () => Promise<T & { usage: LanguageModelUsage }>) {
+  const modelId = typeof model === "string" ? model : model.modelId;
+  const startedAt = performance.now();
+  const elapsed = () => Math.round(performance.now() - startedAt);
+  const provider = typeof model === "string" ? undefined : model.provider;
+  const fields = { model: modelId, provider };
+  logger.info({ event: "model.requested", ...fields, maxRetries: MAX_RETRIES }, "Model request started");
+  try {
+    const result = await call();
+    const { inputTokens, outputTokens } = result.usage;
+    logger.info(
+      { event: "model.answered", ...fields, durationMs: elapsed(), inputTokens, outputTokens },
+      "Model answered",
+    );
+    return result;
+  } catch (error) {
+    logger.warn(
+      { event: "model.failed", ...fields, reason: errorFields(error).errorMessage, durationMs: elapsed(), ...errorFields(error) },
+      "Model request failed",
+    );
+    throw error;
+  }
+}
+
+const modelNameOf = (generate: object) => (generate as { modelName?: string }).modelName;
+const named = <T extends object>(generate: T, model: LanguageModel) =>
+  Object.assign(generate, { modelName: typeof model === "string" ? model : model.modelId });
+
 type ModelIds = { kilo: string; gemini: string; geminiFallback: string };
 
 function createLLM(
@@ -31,18 +59,20 @@ function createLLM(
   settings: ModelSettings,
   onUsage?: OnUsage,
 ): Generate {
-  return async ({ system, messages, schema }) => {
-    const { output, usage } = await generateText({
-      ...settings,
-      model,
-      instructions: system,
-      messages,
-      output: Output.object({ schema }),
-      maxRetries: MAX_RETRIES,
-    });
+  return named<Generate>(async ({ system, messages, schema }) => {
+    const { output, usage } = await logModelCall(model, () =>
+      generateText({
+        ...settings,
+        model,
+        instructions: system,
+        messages,
+        output: Output.object({ schema }),
+        maxRetries: MAX_RETRIES,
+      }),
+    );
     onUsage?.(usage);
     return output;
-  };
+  }, model);
 }
 
 export const createGeminiGenerate = (modelId: string, onUsage?: OnUsage) =>
@@ -58,20 +88,22 @@ export function createToolCallGenerate(
   settings: ToolCallSettings,
   onUsage?: OnUsage,
 ): Generate<FlexibleSchema> {
-  return async ({ system, messages, schema }) => {
-    const { toolCalls, usage } = await generateText({
-      ...settings,
-      model,
-      instructions: system,
-      messages,
-      tools: { answer: tool({ description: "Send the answer.", inputSchema: schema }) },
-      maxRetries: MAX_RETRIES,
-    });
+  return named<Generate<FlexibleSchema>>(async ({ system, messages, schema }) => {
+    const { toolCalls, usage } = await logModelCall(model, () =>
+      generateText({
+        ...settings,
+        model,
+        instructions: system,
+        messages,
+        tools: { answer: tool({ description: "Send the answer.", inputSchema: schema }) },
+        maxRetries: MAX_RETRIES,
+      }),
+    );
     onUsage?.(usage);
     const [call] = toolCalls;
     if (!call || call.invalid) throw new Error("The model gave no valid answer");
     return call.input;
-  };
+  }, model);
 }
 
 export const createKiloGenerate = (modelId: string, onUsage?: OnUsage) =>
@@ -85,14 +117,24 @@ export const createKiloGenerate = (modelId: string, onUsage?: OnUsage) =>
   );
 
 export function withFallback<Schema>(primary: Generate<Schema>, fallback: Generate<Schema>): Generate<Schema> {
-  return async (args) => {
+  const generate: Generate<Schema> = async (args) => {
     try {
       return await primary(args);
     } catch (error) {
-      logger.error(errorFields(error), "Model failed, trying the fallback");
+      logger.error(
+        {
+          event: "model.fallback",
+          fallbackFrom: modelNameOf(primary),
+          model: modelNameOf(fallback),
+          reason: errorFields(error).errorMessage,
+          ...errorFields(error),
+        },
+        "Model failed, trying the fallback",
+      );
       return fallback(args);
     }
   };
+  return Object.assign(generate, { modelName: modelNameOf(primary) });
 }
 
 export const createAssistantGenerate = (models: ModelIds, onUsage?: OnUsage) =>

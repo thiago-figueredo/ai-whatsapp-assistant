@@ -42,6 +42,27 @@ The code is the source of the prompt. After a prompt change, run `bun run prompt
 
 Set `LANGSMITH_TRACING=true`, `LANGSMITH_API_KEY` and `LANGSMITH_PROJECT` on the worker service. Each reply becomes a `whatsapp-reply` run in LangSmith, with one child run for each model call, the failed ones too. The runs of one conversation form a thread. The traces contain the system prompt and the customer messages.
 
+## Observability
+
+Local only. See `docs/adr/0001-opensearch-for-observability-langsmith-for-evals.md`.
+
+```sh
+bun run dev:all              # Postgres, migrations, OpenSearch stack (about 2 GB of memory), ngrok, API and worker
+bun run observability:down   # Ctrl+C stops the API and the worker, not the containers
+bun run db:down
+```
+
+The API and the worker send data only when `.env` has `OTEL_EXPORTER_OTLP_ENDPOINT="http://127.0.0.1:4318"`.
+
+Each step and sub-step of the webhook and worker flows writes a log. To find a problem, open http://localhost:5601, go to Discover, set the time range and search for the `conversationId` in quotes:
+
+- `logs-otel-v1*`: API and worker logs.
+- `otel-v1-apm-span*`: webhook request, queries, model calls and WhatsApp send. Open the `traceId` in Observability > Trace Analytics to see one request or job as a whole.
+
+The API and the worker log each query as `DB query: <SQL>`, without the parameter values. The log also has the row count, `durationMs` and `waitMs` (the wait for a connection). A failed query is `DB query failed: <SQL>`. Queries outside a request or job, such as the worker claim every second, show only with `LOG_LEVEL=debug`.
+
+The data is deleted after 14 days. The API logs always have the webhook body (`attributes.body` of `Webhook received`, the first log of a request; it has no `conversationId`, so search for its `traceId`), also in production and for requests with a wrong signature. The body has customer phone numbers and message text.
+
 ## Allowed phones
 
 Set `ALLOWED_PHONES` on the API service to answer only some phones. Separate the numbers with commas and include the country code. Empty or not set means that the assistant answers everyone.

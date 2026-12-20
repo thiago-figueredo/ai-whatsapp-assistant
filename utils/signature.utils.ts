@@ -11,17 +11,24 @@ type DatafySignatureProps = {
 
 // Datafy signs "<timestamp>.<raw body>" with HMAC-SHA256.
 // https://developers.datafyapi.com.br/api-reference/whatsapp/webhooks/validar-assinatura
-export function isValidDatafySignature({
+export type SignatureFailure =
+  | "missing_signature"
+  | "missing_timestamp"
+  | "expired_timestamp"
+  | "signature_mismatch";
+
+export function datafySignatureFailure({
   rawBody,
   timestamp,
   signature,
   secret,
-}: DatafySignatureProps) {
-  if (!timestamp || !signature) return false;
+}: DatafySignatureProps): SignatureFailure | undefined {
+  if (!signature) return "missing_signature";
+  if (!timestamp) return "missing_timestamp";
 
   const age = Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp));
   // A timestamp that is not a number gives NaN, and this check rejects it.
-  if (!(age <= MAX_AGE_SECONDS)) return false;
+  if (!(age <= MAX_AGE_SECONDS)) return "expired_timestamp";
 
   const expected = Buffer.from(
     "sha256=" +
@@ -31,7 +38,6 @@ export function isValidDatafySignature({
   );
   const received = Buffer.from(signature);
 
-  return (
-    received.length === expected.length && timingSafeEqual(received, expected)
-  );
+  const matches = received.length === expected.length && timingSafeEqual(received, expected);
+  return matches ? undefined : "signature_mismatch";
 }

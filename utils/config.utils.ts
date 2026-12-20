@@ -11,7 +11,7 @@ export function parseConfig<T extends z.ZodType>(
 ): ConfigResult<z.infer<T>> {
   const result = schema.safeParse(value);
   if (!result.success) {
-    logger.error({ issues: result.error.issues }, `Invalid config: ${context}`);
+    logger.error({ event: "config.invalid", issues: result.error.issues }, `Invalid config: ${context}`);
     return { ok: false };
   }
   return { ok: true, value: result.data };

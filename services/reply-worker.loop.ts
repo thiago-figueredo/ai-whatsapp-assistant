@@ -11,7 +11,7 @@ export function startReplyLoop(worker: ReplyWorkerService, intervalMs = 1000) {
     try {
       await worker.processDue();
     } catch (error) {
-      logger.error(errorFields(error), "Worker tick failed");
+      logger.error({ event: "worker.tick_failed", ...errorFields(error) }, "Worker tick failed");
     }
   };
 

@@ -68,19 +68,33 @@ export class AIAssistantReplyService {
     if (!output.success) {
       const reason = z.prettifyError(output.error);
       logger.error(
+        { event: "reply.output_invalid", reason },
         `Invalid model output for ${input.business.name}: ${reason}`,
       );
       return { ok: false, reason };
     }
 
-    return {
-      ok: true,
-      value: withWelcomeMessage(
-        withWhatsappFormat(withHumanHandoff(output.data), workflows.value, input.state),
-        workflows.value,
-        input.state,
-      ),
-    };
+    const handedOff = withHumanHandoff(output.data);
+    const formatted = withWhatsappFormat(handedOff, workflows.value, input.state);
+    const value = withWelcomeMessage(formatted, workflows.value, input.state);
+
+    logger.info(
+      {
+        event: "reply.decided",
+        intent: value.primary_intent,
+        workflow: value.workflow,
+        needsHuman: value.needs_human,
+        collectedKeys: value.collected_data.map((d) => d.key),
+        overrides: [
+          handedOff.needs_human !== output.data.needs_human && "human_handoff",
+          formatted.reply !== handedOff.reply && "whatsapp_format",
+          value.reply !== formatted.reply && "welcome_message",
+        ].filter(Boolean),
+      },
+      "Reply decided",
+    );
+
+    return { ok: true, value };
   }
 }
 

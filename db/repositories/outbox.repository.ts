@@ -47,7 +47,7 @@ export class OutboxRepository {
     at: Date;
   }) {
     const [found] = await this.db
-      .select({ id: messages.id, status: messages.status })
+      .select({ id: messages.id, status: messages.status, conversationId: messages.conversationId })
       .from(messages)
       .innerJoin(conversations, eq(conversations.id, messages.conversationId))
       .innerJoin(contacts, eq(contacts.id, conversations.contactId))
@@ -60,7 +60,7 @@ export class OutboxRepository {
         ),
       )
       .for("update", { of: messages });
-    if (!found || !isNewer(found.status, props.status)) return false;
+    if (!found || !isNewer(found.status, props.status)) return undefined;
 
     await this.db
       .update(messages)
@@ -70,7 +70,7 @@ export class OutboxRepository {
           : { status: props.status },
       )
       .where(eq(messages.id, found.id));
-    return true;
+    return { messageId: found.id, conversationId: found.conversationId };
   }
 }
 

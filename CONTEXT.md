@@ -4,6 +4,19 @@ An AI assistant that answers the customers of a business on WhatsApp.
 
 ## Language
 
+**Workflow**:
+A kind of request that the business handles for a customer, such as a quote.
+
+**Welcome Message**:
+The first message that the business sends to a customer. It greets the customer and shows the ways to continue. It does not start a Workflow.
+
+**Intake Field**:
+One piece of data that a Workflow needs from the customer.
+
+**Intake Form**:
+A form that the customer fills inside WhatsApp to give the values of Intake Fields. A Workflow has at most one current Intake Form, and it has the same Intake Fields as the Workflow.
+_Avoid_: Menu, choice list
+
 **Eval Case**:
 A fixed conversation that ends with a customer message, together with what a good answer to that message must satisfy. Only the answer to that last message is judged.
 _Avoid_: Test case, scenario, simulation

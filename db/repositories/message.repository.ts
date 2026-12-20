@@ -17,6 +17,7 @@ export class MessageRepository {
   }
 
   async insert(message: NewMessage) {
-    await this.db.insert(messages).values(message);
+    const [row] = await this.db.insert(messages).values(message).returning({ id: messages.id });
+    return row!.id;
   }
 }

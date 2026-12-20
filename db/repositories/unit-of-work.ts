@@ -1,3 +1,4 @@
+import { traceRepository } from "../../lib/telemetry";
 import type { Db, Executor } from "../client";
 import { ChannelRepository } from "./channel.repository";
 import { ContactRepository } from "./contact.repository";
@@ -15,12 +16,12 @@ export class Repositories {
   readonly replyQueue: ReplyQueueRepository;
 
   constructor(executor: Executor) {
-    this.channels = new ChannelRepository(executor);
-    this.contacts = new ContactRepository(executor);
-    this.conversations = new ConversationRepository(executor);
-    this.messages = new MessageRepository(executor);
-    this.outbox = new OutboxRepository(executor);
-    this.replyQueue = new ReplyQueueRepository(executor);
+    this.channels = traceRepository(new ChannelRepository(executor));
+    this.contacts = traceRepository(new ContactRepository(executor));
+    this.conversations = traceRepository(new ConversationRepository(executor));
+    this.messages = traceRepository(new MessageRepository(executor));
+    this.outbox = traceRepository(new OutboxRepository(executor));
+    this.replyQueue = traceRepository(new ReplyQueueRepository(executor));
   }
 }
 
