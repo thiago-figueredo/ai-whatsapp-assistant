@@ -45,9 +45,7 @@ export class ReplyWorkerService {
       if (!conversation) break;
       const { channel, contact } = conversation;
       const job = {
-        jobId: crypto.randomUUID(),
         channelId: channel.id,
-        contactId: contact.id,
         customerPhone: contact.phone,
       };
       await inSpan("reply-job", () =>
