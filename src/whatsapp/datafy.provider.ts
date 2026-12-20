@@ -1,7 +1,7 @@
 import axios from "axios";
 import { z } from "zod";
 import { parseJson } from "../../utils/json.utils";
-import { isValidDatafySignature } from "../../utils/signature.utils";
+import { datafySignatureFailure } from "../../utils/signature.utils";
 import {
   InvalidWebhookError,
   SendOutcomeUnknownError,
@@ -94,8 +94,8 @@ export class DatafyProvider implements WhatsappProvider {
     this.http = axios.create({ baseURL: config.baseUrl, timeout: 30_000 });
   }
 
-  verifySignature({ rawBody, headers }: VerifySignatureProps) {
-    return isValidDatafySignature({
+  signatureFailure({ rawBody, headers }: VerifySignatureProps) {
+    return datafySignatureFailure({
       rawBody,
       timestamp: headers["x-datafy-timestamp"],
       signature: headers["x-datafy-signature-256"],

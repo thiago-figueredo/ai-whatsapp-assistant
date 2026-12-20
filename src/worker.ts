@@ -8,10 +8,13 @@ import { startReplyLoop } from "../services/reply-worker.loop";
 import { ReplyWorkerService } from "../services/reply-worker.service";
 import { DatafyProvider } from "./whatsapp/datafy.provider";
 import { logger } from "../lib/logger";
+import { traceRepository } from "../lib/telemetry";
+import { startTelemetry } from "../lib/telemetry-sdk";
 import { enableLlmTracing, flushTraces } from "../lib/tracing";
 import { logCrashes } from "../utils/crash-logger.utils";
 
 logCrashes(logger);
+const telemetry = startTelemetry({ serviceName: "worker" });
 enableLlmTracing();
 
 const worker = new ReplyWorkerService({
@@ -20,7 +23,7 @@ const worker = new ReplyWorkerService({
     baseUrl: env.DATAFY_BASE_URL,
     webhookSecret: env.WHATSAPP_WEBHOOK_SECRET,
   }),
-  businessConfig: new BusinessConfigService(new BusinessConfigRepository(db)),
+  businessConfig: new BusinessConfigService(traceRepository(new BusinessConfigRepository(db))),
   generate: createAssistantGenerate({
     kilo: env.KILO_MODEL,
     gemini: env.GEMINI_MODEL,
@@ -35,7 +38,7 @@ logger.info("Reply worker is running");
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, async () => {
     await stop();
-    await flushTraces();
+    await Promise.all([flushTraces(), telemetry.shutdown()]);
     process.exit(0);
   });
 }

@@ -389,7 +389,9 @@ describe("ReplyWorkerService.processDue", () => {
       expect(rows.find((m) => m.id === customerMessages[0]!.id)).toMatchObject({ answeredAt: NOW, failedAt: null });
       expect(rows.find((m) => m.status === "unconfirmed")).toMatchObject({ sender: "bot", externalId: null });
       expect((await conversationRow(testDb.db, conversation.id)).processAt).toBeNull();
-      expect(logger.error).toHaveBeenCalledWith(expect.stringContaining("wamid.taken"));
+      const unconfirmed = rows.find((m) => m.status === "unconfirmed")!;
+      expect(logger.error).toHaveBeenCalledWith(expect.stringContaining(unconfirmed.id));
+      expect(logger.error).not.toHaveBeenCalledWith(expect.stringContaining("wamid"));
     });
 
     it("retries when the model output is invalid", async () => {

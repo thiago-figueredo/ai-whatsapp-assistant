@@ -47,6 +47,8 @@ docs/**
 !docs/system-design/**
 !docs/explanations/
 !docs/explanations/**
+!docs/adr/
+!docs/adr/**
 
 # local scripts
 scripts/*.local.*

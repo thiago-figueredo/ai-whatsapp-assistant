@@ -12,6 +12,7 @@ import {
 } from "./ai-assistant-reply.service";
 import type { BusinessConfigService } from "./business-config.service";
 import { logger } from "../lib/logger";
+import { inSpan, tagConversation } from "../lib/telemetry";
 import { traceReply } from "../lib/tracing";
 import { errorFields } from "../utils/error.utils";
 
@@ -41,7 +42,17 @@ export class ReplyWorkerService {
     while (processed < CLAIM_LIMIT) {
       const conversation = await this.claimNext(clock());
       if (!conversation) break;
-      await this.process(conversation, clock());
+      await inSpan("reply-job", () => {
+        tagConversation(conversation.id);
+        logger.info({ channelId: conversation.channel.id }, "Conversation claimed");
+        return this.process(conversation, clock()).catch((error: unknown) => {
+          logger.error(
+            { ...errorFields(error), conversationId: conversation.id },
+            "Reply job crashed, it runs again after the lease",
+          );
+          throw error;
+        });
+      });
       processed++;
     }
     return processed;
@@ -60,13 +71,20 @@ export class ReplyWorkerService {
     const group = await this.deps.unitOfWork.run(({ replyQueue }) =>
       replyQueue.unansweredCustomerMessages(conversation.id),
     );
-    if (group.length === 0) return this.release(conversation);
-    if (conversation.contact.humanTakeoverAt)
+    if (group.length === 0) {
+      logger.info("Reply job skipped: no unanswered messages");
+      return this.release(conversation);
+    }
+    if (conversation.contact.humanTakeoverAt) {
+      logger.info("Reply skipped: a person has the conversation");
       return this.closeGroup(conversation, group, now);
+    }
+    logger.info({ messages: group.length }, "Reply job started");
 
     let reply: string;
     try {
       reply = await this.writeReply(conversation, group);
+      logger.info("Reply generated");
     } catch (error) {
       return this.retryLater(conversation, group, error, now);
     }
@@ -77,6 +95,8 @@ export class ReplyWorkerService {
     } catch (error) {
       return this.retryLater(conversation, group, error, now);
     }
+
+    logger.info({ messageId: pending.id }, "Reply saved as pending");
 
     await this.deliver(conversation, group, pending, now);
   }
@@ -135,13 +155,19 @@ export class ReplyWorkerService {
     const { channel, contact } = conversation;
 
     let externalId: string;
+    logger.info({ messageId: pending.id }, "Sending reply to WhatsApp");
     try {
-      ({ externalId } = await provider.sendText({
-        phoneNumberId: channel.externalId,
-        token: pending.token,
-        to: contact.phone ?? contact.customerId,
-        body: pending.body,
-      }));
+      ({ externalId } = await inSpan(
+        "whatsapp.send",
+        () =>
+          provider.sendText({
+            phoneNumberId: channel.externalId,
+            token: pending.token,
+            to: contact.phone ?? contact.customerId,
+            body: pending.body,
+          }),
+        { messageId: pending.id },
+      ));
     } catch (error) {
       if (!provesNotSent(error))
         return this.keepUnconfirmed(conversation, pending.id, describe(error));
@@ -151,6 +177,7 @@ export class ReplyWorkerService {
       });
       return this.handleSendFailure(conversation, group, error, now);
     }
+    logger.info({ messageId: pending.id, externalId }, "WhatsApp accepted the reply");
 
     try {
       await unitOfWork.run(async ({ outbox, replyQueue }) => {
@@ -161,9 +188,10 @@ export class ReplyWorkerService {
         );
       });
     } catch (error) {
-      const reason = `Message ${externalId} was sent but not saved: ${describe(error)}`;
-      await this.keepUnconfirmed(conversation, pending.id, reason);
+      const reason = `Reply ${pending.id} was sent but not saved: ${describe(error)}`;
+      return this.keepUnconfirmed(conversation, pending.id, reason);
     }
+    logger.info({ messageId: pending.id }, "Reply sent");
   }
 
   private async keepUnconfirmed(
@@ -189,13 +217,16 @@ export class ReplyWorkerService {
       return this.giveUp(conversation, group, error, now, error.code);
     if (action === "hold") {
       logger.error(
+        failureFields(error),
         `Channel of conversation ${conversation.id} cannot send (${kind}, ${error.code}): ${describe(error)}`,
       );
+      const processAt = new Date(now.getTime() + CHANNEL_BLOCKED_DELAY_MS);
+      logger.info({ processAt }, "Reply rescheduled");
       return this.deps.unitOfWork.run(({ replyQueue }) =>
         replyQueue.rescheduleConversation(
           conversation.id,
           conversation.lease,
-          new Date(now.getTime() + CHANNEL_BLOCKED_DELAY_MS),
+          processAt,
         ),
       );
     }
@@ -213,6 +244,10 @@ export class ReplyWorkerService {
     );
     const config = await businessConfig.loadForChannel(conversation.channel.id);
     if (!config.ok) throw new Error("The business config is invalid");
+    logger.info(
+      { history: history.length, workflows: config.value.workflows.length },
+      "Business config loaded",
+    );
 
     const input: ReplyInput = {
       ...config.value,
@@ -229,7 +264,7 @@ export class ReplyWorkerService {
     const result = await traceReply(conversation.id, () =>
       this.aiAssistant.generateReply(input, this.deps.generate),
     );
-    if (!result.ok) throw new Error("The AI assistant gave no usable reply");
+    if (!result.ok) throw new Error(`The AI assistant gave no usable reply: ${result.reason}`);
     return result.value.reply;
   }
 
@@ -263,16 +298,19 @@ export class ReplyWorkerService {
       return this.giveUp(conversation, group, error, now);
 
     logger.error(
+      { ...failureFields(error), attempts },
       `Reply attempt ${attempts} failed for conversation ${conversation.id}: ${describe(error)}`,
     );
+    const processAt = new Date(now.getTime() + (waitMs ?? delay));
     await this.deps.unitOfWork.run(async ({ replyQueue }) => {
       await replyQueue.recordDeliverMessageAttempt(ids(group), attempts);
       await replyQueue.rescheduleConversation(
         conversation.id,
         conversation.lease,
-        new Date(now.getTime() + (waitMs ?? delay)),
+        processAt,
       );
     });
+    logger.info({ attempts, processAt }, "Reply rescheduled");
   }
 
   private async giveUp(
@@ -285,6 +323,7 @@ export class ReplyWorkerService {
       : null,
   ) {
     logger.error(
+      failureFields(error),
       `Reply failed for conversation ${conversation.id}, no more attempts: ${describe(error)}`,
     );
     await this.deps.unitOfWork.run(async ({ replyQueue }) => {
@@ -299,3 +338,7 @@ const provesNotSent = (error: unknown): error is SendFailedError =>
   error.classification.action !== "reconcile";
 const ids = (group: GroupMessage[]) => group.map(({ id }) => id);
 const describe = (error: unknown) => errorFields(error).errorMessage;
+const failureFields = (error: unknown) => ({
+  ...errorFields(error),
+  ...(error instanceof SendFailedError && { sendError: error.classification, sendErrorCode: error.code }),
+});

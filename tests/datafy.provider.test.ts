@@ -27,24 +27,24 @@ beforeEach(() => fakeDatafy.reset());
 async function verify(payload: unknown, options?: Parameters<typeof signedRequest>[1]) {
   const request = signedRequest(payload, options);
   const rawBody = await request.text();
-  return provider.verifySignature({ rawBody, headers: Object.fromEntries(request.headers) });
+  return provider.signatureFailure({ rawBody, headers: Object.fromEntries(request.headers) });
 }
 
 describe("verifySignature", () => {
   it("accepts a signed request", async () => {
-    expect(await verify(textMessage)).toBe(true);
+    expect(await verify(textMessage)).toBeUndefined();
   });
 
   it.each([
-    ["a wrong secret", { secret: "wrong" }],
-    ["an old timestamp", { ageSeconds: 600 }],
-    ["a changed body", { sentBody: "{}" }],
-  ])("rejects %s", async (_, options) => {
-    expect(await verify(textMessage, options)).toBe(false);
+    ["a wrong secret", { secret: "wrong" }, "signature_mismatch"],
+    ["an old timestamp", { ageSeconds: 600 }, "expired_timestamp"],
+    ["a changed body", { sentBody: "{}" }, "signature_mismatch"],
+  ])("rejects %s", async (_, options, failure) => {
+    expect(await verify(textMessage, options)).toBe(failure);
   });
 
   it("rejects a request without headers", () => {
-    expect(provider.verifySignature({ rawBody: "{}", headers: {} })).toBe(false);
+    expect(provider.signatureFailure({ rawBody: "{}", headers: {} })).toBe("missing_signature");
   });
 });
 

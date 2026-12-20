@@ -24,6 +24,21 @@ type OnUsage = (usage: LanguageModelUsage) => void;
 
 type ModelSettings = Pick<Parameters<typeof generateText>[0], "providerOptions">;
 
+async function logModelCall<T>(model: LanguageModel, call: () => Promise<T & { usage: LanguageModelUsage }>) {
+  const modelId = typeof model === "string" ? model : model.modelId;
+  const startedAt = performance.now();
+  const elapsed = () => Math.round(performance.now() - startedAt);
+  logger.info({ model: modelId }, "Model request started");
+  try {
+    const result = await call();
+    logger.info({ model: modelId, durationMs: elapsed(), usage: result.usage }, "Model answered");
+    return result;
+  } catch (error) {
+    logger.warn({ model: modelId, durationMs: elapsed(), ...errorFields(error) }, "Model request failed");
+    throw error;
+  }
+}
+
 type ModelIds = { kilo: string; gemini: string; geminiFallback: string };
 
 function createLLM(
@@ -32,14 +47,16 @@ function createLLM(
   onUsage?: OnUsage,
 ): Generate {
   return async ({ system, messages, schema }) => {
-    const { output, usage } = await generateText({
-      ...settings,
-      model,
-      instructions: system,
-      messages,
-      output: Output.object({ schema }),
-      maxRetries: MAX_RETRIES,
-    });
+    const { output, usage } = await logModelCall(model, () =>
+      generateText({
+        ...settings,
+        model,
+        instructions: system,
+        messages,
+        output: Output.object({ schema }),
+        maxRetries: MAX_RETRIES,
+      }),
+    );
     onUsage?.(usage);
     return output;
   };
@@ -59,14 +76,16 @@ export function createToolCallGenerate(
   onUsage?: OnUsage,
 ): Generate<FlexibleSchema> {
   return async ({ system, messages, schema }) => {
-    const { toolCalls, usage } = await generateText({
-      ...settings,
-      model,
-      instructions: system,
-      messages,
-      tools: { answer: tool({ description: "Send the answer.", inputSchema: schema }) },
-      maxRetries: MAX_RETRIES,
-    });
+    const { toolCalls, usage } = await logModelCall(model, () =>
+      generateText({
+        ...settings,
+        model,
+        instructions: system,
+        messages,
+        tools: { answer: tool({ description: "Send the answer.", inputSchema: schema }) },
+        maxRetries: MAX_RETRIES,
+      }),
+    );
     onUsage?.(usage);
     const [call] = toolCalls;
     if (!call || call.invalid) throw new Error("The model gave no valid answer");

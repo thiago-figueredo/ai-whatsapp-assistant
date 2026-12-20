@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createLoggedApp } from "./request-logger.utils";
+import { captureTelemetry } from "./telemetry.utils";
 
+captureTelemetry();
 const { send } = createLoggedApp();
 
 describe("requestLogger", () => {
@@ -37,10 +39,8 @@ describe("requestLogger", () => {
     expect(JSON.stringify(lines)).not.toContain("secret-param");
   });
 
-  it("log the request body", async () => {
-    expect(await send("/echo", { method: "POST", body: "in-body" })).toEqual([
-      expect.objectContaining({ body: "in-body" }),
-    ]);
+  it("log the conversation of the request", async () => {
+    expect(await send("/tagged")).toEqual([expect.objectContaining({ conversationId: "conversation-1" })]);
   });
 
   it("log the response of a failed request", async () => {
@@ -54,6 +54,6 @@ describe("requestLogger", () => {
       body: "in-body",
     });
 
-    expect(JSON.stringify(lines)).not.toMatch(/in-query|in-header/);
+    expect(JSON.stringify(lines)).not.toMatch(/in-query|in-header|in-body/);
   });
 });

@@ -1,6 +1,7 @@
 import type { WhatsappEvent, WhatsappStatusEvent } from "../src/whatsapp/provider";
 import type { InboundMessageService } from "./inbound-message.service";
 import type { MessageStatusService } from "./message-status.service";
+import { logger } from "../lib/logger";
 
 export class WebhookService {
   constructor(
@@ -9,8 +10,10 @@ export class WebhookService {
   ) {}
 
   async process({ events, statuses }: { events: WhatsappEvent[]; statuses: WhatsappStatusEvent[] }) {
+    logger.info({ messages: events.length, statuses: statuses.length }, "Webhook parsed");
     const received = await this.inboundMessages.processEvents(events);
-    await this.messageStatuses.processStatuses(statuses);
+    const statusesApplied = await this.messageStatuses.processStatuses(statuses);
+    logger.info({ saved: received, statusesApplied }, "Webhook processed");
     return received;
   }
 }

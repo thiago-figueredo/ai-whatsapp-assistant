@@ -1,0 +1,15 @@
+{
+  "policy": {
+    "description": "Daily rollover. Deletes logs and spans after 14 days.",
+    "default_state": "open",
+    "states": [
+      {
+        "name": "open",
+        "actions": [{ "rollover": { "min_index_age": "1d" } }],
+        "transitions": [{ "state_name": "delete", "conditions": { "min_index_age": "14d" } }]
+      },
+      { "name": "delete", "actions": [{ "delete": {} }], "transitions": [] }
+    ],
+    "ism_template": [{ "index_patterns": ["logs-otel-v1-*", "otel-v1-apm-span-*"], "priority": 100 }]
+  }
+}
