@@ -14,7 +14,7 @@ import { errorFields } from "../utils/error.utils";
 
 const MAX_RETRIES = 2;
 
-const kilo = createOpenAICompatible({
+export const kilo = createOpenAICompatible({
   name: "kilo",
   baseURL: "https://ai-gateway.kilo.ai/api/v1",
   apiKey: process.env.KILO_API_KEY,
@@ -66,7 +66,7 @@ export const createGeminiGenerate = (modelId: string, onUsage?: OnUsage) =>
   createLLM(google(modelId), {}, onUsage);
 
 // With a response format, the free endpoint ends the reply at its first line break, so the answer is a tool call.
-type ToolCallSettings = Pick<Parameters<typeof generateText>[0], "providerOptions"> & {
+type ToolCallSettings = Pick<Parameters<typeof generateText>[0], "providerOptions" | "temperature"> & {
   toolChoice: "auto" | { type: "tool"; toolName: "answer" };
 };
 

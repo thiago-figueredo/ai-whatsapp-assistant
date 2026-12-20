@@ -56,6 +56,34 @@ describe("AIAssistantReplyService", () => {
     expect(result).toMatchObject({ ok: true, value: { needs_human: true } });
   });
 
+  it("fix the WhatsApp format of the reply", async () => {
+    const generate = vi.fn().mockResolvedValue({ ...output, reply: String.raw`**Name:**\n**City:**` });
+    const result = await service.generateReply(base, generate);
+    expect(result).toMatchObject({ ok: true, value: { reply: "*Name:*\n*City:*" } });
+  });
+
+  it("put each field of the workflow on its own line", async () => {
+    const generate = vi.fn().mockResolvedValue({ ...output, reply: "Tell me:  **Name:**" });
+    const result = await service.generateReply(base, generate);
+    expect(result).toMatchObject({ ok: true, value: { reply: "Tell me:\n*Name:*" } });
+  });
+
+  it.each([
+    ["the model", [{ key: "name", value: "Ana" }], {}],
+    ["the conversation state", [], { name: "Ana" }],
+  ])("add only the fields that %s does not have to a list that is missing", async (_, collected_data, collectedData) => {
+    const [workflow] = base.workflows;
+    const date = { key: "date", label: "Day", type: "text" as const, example: "Monday" };
+    const input = {
+      ...base,
+      workflows: [{ ...workflow!, intakeFields: [...workflow!.intakeFields, date] }],
+      state: { ...base.state, collectedData },
+    };
+    const generate = vi.fn().mockResolvedValue({ ...output, collected_data, reply: "I need:" });
+    const result = await service.generateReply(input, generate);
+    expect(result).toMatchObject({ ok: true, value: { reply: "I need:\n*Day:*" } });
+  });
+
   it("not call the model when the AI assistant config is invalid", async () => {
     const error = vi.spyOn(logger, "error").mockImplementation(() => {});
     const generate = vi.fn();

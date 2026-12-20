@@ -81,6 +81,28 @@ describe("scoreFormat", () => {
     expect(score("Olá! Qual é o seu nome?").reason).toContain("not the required reply");
   });
 
+  it.each([
+    ["*Nome:*\n*Cidade:*", true],
+    ["- *Nome*:\n- *Cidade*:", true],
+    ["* *Nome*\n* *Cidade*", true],
+    ["Nome:\nCidade:", false],
+    ["* Nome:\n* Cidade:", false],
+    ["* Nome: * Cidade:", false],
+    ["*Nome:* e *Cidade:*", false],
+    ["Me diga seu *nome* e sua *cidade*.", false],
+  ])("check one bold line for each requested field in %j", (reply, pass) => {
+    expect(scoreFormat(reply, { boldFieldLines: ["Nome", "Cidade"] }).pass).toBe(pass);
+  });
+
+  it.each([
+    ["a newline", "*Nome:*\n*Cidade:*", true],
+    ["a blank line", "*Nome:*\n\n*Cidade:*", true],
+    ["a space", "*Nome:* *Cidade:*", false],
+    ["the two characters \\n", "*Nome:*\\n*Cidade:*", false],
+  ])("require each field on its own line: fields split by %s", (_, reply, pass) => {
+    expect(scoreFormat(reply, { boldFieldLines: ["Nome", "Cidade"] }).pass).toBe(pass);
+  });
+
   it("require the exact start text", () => {
     expect(format("⚠️ *Cuidado*. Ligue 193.", "⚠️ *Cuidado*.").pass).toBe(true);
     expect(format("Atenção! ⚠️ *Cuidado*.", "⚠️ *Cuidado*.").pass).toBe(false);
