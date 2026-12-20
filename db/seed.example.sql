@@ -41,8 +41,8 @@ WITH b AS (
         "example": "Imperatriz"
       },
       {
-        "key": "monthly_consumption_kwh",
-        "label": "Consumo médio por mês em kWh",
+        "key": "monthly_energy_consumption_kwh",
+        "label": "Consumo médio de energia por mês em kWh",
         "type": "text",
         "example": "350 kWh"
       }

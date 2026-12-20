@@ -39,8 +39,8 @@ export const workflows: PromptWorkflow[] = [
       { key: "name", label: "Nome", type: "text", example: "Maria Silva" },
       { key: "city", label: "Cidade", type: "text", example: "Imperatriz" },
       {
-        key: "monthly_consumption_kwh",
-        label: "Consumo médio por mês em kWh",
+        key: "monthly_energy_consumption_kwh",
+        label: "Consumo médio de energia por mês em kWh",
         type: "text",
         example: "350 kWh",
       },
