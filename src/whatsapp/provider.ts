@@ -22,6 +22,7 @@ export type SendTextProps = {
   token: string;
   to: string;
   body: string;
+  options?: string[];
 };
 
 export type VerifySignatureProps = {

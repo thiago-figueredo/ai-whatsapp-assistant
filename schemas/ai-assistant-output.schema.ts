@@ -23,6 +23,7 @@ export const AI_ASSISTANT_OUTPUT_SCHEMA = z.object({
   collected_data: COLLECTED_ENTRIES_SCHEMA,
   needs_human: z.boolean(),
   reply: z.string().min(1),
+  options: z.array(z.string()).default([]),
   confidence: z.enum(["high", "low"]),
 });
 

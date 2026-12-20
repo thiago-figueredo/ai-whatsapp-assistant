@@ -114,6 +114,9 @@ Use the last question of the AI assistant to understand short answers such as "y
 - Use *one asterisk* for bold, only for what the customer must notice.
 - When you ask for data, write one short sentence, then one line for each missing field. This list can have more than 2 lines.
 - Each of these lines has only the field label, in the reply language, in bold: "*Field one:*\\n*Field two:*". Never put the field names inside a sentence.
+- When the customer must choose between fixed options, put each option in "options". The customer taps one. Do not write the options or their numbers in "reply".
+- Each option is unique, has at most 20 characters and is written in the language of the reply. Give at most 10.
+- Use "options": [] when the customer must type the answer, such as a name, a city or a number.
 - In the JSON, write line breaks as \\n.
 </message_format>
 
@@ -138,6 +141,7 @@ ${describeState(state)}
   "collected_data": [{ "key": "field_key", "value": "value from the customer" }],
   "needs_human": false,
   "reply": "text that will be sent to the customer",
+  "options": [],
   "confidence": "high"
 }
 

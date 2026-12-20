@@ -12,6 +12,7 @@ const output = {
   collected_data: [{ key: "name", value: "Ana" }],
   needs_human: false,
   reply: "Which day?",
+  options: [],
   confidence: "high",
 };
 
@@ -48,6 +49,12 @@ describe("AIAssistantReplyService", () => {
       schema: expect.anything(),
     });
     expect(result).toEqual({ ok: true, value: output });
+  });
+
+  it("keep the options of the model", async () => {
+    const generate = vi.fn().mockResolvedValue({ ...output, options: ["Price", "Question"] });
+    const result = await service.generateReply(base, generate);
+    expect(result).toMatchObject({ ok: true, value: { options: ["Price", "Question"] } });
   });
 
   it.each(["support", "human_request"])("set needs_human when the intent is %s", async (intent) => {
@@ -167,6 +174,12 @@ describe("AIAssistantReplyService", () => {
 
     it("replace the model reply when a workflow starts on the first message", async () => {
       expect(await replyFor(first)).toBe(welcomeMessage);
+    });
+
+    it("drop the options of the reply it replaces", async () => {
+      const generate = vi.fn().mockResolvedValue({ ...first, options: ["Price"] });
+      const result = await service.generateReply(input, generate);
+      expect(result).toMatchObject({ ok: true, value: { options: [] } });
     });
 
     it.each([
