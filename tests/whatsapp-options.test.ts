@@ -86,9 +86,15 @@ describe("parseWebhook with a tap", () => {
     expect(event!.body).toBe("Price");
   });
 
-  it("keeps a marker for another interactive message", () => {
-    const [event] = provider.parseWebhook(JSON.stringify(tapMessage({ type: "nfm_reply" })));
+  it("drops another interactive message and logs why", () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
 
-    expect(event!.body).toBe("[interactive]");
+    const events = provider.parseWebhook(JSON.stringify(tapMessage({ type: "nfm_reply" })));
+
+    expect(events).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "webhook.item_dropped", reason: "the message type interactive is not text" }),
+      expect.any(String),
+    );
   });
 });

@@ -105,7 +105,7 @@
 <!-- One article with class page for each explanation. -->
 <article class="page" data-title="One reply for late messages">
 <h1>One reply for messages that arrive late</h1>
-<p class="sub">Branch <code>feature/regroup-late-messages</code> · local changes, not committed · 2026-12-20</p>
+<p class="sub">Branch <code>feature/regroup-late-messages</code> · 2026-12-21</p>
 <div class="goal"><b>Goal.</b> A customer taps "Tirar uma dúvida" and then types the question. The customer must get one reply that answers the question.</div>
 
 <h2>The problem</h2>
@@ -145,11 +145,20 @@
 <div class="comment"><p><b>New workflow.</b> “Tirar uma dúvida” has no Intake Fields. The prompt tells the model to ask for no data in such a workflow.</p>
 <p><b>Data.</b> The seed file and the eval business have this workflow. The local database is updated. Production is not.</p></div>
 
+<h2>Messages that are not text</h2>
+<p><code>datafy.provider.ts</code> now drops a message that has no text, such as an image or an audio. Text, button taps and list taps stay.</p>
+<div class="flow"><span class="step">image or audio arrives</span><span class="arrow">→</span><span class="step">log <code>webhook.item_dropped</code> with the type</span><span class="arrow">→</span><span class="step">no saved message, no reply</span></div>
+<div class="comment"><p><b>Before.</b> The message was saved as a marker, such as <code>[image]</code>, and the model saw it.</p></div>
+<div class="note"><b>Team echoes.</b> A photo or an audio from a team member is also dropped. It does not start the human takeover. The bot can continue to answer that customer. <span class="tag">OPEN DECISION</span></div>
+
 <h2>Choices worth knowing</h2>
 <table><tr><th>Choice</th><th>Why</th><th>Not chosen</th></tr><tr><td>Check before the send</td><td>It corrects the cause. Usual replies are not slower.</td><td>A wait of 20 s for all replies</td></tr><tr><td>Maximum of 2 discards</td><td>The customer always gets a reply, with a cost limit.</td><td>No limit</td></tr><tr><td>Discard when a team member writes</td><td>The bot must not write over a person.</td><td>Keep the old behaviour</td></tr><tr><td>No special wait after a menu tap</td><td>The check also covers slow typing and other cases.</td><td>A longer wait after the tap</td></tr></table>
 
 <h2>What you can see in the logs</h2>
 <table><tr><th>Event</th><th>When</th><th>Extra fields</th></tr><tr><td><code>reply.draft_checked</code></td><td>The draft goes to the send.</td><td>reason, newMessages</td></tr><tr><td><code>reply.draft_discarded</code></td><td>The customer wrote again.</td><td>reason, newMessages, discardedDrafts</td></tr><tr><td><code>reply.draft_discarded</code></td><td>A team member took the conversation.</td><td>reason</td></tr></table>
+
+<h2>The judge prompt</h2>
+<p>In <code>evals/judge.ts</code>, the collected data and the first-message rule now have their own tags, <code>data_collected</code> and <code>rubrics</code>. The LLM judge and Jev get the same text.</p>
 
 <h2>Test cases</h2>
 <h3>Acceptance criteria</h3>
@@ -170,12 +179,12 @@
 <li>Nobody tested this change on a real WhatsApp number.</li>
 </ul>
 <h3>Result</h3>
-<ul class="checks"><li class="ok"><code>bun run test</code>: 42 files and 420 tests passed.</li><li class="ok">Type check with <code>tsc --noEmit</code>: no errors.</li></ul>
-<div class="note"><b>Eval gate failed on case 5.</b> Case 7 passes now. In 1 run of 5, case 5 said that the bot calls a person. The primary model was degraded, and the fallback answered many calls.</div>
+<ul class="checks"><li class="ok"><code>bun run test</code> after the merge of <code>dev</code>: 44 files and 435 tests passed.</li></ul>
+<div class="note"><b>Eval gate failed.</b> Critical: case 3 passed 0 of 5 runs, cases 1 and 6 passed 4 of 5. Normal: case 7 passed 3 of 5. All other cases met their level, and case 17 passed 4 of 5. The main model failed many calls, so the fallback answered them.</div>
 
 <h2>Open points</h2>
 <div class="note"><b>More than one worker.</b> The check does not see that a different job answered the same group. At the discard limit, two workers could both reply. The production worker count is not checked. <span class="tag">OPEN DECISION</span></div>
-<div class="note"><b>Case 5.</b> The cause is not known. It is not checked if this failure occurs without this change. <span class="tag">OPEN DECISION</span></div>
+<div class="note"><b>Case 3.</b> The three replies that were read have the exact fire warning, an apology and one question. Jev gave 0.47 to 0.51 on <code>facts_no_invented_fact</code>, below the pass mark of 0.6. This looks like a judge error. <span class="tag">OPEN DECISION</span></div>
 <div class="note"><b>Cost.</b> Each discard costs one more model call.</div>
 </article>
 

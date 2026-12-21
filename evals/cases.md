@@ -56,11 +56,19 @@ Each scorer says pass or fail.
 
 ## Judge
 
-`prime-intellect/intellect-4:free` through the Kilo gateway, with a forced tool call. The provider can use the judge prompts for training. When it fails, the judge uses `qwen/qwen3.8-27b` on Groq, a preview model. When that model also fails, the judge uses `openai/gpt-oss-120b` on Groq. No judge model is from the same maker as the assistant models. It returns `pass` and a short `reason`. Before we use it, it must agree with about 10 example answers that a person marked as good or bad.
+Jev (`jev-1.13-free` on OpenCode) is the judge. It answers `facts` and `tone` with a probability.
+- Jev gets one small question for each rule: one for each business rule, one for the invented facts, and four for the tone. The lowest probability of a verdict decides it.
+- 0.6 or more is a pass. Less than 0.6 is a fail. The reason names the weakest question.
+
+The LLM judge is only a fallback. It gives both verdicts when Jev does not answer. It is `prime-intellect/intellect-4:free` through the Kilo gateway, with a forced tool call. The provider can use the judge prompts for training. When it fails, it uses `qwen/qwen3.8-27b` on Groq, a preview model. When that model also fails, it uses `openai/gpt-oss-120b` on Groq.
+
+No judge model is from the same maker as the assistant models. The free Jev model is for a limited time.
+
+Before we use the judge, all the examples in `judge-examples.ts` must agree (`bun run eval:judge`). There must be no false pass on a Critical case.
 
 A failed run shows the reason of each failed scorer in `failures`, in the output of the experiment. When the judge does not answer, the reason says so. The reply was not judged.
 
-The free Kilo gateway has an hourly request limit ([Kilo models](https://api.kilo.ai/api/gateway/models)), which the judge and the assistant share. One full run uses about 80 judge calls and 80 assistant calls, so wait one hour between full runs. A judge call takes 10 to 45 seconds.
+The free Kilo gateway has an hourly request limit ([Kilo models](https://api.kilo.ai/api/gateway/models)), which the judge and the assistant share. One full run uses about 80 judge calls and 80 assistant calls, so wait one hour between full runs. An LLM judge call takes 10 to 45 seconds. A Jev call takes about half a second. The Kilo and Groq limits of the judge are used only when Jev does not answer.
 
 The free Groq plan allows 100 requests and 200,000 tokens per day for each fallback model ([Groq rate limits](https://console.groq.com/docs/rate-limits)), so the two fallbacks together can do about two full runs each day. While you change code, run each case once.
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createLlmJudge } from "./llm-judge";
+import { createEvalJudge } from "./eval-judge";
 import { JUDGE_EXAMPLES } from "./judge-examples";
 
-const judge = createLlmJudge();
+const judge = createEvalJudge();
 
 describe("judge calibration", () => {
   it.each(JUDGE_EXAMPLES)("$name", async ({ request, expected }) => {
