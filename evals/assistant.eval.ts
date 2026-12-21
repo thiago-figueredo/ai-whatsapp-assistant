@@ -10,7 +10,7 @@ import { CASES, type EvalCase } from "./cases";
 import { evalEnv } from "./env";
 import { findFailures, judgeFailure } from "./failures";
 import { findGateFailures } from "./gate";
-import { createLlmJudge } from "./llm-judge";
+import { createEvalJudge } from "./eval-judge";
 import { scoreActions, scoreData, scoreFormat, type Score } from "./scorers";
 
 const SCORERS = [
@@ -28,13 +28,14 @@ const runs = evalEnv.EVAL_REPETITIONS;
 const MODELS = {
   assistantModel: env.KILO_MODEL,
   fallbackModel: env.GEMINI_MODEL,
+  decisionJudgeModel: evalEnv.JEV_MODEL,
   judgeModel: evalEnv.JUDGE_MODEL,
   judgeFallbackModel: evalEnv.JUDGE_FALLBACK_MODEL,
   judgeLastFallbackModel: evalEnv.JUDGE_LAST_FALLBACK_MODEL,
 };
 const results = new Map<number, boolean[]>();
 const assistant = new AIAssistantReplyService();
-const judge = createLlmJudge();
+const judge = createEvalJudge();
 
 const describeError = (error: Error & { text?: string }) =>
   [error.message, error.text].filter(Boolean).join(" | model text: ");
