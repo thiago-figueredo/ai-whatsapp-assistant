@@ -70,6 +70,7 @@ export function stubFailingModels(...failing: string[]) {
 
 export function stubKilo() {
   vi.stubEnv("GROQ_API_KEY", "groq-key");
+  vi.stubEnv("OPENCODE_API_KEY", "jev-key");
   vi.stubEnv("KILO_API_KEY", "kilo-key");
   const fetch = vi.fn(async (_url: string, _init: RequestInit) => completion());
   vi.stubGlobal("fetch", fetch);
