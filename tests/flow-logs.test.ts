@@ -181,6 +181,7 @@ describe("flow logs", () => {
       "Business config loaded",
       "Reply decided",
       "Reply generated",
+      "Draft goes to the send",
       "Reply saved as pending",
       "Sending reply to WhatsApp",
       "Send a text message because the reply has no options",

@@ -41,10 +41,12 @@ export class InboundMessageService {
   private async saveAndLog(event: WhatsappEvent, now: Date) {
     const { sender, channelExternalId, externalId } = event;
     logger.info({ event: "inbound.received", sender, channelExternalId }, "Inbound message received");
+
     const result = await this.saveEvent(event, now).catch((error: unknown) => {
       logger.error({ event: "inbound.failed", ...errorFields(error), waMessageId: externalId }, "Inbound message failed");
       throw error;
     });
+
     logger.info(
       {
         event: `inbound.${result}`,
@@ -105,6 +107,7 @@ export class InboundMessageService {
           toPhone: event.toPhone,
           body: event.body,
         });
+
         logger.info({ event: "inbound.stored", dbMessageId }, "Message stored");
 
         if (isTeam) {

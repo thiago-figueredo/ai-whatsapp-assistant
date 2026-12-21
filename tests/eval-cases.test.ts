@@ -9,9 +9,13 @@ const seed = readFileSync("db/seed.example.sql", "utf8").replaceAll('\\"', '"');
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
 describe("eval cases", () => {
-  it("hold the 6 critical and 10 normal cases of the spec", () => {
-    expect(CASES.map((c) => c.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+  it("hold the 6 critical and 11 normal cases of the spec", () => {
+    expect(CASES.map((c) => c.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
     expect(CASES.filter((c) => c.level === "critical").map((c) => c.id)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it("offer a quote and a question on the welcome menu", () => {
+    expect(workflows.map(({ title }) => title)).toEqual(["Tirar uma dúvida", "Orçamento"]);
   });
 
   it("end each history with a customer message", () => {

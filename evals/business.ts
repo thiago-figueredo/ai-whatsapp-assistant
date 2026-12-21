@@ -13,7 +13,7 @@ export const business: PromptBusiness = {
     `,
   services: ["Simulação de financiamento", "Instalação de energia solar"],
   welcomeMessage:
-    "Olá! Sou o assistente de IA da *Lampião*.\n\nComo posso ajudar?",
+    "Olá! Sou o assistente da *Lampião*.\n\nComo posso ajudar você hoje?",
   aiAssistant: {
     language: "pt-BR",
     guardrails: [
@@ -31,6 +31,13 @@ export const business: PromptBusiness = {
 };
 
 export const workflows: PromptWorkflow[] = [
+  {
+    slug: "question",
+    whenToUse: "O cliente quer tirar uma dúvida sobre a empresa ou sobre energia solar.",
+    intakeFields: [],
+    completionMessage: "Pode perguntar! Qual é a sua dúvida?",
+    title: "Tirar uma dúvida",
+  },
   {
     slug: "quote",
     whenToUse:

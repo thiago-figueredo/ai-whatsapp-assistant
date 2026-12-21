@@ -1,5 +1,6 @@
 import { inspect } from "node:util";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { logger } from "../lib/logger";
 import { DatafyProvider } from "../src/whatsapp/datafy.provider";
 import {
   businessPhone,
@@ -23,6 +24,7 @@ beforeAll(async () => {
 
 afterAll(() => fakeDatafy.close());
 beforeEach(() => fakeDatafy.reset());
+afterEach(() => vi.restoreAllMocks());
 
 async function verify(payload: unknown, options?: Parameters<typeof signedRequest>[1]) {
   const request = signedRequest(payload, options);
@@ -106,23 +108,55 @@ describe("parseWebhook", () => {
   it.each([
     ["image", { image: { id: "1" } }],
     ["audio", { audio: { id: "1" } }],
-  ])("turns %s into a marker", (type, content) => {
-    const [event] = parse(
-      webhook({ metadata, messages: [{ from: "1", id: "w", type, ...content }] }),
-    );
+    ["unsupported", {}],
+    ["interactive", { interactive: {} }],
+  ])("drops a %s message and logs why", (type, content) => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
 
-    expect(event.body).toBe(`[${type}]`);
+    const events = parse(webhook({ metadata, messages: [{ from: "1", id: "w", type, ...content }] }));
+
+    expect(events).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "webhook.item_dropped", reason: `the message type ${type} is not text`, waMessageId: "w" }),
+      expect.any(String),
+    );
   });
 
-  it("turns a non-text echo into a marker", () => {
-    const [event] = parse(
+  it("drops a non-text echo and logs why", () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => {});
+
+    const events = parse(
       webhook({
         metadata,
         message_echoes: [{ from: businessPhone, to: "1", id: "w", type: "image", image: {} }],
       }),
     );
 
-    expect(event).toMatchObject({ sender: "team", body: "[image]" });
+    expect(events).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "webhook.item_dropped", reason: "the echo type image is not text", waMessageId: "w" }),
+      expect.any(String),
+    );
+  });
+
+  it("keeps the text and the tapped reply of a call that also holds an image", () => {
+    vi.spyOn(logger, "warn").mockImplementation(() => {});
+
+    const events = parse(
+      webhook({
+        metadata,
+        messages: [
+          { from: "1", id: "a", type: "image", image: {} },
+          { from: "1", id: "b", type: "text", text: { body: "oi" } },
+          { from: "1", id: "c", type: "interactive", interactive: { button_reply: { title: "Simulação" } } },
+        ],
+      }),
+    );
+
+    expect(events.map((event) => [event.externalId, event.body])).toEqual([
+      ["b", "oi"],
+      ["c", "Simulação"],
+    ]);
   });
 
   it("reads many messages and echoes of one call", () => {

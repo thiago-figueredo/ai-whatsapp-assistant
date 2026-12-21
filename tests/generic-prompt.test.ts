@@ -100,6 +100,7 @@ describe("buildSystemPrompt", () => {
       "language",
       "workflows",
       "how_to_choose_a_workflow",
+      "several_messages",
       "intents",
       "collecting_data",
       "needs_human",
@@ -136,6 +137,12 @@ describe("buildSystemPrompt", () => {
   it("work for a business without workflows", () => {
     const prompt = buildSystemPrompt({ ...input, workflows: [] });
     expect(prompt).toContain("This business has no workflows");
+  });
+
+  it("tells the model to ask for no data in a workflow without fields", () => {
+    const workflows = [{ ...input.workflows[0]!, intakeFields: [] }];
+
+    expect(buildSystemPrompt({ ...input, workflows })).toContain("Fields to collect: none.");
   });
 
   it("match the snapshot", () => {
