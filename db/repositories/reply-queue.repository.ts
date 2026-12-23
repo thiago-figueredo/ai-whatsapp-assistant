@@ -7,6 +7,7 @@ export type ClaimedConversation = {
   lease: Date;
   collectedData: Record<string, string>;
   workflowId: string | null;
+  discardedDrafts: number;
   contact: {
     id: string;
     phone: string | null;
@@ -63,6 +64,7 @@ export class ReplyQueueRepository {
         id: conversations.id,
         collectedData: conversations.collectedData,
         workflowId: conversations.workflowId,
+        discardedDrafts: conversations.discardedDrafts,
         contact: {
           id: contacts.id,
           phone: contacts.phone,

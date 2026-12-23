@@ -103,17 +103,11 @@ export class AIAssistantReplyService {
   }
 }
 
-const HANDOFF_INTENTS: AIAssistantOutput["primary_intent"][] = [
-  "human_request",
-  "support",
-];
-
 // The prompt states this rule, but the model can name the intent and still leave the flag false.
+// A request for a person is not here: the assistant first asks what it is about, so the model decides.
 function withHumanHandoff(output: AIAssistantOutput): AIAssistantOutput {
-  const needsHandoff = [output.primary_intent, ...output.intents].some(
-    (intent) => HANDOFF_INTENTS.includes(intent),
-  );
-  return needsHandoff ? { ...output, needs_human: true } : output;
+  const hasSupportIntent = [output.primary_intent, ...output.intents].includes("support");
+  return hasSupportIntent ? { ...output, needs_human: true } : output;
 }
 
 function withWhatsappFormat(

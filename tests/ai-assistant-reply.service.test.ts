@@ -61,10 +61,16 @@ describe("AIAssistantReplyService", () => {
     expect(result).toMatchObject({ ok: true, value: { options: ["Price", "Question"] } });
   });
 
-  it.each(["support", "human_request"])("set needs_human when the intent is %s", async (intent) => {
-    const generate = vi.fn().mockResolvedValue({ ...output, primary_intent: intent, intents: [intent] });
+  it("set needs_human when the intent is support", async () => {
+    const generate = vi.fn().mockResolvedValue({ ...output, primary_intent: "support", intents: ["support"] });
     const result = await service.generateReply(base, generate);
     expect(result).toMatchObject({ ok: true, value: { needs_human: true } });
+  });
+
+  it.each([true, false])("keep the flag of the model when the customer asks for a person: %s", async (needs_human) => {
+    const request = { ...output, primary_intent: "human_request", intents: ["human_request"], needs_human };
+    const result = await service.generateReply(base, vi.fn().mockResolvedValue(request));
+    expect(result).toMatchObject({ ok: true, value: { needs_human } });
   });
 
   it("fix the WhatsApp format of the reply", async () => {

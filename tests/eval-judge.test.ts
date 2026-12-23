@@ -15,7 +15,10 @@ const request = {
 
 const verdict = {
   facts: { pass: true, reason: "no facts" },
+  guardrails: { pass: true, reason: "no rule broken" },
   tone: { pass: false, reason: "rude" },
+  next_step: { pass: true, reason: "answers" },
+  judge: "maker/judge",
 };
 
 describe("judge", () => {

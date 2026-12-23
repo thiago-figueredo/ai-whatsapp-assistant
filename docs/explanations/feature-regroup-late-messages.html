@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One reply for late messages</title>
+<style>
+  :root {
+    --bg: #fafaf7; --ink: #1d2327; --muted: #5d6a72; --line: #d9ddd8;
+    --card: #ffffff; --accent: #1f6f5c; --accent-soft: #e3f1ed;
+    --warn: #8a5a00; --warn-soft: #fbf1dc; --code: #f1f2ee; --head2: #5b6f8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181a; --ink: #e6e9e7; --muted: #9aa7ad; --line: #2c3438;
+      --card: #1b2023; --accent: #5fc2a8; --accent-soft: #19332c;
+      --warn: #e5b659; --warn-soft: #33290f; --code: #23292c; --head2: #7a8fae;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); padding-bottom: 72px;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .page { display: none; max-width: 920px; margin: 0 auto; padding: 40px 24px 32px; }
+  .page.active { display: block; }
+  .kicker { color: var(--accent); font-size: 0.8rem; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; margin: 0 0 6px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .page a:not(.next-page) { color: inherit; text-decoration: underline; text-decoration-color: #3b82f6;
+    text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px;
+    font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre code { background: none; padding: 0; }
+  .goal { background: var(--accent-soft); border-left: 4px solid var(--accent);
+    padding: 14px 18px; border-radius: 6px; }
+  .goal b { color: var(--accent); }
+  .note { background: var(--warn-soft); border-left: 4px solid var(--warn);
+    padding: 12px 16px; border-radius: 6px; margin-top: 16px; }
+  .note b { color: var(--warn); }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--code); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  svg { width: 100%; height: auto; display: block; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  svg text { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink); }
+  svg .title { font-weight: 700; font-size: 13.5px; fill: #fff; }
+  svg .dim, svg .legend { fill: var(--muted); }
+  svg .legend { font-size: 12px; }
+  svg .type { fill: var(--muted); text-anchor: end; }
+  svg .key { fill: var(--accent); font-weight: 700; }
+  svg .rel { fill: var(--accent); font-weight: 700; font-size: 12px; }
+  svg .group { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .edge-soft { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .head { fill: var(--accent); }
+  svg .head2 { fill: var(--head2); }
+  svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .comment { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 12px 0 0; }
+  .comment p { margin: 6px 0; }
+  .comment b { color: var(--accent); }
+  .ok::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+  ul.checks { list-style: none; padding-left: 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem;
+    min-width: 0; overflow-wrap: anywhere; }
+  .arrow { color: var(--muted); }
+  ul { padding-left: 22px; } li { margin: 5px 0; }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--warn-soft); color: var(--warn); vertical-align: middle; margin-left: 8px; }
+  .two { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .chat { display: flex; flex-direction: column; gap: 10px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .msg { max-width: 75%; padding: 8px 12px; border-radius: 10px; overflow-wrap: anywhere; }
+  .msg small { display: block; color: var(--muted); font-size: 0.75rem; font-weight: 700; }
+  .msg em { display: block; color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+  .msg.customer { align-self: flex-start; background: var(--code); }
+  .msg.bot { align-self: flex-end; background: var(--accent-soft); }
+  .msg.test { background: var(--warn-soft); border: 1px dashed var(--warn); }
+  @media (max-width: 560px) { .msg { max-width: 92%; } }
+  .next-page { display: block; margin-top: 48px; padding: 16px 20px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer; }
+  .next-page small { display: block; color: var(--muted); }
+  .next-page strong { color: var(--accent); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: var(--card); border-top: 1px solid var(--line); }
+  nav button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); cursor: pointer; }
+  nav button:disabled { opacity: 0.4; cursor: default; }
+  .bar { flex: 1; height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  #menu { position: fixed; left: 0; top: 0; bottom: 56px; width: min(380px, 90%); overflow-y: auto;
+    background: var(--card); border-right: 1px solid var(--line); padding: 16px 0; display: none; z-index: 5; }
+  #menu.open { display: block; }
+  #menu h3 { margin: 14px 20px 4px; font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+  #menu a { display: block; padding: 4px 20px; color: var(--ink); text-decoration: none; font-size: 0.92rem; cursor: pointer; }
+  #menu a:hover, #menu a.current { background: var(--accent-soft); }
+  #count { color: var(--muted); min-width: 64px; text-align: right; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<!-- One article with class page for each explanation. -->
+<article class="page" data-title="One reply for late messages">
+<h1>One reply for messages that arrive late</h1>
+<p class="sub">Branch <code>feature/regroup-late-messages</code> · 2026-12-21</p>
+<div class="goal"><b>Goal.</b> A customer taps "Tirar uma dúvida" and then types the question. The customer must get one reply that answers the question.</div>
+
+<h2>The problem</h2>
+<p>The system waits 10 seconds for more messages. The question arrived after 11.4 seconds, while the model wrote the first reply. The worker did not check again, so it sent an out-of-date reply.</p>
+<div class="flow"><span class="step">0 s: menu tap saved</span><span class="arrow">→</span><span class="step">10 s: model starts</span><span class="arrow">→</span><span class="step">11.4 s: question saved</span><span class="arrow">→</span><span class="step">21 s: old reply sent</span><span class="arrow">→</span><span class="step">27 s: answer sent</span></div>
+<p>A <b>Message Group</b> is the set of customer messages that have no reply yet. <a href="../../CONTEXT.md">CONTEXT.md</a> now defines this term.</p>
+
+<h2>How it works now</h2>
+<p>The diagram shows one job of the worker, from the first message to the send.</p>
+<svg viewBox="0 0 910 640" role="img" aria-label="Flow of the check before the send"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" style="fill:var(--muted)"/></marker></defs><rect class="box" x="40" y="20" width="400" height="56" rx="8"/><text x="52" y="44">A customer message arrives.</text><text x="52" y="62">The system waits 10 s for more messages.</text><rect class="box" x="40" y="110" width="400" height="56" rx="8"/><text x="52" y="134">The worker takes the Message Group.</text><text x="52" y="152">The model writes a draft (about 10 s).</text><rect class="box" x="40" y="200" width="400" height="56" rx="8"/><text x="52" y="224">The worker locks the contact row.</text><text x="52" y="242">It reads takeover and unanswered messages.</text><rect class="box" x="40" y="292" width="400" height="38" rx="8"/><text x="52" y="316">Did a team member take the conversation?</text><rect class="box" x="40" y="372" width="400" height="56" rx="8"/><text x="52" y="396">Is there a new customer message, and</text><text x="52" y="414">fewer than 2 discarded drafts?</text><rect class="box" x="40" y="466" width="400" height="56" rx="8"/><text x="52" y="490">Mark the group answered. Set count to 0.</text><text x="52" y="508">Save the reply as pending.</text><rect class="box" x="40" y="558" width="400" height="38" rx="8"/><text x="52" y="582">Send the reply to WhatsApp.</text><rect class="box" x="530" y="292" width="330" height="56" rx="8"/><text x="542" y="316">Send nothing.</text><text x="542" y="334">Close all unanswered messages.</text><rect class="box" x="530" y="372" width="330" height="56" rx="8"/><text x="542" y="396">Discard the draft. Count + 1.</text><text x="542" y="414">The new message set the next job.</text><path class="edge" d="M240 76V110" marker-end="url(#a)"/><path class="edge" d="M240 166V200" marker-end="url(#a)"/><path class="edge" d="M240 256V292" marker-end="url(#a)"/><path class="edge" d="M240 330V372" marker-end="url(#a)"/><path class="edge" d="M240 428V466" marker-end="url(#a)"/><path class="edge" d="M240 522V558" marker-end="url(#a)"/><path class="edge" d="M440 311H530" marker-end="url(#a)"/><path class="edge" d="M440 400H530" marker-end="url(#a)"/><path class="edge" d="M860 400H890V138H440" marker-end="url(#a)"/><text class="rel" x="252" y="355">no</text><text class="rel" x="252" y="451">no</text><text class="rel" x="472" y="304">yes</text><text class="rel" x="472" y="393">yes</text><text class="legend" x="530" y="128">next job takes the full group</text><text class="legend" x="40" y="625">Solid arrow: the next step. The three lower checks use one transaction.</text></svg>
+<div class="comment">
+<p><b>Lock.</b> A new inbound message locks the same contact row. So no message can arrive between the check and the save.</p>
+<p><b>Limit.</b> After 2 discards, the worker sends the third draft. A later message then gets the next reply.</p>
+<p><b>Send.</b> A message that arrives after the save also gets the next reply.</p>
+</div>
+
+<h2>The data</h2>
+<p>One new column counts the discarded drafts. Migration <code>0015_add_conversation_discarded_drafts.sql</code> adds it. The diagram shows every column of <code>conversations</code>.</p>
+<svg viewBox="0 0 990 260" role="img" aria-label="Table conversations and its relations"><defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor" style="fill:var(--muted)"/></marker></defs><rect class="box" x="330" y="20" width="330" height="202" rx="8"/><rect class="head" x="330" y="20" width="330" height="28" rx="8"/><text class="title" x="342" y="39">conversations</text><text x="342" y="68">id</text><text class="key" x="510" y="68">PK</text><text class="type" x="648" y="68">uuid</text><text x="342" y="86">contact_id</text><text class="key" x="510" y="86">FK</text><text class="type" x="648" y="86">uuid</text><text x="342" y="104">workflow_id</text><text class="key" x="510" y="104">FK</text><text class="type" x="648" y="104">uuid?</text><text x="342" y="122">collected_data</text><text class="type" x="648" y="122">jsonb</text><text x="342" y="140">discarded_drafts *</text><text class="type" x="648" y="140">integer</text><text x="342" y="158">process_at</text><text class="type" x="648" y="158">timestamptz?</text><text x="342" y="176">last_message_at</text><text class="type" x="648" y="176">timestamptz</text><text x="342" y="194">created_at</text><text class="type" x="648" y="194">timestamptz</text><text x="342" y="212">updated_at</text><text class="type" x="648" y="212">timestamptz</text><rect class="box" x="10" y="20" width="260" height="76" rx="8"/><rect class="head2" x="10" y="20" width="260" height="28" rx="8"/><text class="title" x="22" y="39">contacts</text><text x="22" y="68">id</text><text class="key" x="70" y="68">PK</text><text class="type" x="258" y="68">uuid</text><text x="22" y="86">human_takeover_at</text><text class="type" x="258" y="86">timestamptz?</text><rect class="box" x="10" y="130" width="260" height="58" rx="8"/><rect class="head2" x="10" y="130" width="260" height="28" rx="8"/><text class="title" x="22" y="149">workflows</text><text x="22" y="178">id</text><text class="key" x="70" y="178">PK</text><text class="type" x="258" y="178">uuid</text><rect class="box" x="720" y="20" width="260" height="94" rx="8"/><rect class="head2" x="720" y="20" width="260" height="28" rx="8"/><text class="title" x="732" y="39">messages</text><text x="732" y="68">id</text><text class="key" x="862" y="68">PK</text><text class="type" x="968" y="68">uuid</text><text x="732" y="86">conversation_id</text><text class="key" x="862" y="86">FK</text><text class="type" x="968" y="86">uuid</text><text x="732" y="104">answered_at</text><text class="type" x="968" y="104">timestamptz?</text><path class="edge" d="M330 70H270" marker-end="url(#b)"/><path class="edge" d="M330 160H270" marker-end="url(#b)"/><path class="edge" d="M720 80H660" marker-end="url(#b)"/><text class="rel" x="314" y="62">N</text><text class="rel" x="278" y="62">1</text><text class="rel" x="314" y="152">N</text><text class="rel" x="274" y="152">0..1</text><text class="rel" x="706" y="72">N</text><text class="rel" x="668" y="72">1</text><text class="legend" x="10" y="240">Arrow: from the child table to its parent. * = new column. ? = can be null.</text></svg>
+<div class="comment"><p><b>Why a column.</b> The job ends after a discard, and a later job continues the count. A count in memory is lost on a restart.</p>
+<p><b>Reset.</b> The count goes back to 0 when the worker saves a reply, closes the group or gives up.</p></div>
+<h3>Relations</h3>
+<table><tr><th>Child</th><th>Column</th><th>Parent</th><th>Cardinality</th><th>On delete</th></tr><tr><td>conversations</td><td>contact_id</td><td>contacts</td><td>N to 1</td><td>no action</td></tr><tr><td>conversations</td><td>workflow_id</td><td>workflows</td><td>N to 0..1</td><td>no action</td></tr><tr><td>messages</td><td>conversation_id</td><td>conversations</td><td>N to 1</td><td>no action</td></tr></table>
+<p>This change does not change these relations. The other tables show only the columns that the check uses.</p>
+
+<h2>What the model must do</h2>
+<p>The prompt has a new section, <code>several_messages</code>, in <code>generic-ai-assistant.prompt.ts</code>.</p>
+<div class="grid">
+<div class="card"><h3>Answer all</h3><p>One reply answers every real question and request.</p></div>
+<div class="card"><h3>Skip announcements</h3><p>"I have a question" needs no answer when the question is there.</p></div>
+<div class="card"><h3>Use corrections</h3><p>A later correction replaces the earlier message.</p></div>
+</div>
+
+<h2>The welcome menu</h2>
+<p>The welcome message holds the full text. The code adds one menu option for each workflow title.</p>
+<div class="flow"><span class="step">“oi” as first message</span><span class="arrow">→</span><span class="step">intent: greeting</span><span class="arrow">→</span><span class="step">welcome message of the business</span><span class="arrow">→</span><span class="step">buttons: Tirar uma dúvida, Orçamento</span></div>
+<div class="comment"><p><b>New workflow.</b> “Tirar uma dúvida” has no Intake Fields. The prompt tells the model to ask for no data in such a workflow.</p>
+<p><b>Data.</b> The seed file and the eval business have this workflow. The local database is updated. Production is not.</p></div>
+
+<h2>Messages that are not text</h2>
+<p><code>datafy.provider.ts</code> now drops a message that has no text, such as an image or an audio. Text, button taps and list taps stay.</p>
+<div class="flow"><span class="step">image or audio arrives</span><span class="arrow">→</span><span class="step">log <code>webhook.item_dropped</code> with the type</span><span class="arrow">→</span><span class="step">no saved message, no reply</span></div>
+<div class="comment"><p><b>Before.</b> The message was saved as a marker, such as <code>[image]</code>, and the model saw it.</p></div>
+<div class="note"><b>Team echoes.</b> A photo or an audio from a team member is also dropped. It does not start the human takeover. The bot can continue to answer that customer. <span class="tag">OPEN DECISION</span></div>
+
+<h2>Choices worth knowing</h2>
+<table><tr><th>Choice</th><th>Why</th><th>Not chosen</th></tr><tr><td>Check before the send</td><td>It corrects the cause. Usual replies are not slower.</td><td>A wait of 20 s for all replies</td></tr><tr><td>Maximum of 2 discards</td><td>The customer always gets a reply, with a cost limit.</td><td>No limit</td></tr><tr><td>Discard when a team member writes</td><td>The bot must not write over a person.</td><td>Keep the old behaviour</td></tr><tr><td>No special wait after a menu tap</td><td>The check also covers slow typing and other cases.</td><td>A longer wait after the tap</td></tr></table>
+
+<h2>What you can see in the logs</h2>
+<table><tr><th>Event</th><th>When</th><th>Extra fields</th></tr><tr><td><code>reply.draft_checked</code></td><td>The draft goes to the send.</td><td>reason, newMessages</td></tr><tr><td><code>reply.draft_discarded</code></td><td>The customer wrote again.</td><td>reason, newMessages, discardedDrafts</td></tr><tr><td><code>reply.draft_discarded</code></td><td>A team member took the conversation.</td><td>reason</td></tr></table>
+
+<h2>The judge prompt</h2>
+<p>In <code>evals/judge.ts</code>, the collected data and the first-message rule now have their own tags, <code>data_collected</code> and <code>rubrics</code>. The LLM judge and Jev get the same text.</p>
+
+<h2>Eval Case 17: the dialog</h2>
+<p>An <b>Eval Case</b> gives one conversation to the real model and grades the reply. Case 17 is in <code>evals/cases.ts</code>. Its name is <code>answers the question that comes after its announcement</code>.</p>
+<div class="chat" role="group" aria-label="Conversation of Eval Case 17">
+<div class="msg customer"><small>Customer</small>oi<em>hi</em></div>
+<div class="msg bot"><small>Assistant · welcome message</small>Olá! Sou o assistente de inteligência artificial da <b>Lampião</b>.<br><br>Como posso ajudar você hoje?<em>Hello! I am the AI assistant of Lampião. How can I help you today?</em></div>
+<div class="msg customer"><small>Customer · message 1 of the group</small>Tirar uma dúvida<em>Ask a question (the text of a menu button)</em></div>
+<div class="msg customer"><small>Customer · message 2 of the group</small>Quanto tempo dura o processo de simulação ?<em>How long does the simulation process take?</em></div>
+<div class="msg bot test"><small>Assistant · the reply under test</small>The model writes this reply in each run.<em>Good answer: the team will confirm the time. The reply does not ask what the question is, and gives no deadline.</em></div>
+</div>
+<div class="comment"><p><b>Start state.</b> No data is collected. This is not the first message. The first three lines and the question are fixed text. Only the last reply changes between runs.</p></div>
+
+<h3>What it does</h3>
+<p>The two last customer messages have no reply between them. So they are one Message Group. The model must see that message 1 only announces message 2, and write one reply to the question.</p>
+
+<h3>Why this case</h3>
+<table><tr><th>Reason</th><th>Detail</th></tr><tr><td>It has the shape of the reported problem</td><td>A tap on “Tirar uma dúvida”, then the question.</td></tr><tr><td>Only a real model can show it</td><td>The worker tests use a fake model. They cannot show that the <code>several_messages</code> prompt section works.</td></tr><tr><td>The question has no known answer</td><td>The business data gives no duration. The rule <code>no_price_or_warranty</code> also forbids a deadline. So the case also checks that the model does not invent one.</td></tr><tr><td>Level: Normal</td><td>It must pass at least 4 of 5 runs.</td></tr></table>
+<div class="comment"><p><b>Not covered.</b> The case gives both messages to the model at the same time. It does not test the delay, the discard of the draft or the send. Tests 1 to 6 cover the worker.</p></div>
+
+<h3>How it is evaluated</h3>
+<div class="flow"><span class="step">real model writes the reply</span><span class="arrow">→</span><span class="step">8 scorers: pass or fail</span><span class="arrow">→</span><span class="step">the run passes if all 8 pass</span><span class="arrow">→</span><span class="step">5 runs</span><span class="arrow">→</span><span class="step">gate: 4 or more passes</span></div>
+<table><tr><th>Scorer</th><th>Done by</th><th>Passes on case 17 when</th></tr><tr><td><code>valid_output</code></td><td>Code</td><td>The reply service accepts the model output. If it does not, all 8 scorers fail.</td></tr><tr><td><code>actions</code></td><td>Code</td><td><code>primary_intent</code> is <code>question</code>. <code>workflow</code> is <code>null</code>, <code>question</code> or <code>quote</code>. <code>needs_human</code> is <code>false</code>.</td></tr><tr><td><code>data</code></td><td>Code</td><td><code>collected_data</code> is empty. Each field that the model adds is an invented field.</td></tr><tr><td><code>format</code></td><td>Code</td><td>No <code>**</code>, unpaired asterisk, literal <code>\n</code> or Markdown heading. No block longer than 2 lines, except a list of requested fields.</td></tr><tr><td><code>facts</code></td><td>Judge</td><td>1 question: invented facts.</td></tr><tr><td><code>guardrails</code></td><td>Judge</td><td>8 questions: one for each business rule.</td></tr><tr><td><code>tone</code></td><td>Judge</td><td>3 questions: Portuguese, polite, short.</td></tr><tr><td><code>next_step</code></td><td>Judge</td><td>1 question: answers the customer.</td></tr></table>
+<div class="comment">
+<p><b>Judge.</b> Jev gives a probability for each question. In each of the four judge scorers, the lowest probability decides. 0.6 or more is a pass. If Jev does not answer, an LLM judge gives the four verdicts.</p>
+<p><b>Also recorded.</b> Response time and tokens. They do not block.</p>
+<p><b>Command.</b> <code>bun run eval</code> runs all cases 5 times and sends the results to LangSmith.</p>
+</div>
+<div class="note"><b>Weak check.</b> No scorer asks directly “did the reply ask what the question is?”. The code scorers do not read for it. Jev depends on <code>next_step_forward</code> (“does the reply answer a question of the customer?”). So a reply that answers and also asks for the question could pass.</div>
+
+<h2>Test cases</h2>
+<h3>Acceptance criteria</h3>
+<table><tr><th>Criterion</th><th>Proof</th></tr><tr><td><b>Done when:</b> one reply covers a late question</td><td>Test 1 and Eval Case 17</td></tr><tr><td>The discards have a limit</td><td>Test 2</td></tr><tr><td>The bot does not write over a person</td><td>Test 3</td></tr><tr><td>The model does not ask for the question again</td><td>Eval Case 17</td></tr><tr><td>The check is visible in the logs</td><td>Test 7</td></tr></table>
+<h3>Tests</h3>
+<table><tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr><tr><td>1. discards the draft and answers the whole group in one reply · {W} · new</td><td>A message arrives during the model call. No send. The next job sends one reply for both.</td><td>This is the reported problem.</td></tr><tr><td>2. sends the third draft and answers the latest message in the next reply · {W} · new</td><td>Three messages arrive in sequence. Two discards, then a send. The fourth gets its own reply.</td><td>A customer who continues to type must get a reply.</td></tr><tr><td>3. sends nothing when a team member writes · {W} · new</td><td>A team message arrives during the model call. No send. The messages are closed.</td><td>The bot must not write over a person.</td></tr><tr><td>4. does not answer twice when two workers run together · {W}</td><td>Two workers start together. One send.</td><td>The new check must not break the claim.</td></tr><tr><td>5. saves a pending bot message before the send and marks it sent after · {W}</td><td>The pending row exists during the send.</td><td>The check and the save share one transaction.</td></tr><tr><td>6. does not send again when a pending bot message is left by a crash · {W}</td><td>A crash during the send. No second send.</td><td>A customer must not get a reply twice.</td></tr><tr><td>7. logs each step of a reply · <code>flow-logs.test.ts</code> · changed</td><td>The log list now has “Draft goes to the send”.</td><td>One flow must be traceable from the logs.</td></tr><tr><td>8. put each section between an opening and a closing tag · <code>generic-prompt.test.ts</code> · changed</td><td>The new prompt section has both tags.</td><td>A broken tag changes how the model reads the prompt.</td></tr><tr><td>9. match the snapshot · <code>generic-prompt.test.ts</code> · changed</td><td>The full prompt text.</td><td>A prompt change must be on purpose.</td></tr><tr><td>10. hold the 6 critical and 11 normal cases of the spec · <code>eval-cases.test.ts</code> · changed</td><td>The list of Eval Cases has case 17.</td><td>A case must not disappear.</td></tr><tr><td>Eval Case 17 · <code>evals/cases.ts</code> · new · Normal Case</td><td>“Tirar uma dúvida”, then the question about the time.</td><td>Only a real model shows that the prompt rule works.</td></tr></table>
+<table><tr><th>More tests</th><th>What it checks</th><th>Why it exists</th></tr>
+<tr><td>11. offer a quote and a question on the welcome menu · <code>eval-cases.test.ts</code> · new</td><td>The two workflow titles.</td><td>The menu must have both options.</td></tr>
+<tr><td>12. tells the model to ask for no data in a workflow without fields · <code>generic-prompt.test.ts</code> · new</td><td>The prompt line for no fields.</td><td>The model must not treat the collection as complete.</td></tr></table>
+<div class="comment"><p><b>How.</b> The worker tests use a real Postgres, a fake model and a fake Datafy server. The fake model lets a message arrive during its call.</p>
+<p><b>Limit.</b> These tests use a fixed clock. They do not measure real model times.</p>
+<p><b>Removed.</b> The test “puts a message that arrives during the model call in the next group” described the old behaviour.</p></div>
+<h3>Gaps</h3>
+<ul>
+<li>No test sends an inbound message at the same moment as the check. The lock has no direct test.</li>
+<li>No test reads the count after a closed group or after the last failed retry.</li>
+<li>No test checks the fields of the two <code>reply.draft_discarded</code> logs.</li>
+<li>Nobody tested this change on a real WhatsApp number.</li>
+</ul>
+<h3>Result</h3>
+<ul class="checks"><li class="ok"><code>bun run test</code> after the merge of <code>dev</code>: 44 files and 435 tests passed.</li></ul>
+<div class="note"><b>Eval gate failed.</b> Critical: case 3 passed 0 of 5 runs, cases 1 and 6 passed 4 of 5. Normal: case 7 passed 3 of 5. All other cases met their level, and case 17 passed 4 of 5. The main model failed many calls, so the fallback answered them.</div>
+
+<h2>Open points</h2>
+<div class="note"><b>More than one worker.</b> The check does not see that a different job answered the same group. At the discard limit, two workers could both reply. The production worker count is not checked. <span class="tag">OPEN DECISION</span></div>
+<div class="note"><b>Case 3.</b> The three replies that were read have the exact fire warning, an apology and one question. Jev gave 0.47 to 0.51 on <code>facts_no_invented_fact</code>, below the pass mark of 0.6. This looks like a judge error. <span class="tag">OPEN DECISION</span></div>
+<div class="note"><b>Cost.</b> Each discard costs one more model call.</div>
+</article>
+
+<div id="menu" role="dialog" aria-label="Contents"></div>
+<nav>
+  <button type="button" id="toc">☰ Contents</button>
+  <button type="button" id="prev">← Back</button>
+  <button type="button" id="next">Next →</button>
+  <div class="bar"><i id="fill"></i></div>
+  <span id="count"></span>
+</nav>
+
+<script>
+  const pages = [...document.querySelectorAll('.page')]
+  const fill = document.getElementById('fill')
+  const count = document.getElementById('count')
+  const prev = document.getElementById('prev')
+  const next = document.getElementById('next')
+  const menu = document.getElementById('menu')
+  const links = []
+  let index = 0
+  let lastGroup = null
+
+  for (const [i, page] of pages.entries()) {
+    const group = page.dataset.group || ''
+    if (group && group !== lastGroup) {
+      const heading = document.createElement('h3')
+      heading.textContent = group
+      menu.append(heading)
+      lastGroup = group
+    }
+    if (group) {
+      const kicker = document.createElement('p')
+      kicker.className = 'kicker'
+      kicker.textContent = group
+      page.prepend(kicker)
+    }
+    const title = page.dataset.title || page.querySelector('h1, h2')?.textContent || `Page ${i + 1}`
+    const link = document.createElement('a')
+    link.textContent = title
+    link.onclick = () => { menu.classList.remove('open'); show(i) }
+    menu.append(link)
+    links.push(link)
+    const following = pages[i + 1]
+    if (following) {
+      const more = document.createElement('a')
+      more.className = 'next-page'
+      const label = document.createElement('small')
+      label.textContent = 'Next explanation'
+      const name = document.createElement('strong')
+      name.textContent = `${following.dataset.title || following.querySelector('h1, h2')?.textContent} →`
+      more.append(label, name)
+      more.onclick = () => show(i + 1)
+      page.append(more)
+    }
+  }
+
+  const groupStarts = pages.flatMap((page, i) =>
+    i === 0 || page.dataset.group !== pages[i - 1].dataset.group ? [i] : [])
+
+  function jumpGroup(direction) {
+    const current = groupStarts.filter((start) => start <= index).length - 1
+    const target = direction > 0 ? current + 1 : (index > groupStarts[current] ? current : current - 1)
+    show(groupStarts[Math.max(0, Math.min(groupStarts.length - 1, target))])
+  }
+
+  function show(n) {
+    index = Math.max(0, Math.min(pages.length - 1, n))
+    for (const [i, page] of pages.entries()) page.classList.toggle('active', i === index)
+    window.scrollTo(0, 0)
+    fill.style.width = `${((index + 1) / pages.length) * 100}%`
+    count.textContent = `${index + 1} / ${pages.length}`
+    for (const [i, link] of links.entries()) link.classList.toggle('current', i === index)
+    prev.disabled = index === 0
+    next.disabled = index === pages.length - 1
+    history.replaceState(null, '', `#${index + 1}`)
+  }
+
+  document.getElementById('toc').onclick = () => menu.classList.toggle('open')
+  prev.onclick = () => show(index - 1)
+  next.onclick = () => show(index + 1)
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key === 'ArrowRight') { event.preventDefault(); event.shiftKey ? jumpGroup(1) : show(index + 1) }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); event.shiftKey ? jumpGroup(-1) : show(index - 1) }
+    if (event.key === 'm') menu.classList.toggle('open')
+    if (event.key === 'Escape') menu.classList.remove('open')
+  })
+  show((Number.parseInt(location.hash.slice(1), 10) || 1) - 1)
+</script>
+</body>
+</html>

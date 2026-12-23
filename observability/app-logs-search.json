@@ -4,11 +4,10 @@
     "columns": [
       "severityText",
       "resource.attributes.service.name",
+      "attributes.event",
       "body",
       "attributes.reason",
       "attributes.conversationId",
-      "attributes.waMessageId",
-      "attributes.durationMs",
       "traceId"
     ],
     "sort": [

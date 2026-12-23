@@ -92,10 +92,10 @@ type Message = z.infer<typeof MESSAGE>;
 const dropped = (reason: string, fields: Record<string, unknown> = {}) =>
   logger.warn({ event: "webhook.item_dropped", reason, ...fields }, "Webhook item dropped");
 
-function bodyOf({ type, text, interactive }: Message) {
+function textOf({ type, text, interactive }: Message) {
   if (type === "text" && text) return text.body;
   const tapped = interactive?.button_reply ?? interactive?.list_reply;
-  return type === "interactive" && tapped ? tapped.title : `[${type}]`;
+  return type === "interactive" && tapped ? tapped.title : null;
 }
 
 export class DatafyProvider implements WhatsappProvider {
@@ -138,6 +138,12 @@ export class DatafyProvider implements WhatsappProvider {
             return [];
           }
 
+          const body = textOf(message);
+          if (body === null) {
+            dropped(`the message type ${message.type} is not text`, { waMessageId: message.id });
+            return [];
+          }
+
           return [
             {
               sender: "customer" as const,
@@ -146,7 +152,7 @@ export class DatafyProvider implements WhatsappProvider {
               customerId,
               fromPhone: message.from ?? null,
               toPhone: businessPhone,
-              body: bodyOf(message),
+              body,
             },
           ];
         });
@@ -158,6 +164,12 @@ export class DatafyProvider implements WhatsappProvider {
             return [];
           }
 
+          const body = textOf(message);
+          if (body === null) {
+            dropped(`the echo type ${message.type} is not text`, { waMessageId: message.id });
+            return [];
+          }
+
           return [
             {
               sender: "team" as const,
@@ -166,7 +178,7 @@ export class DatafyProvider implements WhatsappProvider {
               customerId,
               fromPhone: message.from ?? businessPhone,
               toPhone: message.to ?? null,
-              body: bodyOf(message),
+              body,
             },
           ];
         });

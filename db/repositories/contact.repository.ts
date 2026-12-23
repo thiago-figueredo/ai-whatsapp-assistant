@@ -13,7 +13,7 @@ export class ContactRepository {
 
   async findForUpdate({ channelId, customerId }: ContactKey) {
     const [contact] = await this.db
-      .select({ id: contacts.id })
+      .select({ id: contacts.id, humanTakeoverAt: contacts.humanTakeoverAt })
       .from(contacts)
       .where(and(eq(contacts.channelId, channelId), eq(contacts.customerId, customerId)))
       .for("update");

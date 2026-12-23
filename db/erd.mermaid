@@ -58,6 +58,7 @@ erDiagram
         uuid contact_id FK
         uuid workflow_id FK "nullable"
         jsonb collected_data "default {}"
+        integer discarded_drafts "default 0"
         timestamptz process_at "nullable, partial index"
         timestamptz last_message_at
         timestamptz created_at

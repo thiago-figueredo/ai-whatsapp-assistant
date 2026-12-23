@@ -16,6 +16,7 @@ import { inSpan, tagConversation, withLogFields } from "../lib/telemetry";
 import { traceReply } from "../lib/tracing";
 import { errorFields } from "../utils/error.utils";
 
+const MAX_DISCARDED_DRAFTS = 2;
 const LEASE_MS = 5 * 60 * 1000;
 const CLAIM_LIMIT = 10;
 const RETRY_DELAYS_MS = [30_000, 120_000, 600_000];
@@ -24,6 +25,10 @@ const CHANNEL_BLOCKED_DELAY_MS = 10 * 60 * 1000;
 type IntakeRecord = { workflowId: string; collectedData: Record<string, string> };
 type Reply = { body: string; options: string[]; intake?: IntakeRecord; handsOver: boolean };
 type PendingReply = Reply & { id: string; token: string };
+type Draft =
+  | { outcome: "pending"; reply: PendingReply; newMessages: number }
+  | { outcome: "outdated"; newMessages: number }
+  | { outcome: "taken_over" };
 
 type Dependencies = {
   unitOfWork: UnitOfWork;
@@ -46,9 +51,7 @@ export class ReplyWorkerService {
       if (!conversation) break;
       const { channel, contact } = conversation;
       const job = {
-        jobId: crypto.randomUUID(),
         channelId: channel.id,
-        contactId: contact.id,
         customerPhone: contact.phone,
       };
       await inSpan("reply-job", () =>
@@ -116,13 +119,42 @@ export class ReplyWorkerService {
       return this.retryLater(conversation, group, error, now);
     }
 
-    let pending: PendingReply;
+    let draft: Draft;
     try {
-      pending = await this.savePendingReply(conversation, group, reply, now);
+      draft = await this.savePendingReply(conversation, group, reply, now);
     } catch (error) {
       return this.retryLater(conversation, group, error, now);
     }
 
+    if (draft.outcome === "taken_over") {
+      logger.info(
+        { event: "reply.draft_discarded", reason: "a person took the conversation while the reply was written" },
+        "Draft discarded, messages closed without a reply",
+      );
+      return;
+    }
+    if (draft.outcome === "outdated") {
+      logger.info(
+        {
+          event: "reply.draft_discarded",
+          reason: "the customer wrote while the reply was written",
+          newMessages: draft.newMessages,
+          discardedDrafts: conversation.discardedDrafts + 1,
+        },
+        "Draft discarded, the next reply covers the whole group",
+      );
+      return;
+    }
+    const { reply: pending, newMessages } = draft;
+    logger.info(
+      {
+        event: "reply.draft_checked",
+        newMessages,
+        reason: newMessages > 0 ? "the discard limit was reached" : "no new message since the job started",
+      },
+      "Draft goes to the send",
+    );
+    logIntake(reply.intake);
     logger.info({ event: "reply.saved_pending", replyId: pending.id }, "Reply saved as pending");
 
     await this.deliver(conversation, group, pending, now);
@@ -145,14 +177,15 @@ export class ReplyWorkerService {
 
   // The group is answered together with the pending row, so a crash during the send cannot answer it twice
   // and the recovery does not have to guess which messages the reply covered.
+  // The contact lock is the one inbound messages take, so none can arrive between the check and the save.
   private async savePendingReply(
     conversation: ClaimedConversation,
     group: GroupMessage[],
     { body, options, intake, handsOver }: Reply,
     now: Date,
-  ): Promise<PendingReply> {
+  ): Promise<Draft> {
     const { unitOfWork, encryptionKey } = this.deps;
-    const { channel, contact } = conversation;
+    const { id: conversationId, lease, discardedDrafts, channel, contact } = conversation;
     const withToken = await unitOfWork.run(({ channels }) =>
       channels.findWithToken(encryptionKey, {
         provider: channel.provider,
@@ -161,23 +194,39 @@ export class ReplyWorkerService {
     );
     if (!withToken) throw new Error("The channel no longer exists");
 
-    const id = await unitOfWork.run(async ({ outbox, replyQueue }) => {
+    return unitOfWork.run(async ({ contacts, conversations, outbox, replyQueue }): Promise<Draft> => {
+      const current = await contacts.findForUpdate({ channelId: channel.id, customerId: contact.customerId });
+      const unanswered = await replyQueue.unansweredCustomerMessages(conversationId);
+      const grouped = new Set(ids(group));
+      const newMessages = unanswered.filter(({ id }) => !grouped.has(id)).length;
+
+      if (current!.humanTakeoverAt) {
+        await replyQueue.markMessagesAnswered(ids(unanswered), now);
+        await conversations.setDiscardedDrafts(conversationId, 0);
+        await replyQueue.releaseConversation(conversationId, lease);
+        return { outcome: "taken_over" };
+      }
+      // The new message already scheduled the next job.
+      if (newMessages > 0 && discardedDrafts < MAX_DISCARDED_DRAFTS) {
+        await conversations.setDiscardedDrafts(conversationId, discardedDrafts + 1);
+        return { outcome: "outdated", newMessages };
+      }
+
       await replyQueue.markMessagesAnswered(ids(group), now);
-      if (intake) await replyQueue.saveIntake(conversation.id, intake);
-      return outbox.insertPending({
-        conversationId: conversation.id,
+      if (intake) await replyQueue.saveIntake(conversationId, intake);
+      await conversations.setDiscardedDrafts(conversationId, 0);
+      const id = await outbox.insertPending({
+        conversationId,
         fromPhone: channel.phoneNumber,
         toPhone: contact.phone,
         body,
       });
+      return {
+        outcome: "pending",
+        reply: { id, token: withToken.providerToken, body, options, handsOver },
+        newMessages,
+      };
     });
-    if (intake) {
-      const collectedKeys = Object.keys(intake.collectedData);
-      logger.info({ event: "intake.saved", workflowId: intake.workflowId, collectedKeys }, "Intake saved");
-    } else {
-      logger.info({ event: "intake.skipped", reason: "the conversation has no workflow" }, "Intake not saved");
-    }
-    return { id, token: withToken.providerToken, body, options, handsOver };
   }
 
   private async deliver(
@@ -342,7 +391,8 @@ export class ReplyWorkerService {
       { event: "job.group_closed", reason: "the messages need no bot reply" },
       "Messages closed without a reply",
     );
-    return this.deps.unitOfWork.run(async ({ replyQueue }) => {
+    return this.deps.unitOfWork.run(async ({ conversations, replyQueue }) => {
+      await conversations.setDiscardedDrafts(conversation.id, 0);
       await replyQueue.markMessagesAnswered(ids(group), now);
       await replyQueue.releaseConversation(conversation.id, conversation.lease);
     });
@@ -392,13 +442,22 @@ export class ReplyWorkerService {
       { event: "reply.gave_up", reason: describe(error), ...failureFields(error), errorCode },
       `Reply failed for conversation ${conversation.id}, no more attempts: ${describe(error)}`,
     );
-    await this.deps.unitOfWork.run(async ({ replyQueue }) => {
+    await this.deps.unitOfWork.run(async ({ conversations, replyQueue }) => {
+      await conversations.setDiscardedDrafts(conversation.id, 0);
       await replyQueue.markMessagesFailed(ids(group), now, errorCode);
       await replyQueue.releaseConversation(conversation.id, conversation.lease);
     });
   }
 }
 
+const logIntake = (intake?: IntakeRecord) => {
+  if (!intake) {
+    logger.info({ event: "intake.skipped", reason: "the conversation has no workflow" }, "Intake not saved");
+    return;
+  }
+  const collectedKeys = Object.keys(intake.collectedData);
+  logger.info({ event: "intake.saved", workflowId: intake.workflowId, collectedKeys }, "Intake saved");
+};
 const logHandOver = () =>
   logger.info({ event: "intake.takeover_started", reason: "every intake field has a value" }, "Human takeover started");
 const slugOf = (workflowIds: Record<string, string>, id: string | null) =>

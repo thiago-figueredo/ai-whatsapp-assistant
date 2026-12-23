@@ -100,6 +100,7 @@ describe("buildSystemPrompt", () => {
       "language",
       "workflows",
       "how_to_choose_a_workflow",
+      "several_messages",
       "intents",
       "collecting_data",
       "needs_human",
@@ -125,8 +126,48 @@ describe("buildSystemPrompt", () => {
     expect(buildSystemPrompt(input)).toContain("The introduction never replaces the rest of the reply");
   });
 
-  it("ask for the unit of a number that has none", () => {
-    expect(buildSystemPrompt(input)).toContain("a number without a unit is not a value yet");
+  it("take a number without a unit in the unit of the label", () => {
+    expect(buildSystemPrompt(input)).toContain("the number is in that unit");
+  });
+
+  it("ask again for an amount in a different unit", () => {
+    expect(buildSystemPrompt(input)).toContain("Ask for the value in the unit of the label.");
+  });
+
+  it("forbid general knowledge about the business", () => {
+    expect(buildSystemPrompt(input)).toContain("Do not add general knowledge, even when it is true.");
+  });
+
+  it("answer a question about a forbidden topic with one sentence", () => {
+    const prompt = buildSystemPrompt(input);
+    expect(prompt).toContain("When there are several such questions, use one sentence for all of them.");
+    expect(prompt).toContain("Do not explain how the product works.");
+  });
+
+  it("state a fact of the business without what follows from it", () => {
+    expect(buildSystemPrompt(input)).toContain("State a fact of the business only as the business text gives it.");
+  });
+
+  it("apply every rule to a problem and ask one short question", () => {
+    const prompt = buildSystemPrompt(input);
+    expect(prompt).toContain("apply every business rule whose condition happens, all in the same reply");
+    expect(prompt).toContain("Ask what is happening with one short question");
+  });
+
+  it("send a question about time to the team when the business gives no time", () => {
+    const prompt = buildSystemPrompt(input);
+    expect(prompt).toContain("When the customer asks how long something takes or when it happens");
+    expect(prompt).toContain("Do not describe how or when it is done.");
+  });
+
+  it("ask once what a request for a person is about", () => {
+    const prompt = buildSystemPrompt(input);
+    expect(prompt).toContain("ask what it is about");
+    expect(prompt).toContain("Ask this only once.");
+  });
+
+  it("hand over when the customer asks for a person again or does not explain", () => {
+    expect(buildSystemPrompt(input)).toContain("When the customer asks for a person again or does not want to explain");
   });
 
   it("forbid any statement about a topic that a business rule forbids", () => {
@@ -136,6 +177,12 @@ describe("buildSystemPrompt", () => {
   it("work for a business without workflows", () => {
     const prompt = buildSystemPrompt({ ...input, workflows: [] });
     expect(prompt).toContain("This business has no workflows");
+  });
+
+  it("tells the model to ask for no data in a workflow without fields", () => {
+    const workflows = [{ ...input.workflows[0]!, intakeFields: [] }];
+
+    expect(buildSystemPrompt({ ...input, workflows })).toContain("Fields to collect: none.");
   });
 
   it("match the snapshot", () => {

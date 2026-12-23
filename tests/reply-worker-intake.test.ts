@@ -8,6 +8,8 @@ import {
   createFakeGemini,
   MODEL_OUTPUT,
   NOW,
+  SECOND_MS,
+  sendDuringModelCalls,
   setConversationIntake,
   unscheduleAllConversations,
 } from "./reply-worker.utils";
@@ -32,6 +34,7 @@ beforeEach(async () => {
   await unscheduleAllConversations(testDb.db);
   datafy.reset();
   gemini.calls.length = 0;
+  gemini.during = undefined;
   vi.spyOn(logger, "error").mockImplementation(() => {});
 });
 
@@ -49,7 +52,7 @@ const intake = (collected: Record<string, string>) => ({
   reply: "Which city?",
 });
 
-const run = () => buildWorker(testDb.db, { baseUrl, generate: gemini.generate }).processDue(NOW);
+const run = (now = NOW) => buildWorker(testDb.db, { baseUrl, generate: gemini.generate }).processDue(now);
 
 async function setup() {
   const due = await createDueConversation(testDb.db);
@@ -122,5 +125,25 @@ describe("intake saved by the reply worker", () => {
     await run();
 
     expect((await contactRow(testDb.db, contact.id)).humanTakeoverAt).toBeNull();
+  });
+
+  it("saves the intake and hands over only with the draft that is sent", async () => {
+    const due = await setup();
+    const nextRun = new Date(NOW.getTime() + 10 * SECOND_MS);
+    gemini.output = intake({ name: "Ana", city: "Imperatriz" });
+    sendDuringModelCalls(testDb.db, due, gemini, ["my city is São Luís"]);
+
+    await run();
+
+    expect(datafy.requests).toHaveLength(0);
+    expect(await conversationRow(testDb.db, due.conversation.id)).toMatchObject({ workflowId: null, collectedData: {} });
+    expect((await contactRow(testDb.db, due.contact.id)).humanTakeoverAt).toBeNull();
+
+    gemini.output = intake({ name: "Ana", city: "São Luís" });
+    await run(nextRun);
+
+    expect(sentText()).toBe("All received.");
+    expect((await conversationRow(testDb.db, due.conversation.id)).collectedData).toEqual({ name: "Ana", city: "São Luís" });
+    expect((await contactRow(testDb.db, due.contact.id)).humanTakeoverAt).toEqual(nextRun);
   });
 });

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, jsonb, pgTable, timestamp, uuid } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, timestamp, uuid } from "drizzle-orm/pg-core";
 import { createdAt, updatedAt } from "./columns";
 import { contacts } from "./contacts";
 import { workflows } from "./workflows";
@@ -13,6 +13,7 @@ export const conversations = pgTable(
       .references(() => contacts.id),
     workflowId: uuid("workflow_id").references(() => workflows.id),
     collectedData: jsonb("collected_data").$type<Record<string, string>>().notNull().default({}),
+    discardedDrafts: integer("discarded_drafts").notNull().default(0),
     processAt: timestamp("process_at", { withTimezone: true }),
     lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: createdAt(),

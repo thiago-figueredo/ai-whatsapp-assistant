@@ -6,6 +6,8 @@
   "scripts": {
     "test": "vitest run",
     "eval": "vitest run --config vitest.evals.config.mts assistant",
+    "eval:export": "bun run scripts/export-eval-results.ts",
+    "eval:show": "bun run scripts/show-eval-results.ts",
     "eval:once": "EVAL_REPETITIONS=1 bun run eval",
     "prompt:push": "bun run scripts/push-prompt.ts",
     "webhook:enable": "bun run scripts/enable-webhook.ts",

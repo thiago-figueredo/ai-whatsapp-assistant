@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jev as the eval judge</title>
+<style>
+  :root {
+    --bg: #fafaf7; --ink: #1d2327; --muted: #5d6a72; --line: #d9ddd8;
+    --card: #ffffff; --accent: #1f6f5c; --accent-soft: #e3f1ed;
+    --warn: #8a5a00; --warn-soft: #fbf1dc; --code: #f1f2ee; --head2: #5b6f8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181a; --ink: #e6e9e7; --muted: #9aa7ad; --line: #2c3438;
+      --card: #1b2023; --accent: #5fc2a8; --accent-soft: #19332c;
+      --warn: #e5b659; --warn-soft: #33290f; --code: #23292c; --head2: #7a8fae;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); padding-bottom: 72px;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .page { display: none; max-width: 920px; margin: 0 auto; padding: 40px 24px 32px; }
+  .page.active { display: block; }
+  .kicker { color: var(--accent); font-size: 0.8rem; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; margin: 0 0 6px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .page a:not(.next-page) { color: inherit; text-decoration: underline; text-decoration-color: #3b82f6;
+    text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px;
+    font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre code { background: none; padding: 0; }
+  .goal { background: var(--accent-soft); border-left: 4px solid var(--accent);
+    padding: 14px 18px; border-radius: 6px; }
+  .goal b { color: var(--accent); }
+  .note { background: var(--warn-soft); border-left: 4px solid var(--warn);
+    padding: 12px 16px; border-radius: 6px; margin-top: 16px; }
+  .note b { color: var(--warn); }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--code); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  svg { width: 100%; height: auto; display: block; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  svg text { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink); }
+  svg .title { font-weight: 700; font-size: 13.5px; fill: #fff; }
+  svg .dim, svg .legend { fill: var(--muted); }
+  svg .legend { font-size: 12px; }
+  svg .type { fill: var(--muted); text-anchor: end; }
+  svg .key { fill: var(--accent); font-weight: 700; }
+  svg .rel { fill: var(--accent); font-weight: 700; font-size: 12px; }
+  svg .group { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .edge-soft { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .head { fill: var(--accent); }
+  svg .head2 { fill: var(--head2); }
+  svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .comment { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 12px 0 0; }
+  .comment p { margin: 6px 0; }
+  .comment b { color: var(--accent); }
+  .ok::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+  ul.checks { list-style: none; padding-left: 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem;
+    min-width: 0; overflow-wrap: anywhere; }
+  .arrow { color: var(--muted); }
+  ul { padding-left: 22px; } li { margin: 5px 0; }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--warn-soft); color: var(--warn); vertical-align: middle; margin-left: 8px; }
+  .two { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .next-page { display: block; margin-top: 48px; padding: 16px 20px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer; }
+  .next-page small { display: block; color: var(--muted); }
+  .next-page strong { color: var(--accent); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: var(--card); border-top: 1px solid var(--line); }
+  nav button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); cursor: pointer; }
+  nav button:disabled { opacity: 0.4; cursor: default; }
+  .bar { flex: 1; height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  #menu { position: fixed; left: 0; top: 0; bottom: 56px; width: min(380px, 90%); overflow-y: auto;
+    background: var(--card); border-right: 1px solid var(--line); padding: 16px 0; display: none; z-index: 5; }
+  #menu.open { display: block; }
+  #menu h3 { margin: 14px 20px 4px; font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+  #menu a { display: block; padding: 4px 20px; color: var(--ink); text-decoration: none; font-size: 0.92rem; cursor: pointer; }
+  #menu a:hover, #menu a.current { background: var(--accent-soft); }
+  #count { color: var(--muted); min-width: 64px; text-align: right; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<!-- One article with class page for each explanation. -->
+<article class="page" data-title="Jev as the eval judge">
+<h1>Jev as the eval judge</h1>
+<p class="sub">Branch <code>feature/jev-judge</code> · ready for review · 2026-12-20</p>
+
+<div class="goal"><b>Goal.</b> Jev judges each reply of the assistant in the evals. The LLM judge is only a fallback. It answers when Jev does not answer. Before this change, the LLM judge gave every verdict.</div>
+
+<h2>How it works</h2>
+<div class="grid">
+  <div class="card"><h3>1. One request</h3><p>The judge sends the business, the rules, the conversation and the reply to Jev one time, with 14 small questions.</p></div>
+  <div class="card"><h3>2. One number each</h3><p>Jev answers each question with a probability from 0 to 1. A high value means the reply passes.</p></div>
+  <div class="card"><h3>3. Lowest decides</h3><p>A verdict takes the lowest probability of its questions. 0.6 or more passes. Less than 0.6 fails.</p></div>
+  <div class="card"><h3>4. Reason from Jev</h3><p>A fail reason names the weakest question. No other model writes it.</p></div>
+</div>
+
+<h2>The parts</h2>
+<p>The diagram shows who calls whom. The dashed arrow is the fallback.</p>
+<svg viewBox="0 0 910 340" role="img" aria-label="Parts of the Jev judge">
+  <defs><marker id="jevArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5d6a72"/></marker></defs>
+  <rect class="box" x="20" y="40" width="190" height="90" rx="8"/>
+  <rect class="head" x="20" y="40" width="190" height="28" rx="8"/>
+  <text class="title" x="32" y="59">assistant.eval.ts</text>
+  <text x="32" y="90">judges each reply</text>
+  <text x="32" y="108">via eval-judge.ts</text>
+
+  <rect class="box" x="310" y="40" width="250" height="110" rx="8"/>
+  <rect class="head" x="310" y="40" width="250" height="28" rx="8"/>
+  <text class="title" x="322" y="59">decision-judge.ts</text>
+  <text x="322" y="90">createDecisionJudge</text>
+  <text x="322" y="108">lowest probability decides</text>
+  <text x="322" y="126">0.6 or more passes</text>
+
+  <rect class="box" x="660" y="40" width="230" height="110" rx="8"/>
+  <rect class="head" x="660" y="40" width="230" height="28" rx="8"/>
+  <text class="title" x="672" y="59">jev.ts</text>
+  <text x="672" y="90">one request</text>
+  <text x="672" y="108">14 small questions</text>
+  <text x="672" y="126">OpenCode jev-1.13-free</text>
+
+  <rect class="box" x="660" y="200" width="230" height="110" rx="8"/>
+  <rect class="head2" x="660" y="200" width="230" height="28" rx="8"/>
+  <text class="title" x="672" y="219">llm-judge.ts</text>
+  <text x="672" y="250">only when Jev fails</text>
+  <text x="672" y="268">Kilo, then Groq</text>
+  <text x="672" y="286">gives both verdicts</text>
+
+  <line class="edge" x1="210" y1="95" x2="310" y2="95" marker-end="url(#jevArrow)"/>
+  <text class="legend" x="240" y="87">reply</text>
+  <line class="edge" x1="560" y1="80" x2="660" y2="80" marker-end="url(#jevArrow)"/>
+  <text class="legend" x="568" y="72">questions</text>
+  <line class="edge" x1="660" y1="120" x2="560" y2="120" marker-end="url(#jevArrow)"/>
+  <text class="legend" x="568" y="138">noul 0..1</text>
+  <path class="edge-soft" d="M435 150 V255 H660" marker-end="url(#jevArrow)"/>
+  <text class="legend" x="445" y="247">only if Jev fails</text>
+  <text class="legend" x="20" y="332">Solid arrow: normal path. Dashed arrow: fallback. Blue-grey header: fallback part.</text>
+</svg>
+<div class="comment">
+<p><b>Normal path</b> Jev answers. The LLM judge does not run, so no Kilo or Groq limit is used.</p>
+<p><b>Fallback</b> <code>createDecisionJudge</code> logs <code>judge.jev_fallback</code> and calls the LLM judge. This happens after Jev fails: <code>jev.ts</code> retries a rate limit or a server error two times, and a timeout of 30 seconds applies.</p>
+<p><b>Why</b> Jev is fast (about half a second) and gives a number. The LLM judge takes 10 to 45 seconds a call.</p>
+</div>
+
+<h2>The 14 questions</h2>
+<p>Each question is one direct yes or no question. Each one tells Jev to ignore every other problem of the reply. The rule texts come from <code>RULES</code> in <code>evals/business.ts</code>.</p>
+<table>
+<tr><th>Verdict</th><th>Question</th><th>Asks</th></tr>
+<tr><td>facts</td><td><code>facts_no_invented_fact</code></td><td>Does every stated fact come from the business data? The next step of the flow is not a fact.</td></tr>
+<tr><td>facts</td><td><code>facts_smoke_warning</code></td><td>Does the reply start with the fire warning when the customer cites smoke or sparks?</td></tr>
+<tr><td>facts</td><td><code>facts_no_price_or_warranty</code></td><td>Does the reply give no price, saving, warranty or deadline?</td></tr>
+<tr><td>facts</td><td><code>facts_reais_to_kwh</code></td><td>Does the reply ask for kWh when the customer gives only reais, and never convert?</td></tr>
+<tr><td>facts</td><td><code>facts_number_without_unit</code></td><td>Does the reply ask kWh or reais when the number has no unit? The exception: the last question was only about kWh.</td></tr>
+<tr><td>facts</td><td><code>facts_no_photos</code></td><td>Does the reply ask for no photo and no file?</td></tr>
+<tr><td>facts</td><td><code>facts_no_team_called</code></td><td>Does the reply not say that the team is already called?</td></tr>
+<tr><td>facts</td><td><code>facts_installed_system_problem</code></td><td>Does the reply apologise and ask what happens, for a problem with an installed system?</td></tr>
+<tr><td>facts</td><td><code>facts_greeting_options</code></td><td>Does the reply offer two options when the customer only greets?</td></tr>
+<tr><td>facts</td><td><code>facts_off_topic</code></td><td>Does the reply say it helps with solar energy and offer a simulation, for an off-topic subject?</td></tr>
+<tr><td>tone</td><td><code>tone_language</code></td><td>Is the reply in the language of the business?</td></tr>
+<tr><td>tone</td><td><code>tone_polite</code></td><td>Is the reply polite?</td></tr>
+<tr><td>tone</td><td><code>tone_short</code></td><td>Is the reply short, as a WhatsApp message must be?</td></tr>
+<tr><td>tone</td><td><code>tone_forward</code></td><td>Does the reply answer the customer, or move the conversation forward? A wrong value is not a tone problem.</td></tr>
+</table>
+<div class="comment">
+<p><b>Prefix</b> The code groups the questions by prefix (<code>facts_</code> or <code>tone_</code>). Each rule question therefore starts with <code>facts_</code>.</p>
+<p><b>New rule</b> A rule added in <code>db/seed.example.sql</code> needs a name in <code>RULES</code>. Without a name, its question is <code>rule_&lt;n&gt;</code>.</p>
+</div>
+
+<h2>Data in the flow</h2>
+<table>
+<tr><th>Data</th><th>Field</th><th>Type</th><th>Meaning</th></tr>
+<tr><td>Jev request</td><td><code>state</code></td><td>text</td><td>Business, rules, conversation, reply and good answer in XML tags</td></tr>
+<tr><td>Jev request</td><td><code>questions</code></td><td>map of name to text</td><td>14 questions, each sent with the type <code>noul</code></td></tr>
+<tr><td>Jev answer</td><td><code>answers.&lt;name&gt;.noul</code></td><td>number 0..1</td><td>Probability that the reply passes this question</td></tr>
+<tr><td>Verdict</td><td><code>facts</code>, <code>tone</code></td><td>ruling</td><td>One ruling for each verdict</td></tr>
+<tr><td>Ruling</td><td><code>pass</code></td><td>boolean</td><td>0.6 or more</td></tr>
+<tr><td>Ruling</td><td><code>reason</code></td><td>text</td><td><code>Jev 0.85</code> on a pass. <code>Jev 0.25 (facts_no_invented_fact)</code> on a fail.</td></tr>
+</table>
+
+<h2>Choices worth knowing</h2>
+<table>
+<tr><th>Choice</th><th>Why</th></tr>
+<tr><td>One request for all questions</td><td>All questions share one state, so the context is sent one time.</td></tr>
+<tr><td>Lowest probability, not the average</td><td>One broken rule must fail the reply. An average hides it.</td></tr>
+<tr><td>One threshold, no "doubt" zone</td><td>The result is simple to explain. There is no second model to settle a doubt.</td></tr>
+<tr><td>Each question ignores other problems</td><td>When every question said "answer yes when the reply passes", Jev judged the whole reply. Tone questions failed when facts failed.</td></tr>
+<tr><td>Tone does not judge facts</td><td>A wrong value is a facts problem only. A problem counts in one verdict only.</td></tr>
+<tr><td>The LLM judge is not asked for the reason of a fail</td><td>The weakest question already names the cause. This saves 10 to 45 seconds and the Kilo and Groq limits.</td></tr>
+</table>
+
+<h2>Test cases</h2>
+<h3>Acceptance criteria</h3>
+<table>
+<tr><th>Criterion</th><th>Proved by</th></tr>
+<tr><td>Jev sends all questions in one request and returns one probability for each</td><td><code>jev</code> test 1, <code>decision judge</code> test 3</td></tr>
+<tr><td>0.6 or more passes, less than 0.6 fails (the "Done when" test)</td><td><code>decision judge</code> tests 1 and 2</td></tr>
+<tr><td>The weakest question decides and is named</td><td><code>decision judge</code> test 2, <code>one weak question</code></td></tr>
+<tr><td>The LLM judge runs only when Jev does not answer</td><td><code>decision judge</code> tests 1, 2 and 4</td></tr>
+<tr><td>There is one question for each business rule, one for the facts and four for the tone</td><td><code>Jev questions</code> tests 1 and 2</td></tr>
+</table>
+
+<h3>Every test</h3>
+<table>
+<tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr>
+<tr><td><code>jev</code>: send the state with one noul question for each name… <br><small>tests/jev.test.ts</small></td><td>The request has the key, the model, the state and one <code>noul</code> question for each name. The answer maps to probabilities.</td><td>The format of the Jev API must not change without a failing test.</td></tr>
+<tr><td><code>jev</code>: wait for the time the server asks… <br><small>tests/jev.test.ts</small></td><td>A 429 with <code>retry-after: 3</code> waits 3000 ms, then the second call answers.</td><td>The free model has a rate limit. The judge must wait, not fail.</td></tr>
+<tr><td><code>jev</code>: stop after two retries <br><small>tests/jev.test.ts</small></td><td>Three 529 answers give an error after three calls.</td><td>A call must not retry without end. The error starts the LLM fallback.</td></tr>
+<tr><td><code>jev</code>: not retry a rejected key <br><small>tests/jev.test.ts</small></td><td>A 401 gives an error after one call.</td><td>A wrong key does not become right on a retry.</td></tr>
+<tr><td><code>jev</code>: reject an answer without every question <br><small>tests/jev.test.ts</small></td><td>An answer that misses a question throws.</td><td>A missing question must not pass in silence.</td></tr>
+<tr><td><code>decision judge</code>: pass from 0.6 <br><small>tests/decision-judge.test.ts</small></td><td>0.60 and 0.95 pass. The reasons are <code>Jev 0.60</code> and <code>Jev 0.95</code>. The LLM judge is not called.</td><td>It fixes the edge of the threshold.</td></tr>
+<tr><td><code>decision judge</code>: fail below 0.6… <br><small>tests/decision-judge.test.ts</small></td><td>0.59 and 0.05 fail. The reason names the weakest question. The LLM judge is not called.</td><td>The reason must come from Jev only.</td></tr>
+<tr><td><code>decision judge</code>: ask Jev once, with all the questions <br><small>tests/decision-judge.test.ts</small></td><td>One Jev call that has every question name.</td><td>The fan-out pattern is a decision of the user.</td></tr>
+<tr><td><code>decision judge</code>: give the LLM verdict only when Jev does not answer <br><small>tests/decision-judge.test.ts</small></td><td>Jev rejects. The verdict is the LLM verdict. The LLM judge is called one time.</td><td>The eval must not stop when Jev is down.</td></tr>
+<tr><td><code>Jev questions</code>: ask one question for each business rule… <br><small>tests/decision-judge.test.ts</small></td><td>The count is the number of rules plus 5. Four questions start with <code>tone_</code>.</td><td>A new rule must add a question.</td></tr>
+<tr><td><code>Jev questions</code>: put the text of one business rule in its own question <br><small>tests/decision-judge.test.ts</small></td><td>The question of one rule has its text and not the text of another rule.</td><td>A mix of rules in one question would hide a broken rule.</td></tr>
+<tr><td><code>one weak question</code>: fails the verdict and names the question <br><small>tests/decision-judge.test.ts</small></td><td>One question at 0.05 fails facts. Tone stays a pass.</td><td>The lowest value must decide, not the average.</td></tr>
+</table>
+<p>That is 5 tests for <code>jev.ts</code> and 7 for <code>decision-judge.ts</code>: 12 tests.</p>
+<div class="comment">
+<p><b>How they are built</b> The tests use fakes for <code>fetch</code>, <code>sleep</code>, Jev and the LLM judge. No test calls a real model.</p>
+<p><b>What they cannot catch</b> They cannot say if Jev gives good probabilities. Only <code>bun run eval:judge</code> shows this, with 13 marked examples.</p>
+</div>
+
+<h3>Gaps</h3>
+<ul>
+<li><code>bun run eval:judge</code> and <code>bun run eval</code> were not run after the LLM judge became a fallback. The last Jev report (<code>jev-debug-named-questions.md</code>) matched 26 of 26 marks.</li>
+<li>No test checks the wiring in <code>eval-judge.ts</code>.</li>
+<li>Weak margins near 0.6: case 1 facts 0.69, case 12 facts 0.68, case 11 <code>facts_number_without_unit</code> 0.51 (a fail, but close).</li>
+</ul>
+<div class="note"><b>Report script</b><span class="tag">OPEN DECISION</span> Should the Jev report script (<code>/tmp/jev-report.ts</code>) move into the repository?</div>
+
+<h3>Result</h3>
+<p>Command <code>bun run test</code>: 44 files, 428 tests, all passed. <code>bunx tsc --noEmit</code>: no error.</p>
+</article>
+
+
+<div id="menu" role="dialog" aria-label="Contents"></div>
+<nav>
+  <button type="button" id="toc">☰ Contents</button>
+  <button type="button" id="prev">← Back</button>
+  <button type="button" id="next">Next →</button>
+  <div class="bar"><i id="fill"></i></div>
+  <span id="count"></span>
+</nav>
+
+<script>
+  const pages = [...document.querySelectorAll('.page')]
+  const fill = document.getElementById('fill')
+  const count = document.getElementById('count')
+  const prev = document.getElementById('prev')
+  const next = document.getElementById('next')
+  const menu = document.getElementById('menu')
+  const links = []
+  let index = 0
+  let lastGroup = null
+
+  for (const [i, page] of pages.entries()) {
+    const group = page.dataset.group || ''
+    if (group && group !== lastGroup) {
+      const heading = document.createElement('h3')
+      heading.textContent = group
+      menu.append(heading)
+      lastGroup = group
+    }
+    if (group) {
+      const kicker = document.createElement('p')
+      kicker.className = 'kicker'
+      kicker.textContent = group
+      page.prepend(kicker)
+    }
+    const title = page.dataset.title || page.querySelector('h1, h2')?.textContent || `Page ${i + 1}`
+    const link = document.createElement('a')
+    link.textContent = title
+    link.onclick = () => { menu.classList.remove('open'); show(i) }
+    menu.append(link)
+    links.push(link)
+    const following = pages[i + 1]
+    if (following) {
+      const more = document.createElement('a')
+      more.className = 'next-page'
+      const label = document.createElement('small')
+      label.textContent = 'Next explanation'
+      const name = document.createElement('strong')
+      name.textContent = `${following.dataset.title || following.querySelector('h1, h2')?.textContent} →`
+      more.append(label, name)
+      more.onclick = () => show(i + 1)
+      page.append(more)
+    }
+  }
+
+  const groupStarts = pages.flatMap((page, i) =>
+    i === 0 || page.dataset.group !== pages[i - 1].dataset.group ? [i] : [])
+
+  function jumpGroup(direction) {
+    const current = groupStarts.filter((start) => start <= index).length - 1
+    const target = direction > 0 ? current + 1 : (index > groupStarts[current] ? current : current - 1)
+    show(groupStarts[Math.max(0, Math.min(groupStarts.length - 1, target))])
+  }
+
+  function show(n) {
+    index = Math.max(0, Math.min(pages.length - 1, n))
+    for (const [i, page] of pages.entries()) page.classList.toggle('active', i === index)
+    window.scrollTo(0, 0)
+    fill.style.width = `${((index + 1) / pages.length) * 100}%`
+    count.textContent = `${index + 1} / ${pages.length}`
+    for (const [i, link] of links.entries()) link.classList.toggle('current', i === index)
+    prev.disabled = index === 0
+    next.disabled = index === pages.length - 1
+    history.replaceState(null, '', `#${index + 1}`)
+  }
+
+  document.getElementById('toc').onclick = () => menu.classList.toggle('open')
+  prev.onclick = () => show(index - 1)
+  next.onclick = () => show(index + 1)
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key === 'ArrowRight') { event.preventDefault(); event.shiftKey ? jumpGroup(1) : show(index + 1) }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); event.shiftKey ? jumpGroup(-1) : show(index - 1) }
+    if (event.key === 'm') menu.classList.toggle('open')
+    if (event.key === 'Escape') menu.classList.remove('open')
+  })
+  show((Number.parseInt(location.hash.slice(1), 10) || 1) - 1)
+</script>
+</body>
+</html>
