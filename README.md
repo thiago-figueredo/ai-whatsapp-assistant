@@ -30,6 +30,7 @@ Evals check what the assistant answers. They call real models, so `bun run test`
 | - | - |
 | `bun run eval:judge` | Checks that the judge agrees with the marked examples. |
 | `bun run eval:once` | Runs each case once. Use it while you change code. |
+| `bun run eval:store` | Runs the cases of the demo store ([evals/store/cases.md](evals/store/cases.md)). |
 | `bun run eval` | Runs each case 5 times. Run it before a PR that changes the prompt, the model or the model SDK. |
 
 The cases and pass levels are in [evals/cases.md](evals/cases.md).

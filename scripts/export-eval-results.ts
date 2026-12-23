@@ -1,8 +1,10 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { Client } from "langsmith";
+import { evalEnv } from "../evals/env";
 import { readExperiment } from "../evals/read-experiment";
 import { stringifyResults } from "../evals/results-csv";
 import { toResultRows } from "../evals/results-rows";
+import { SUITES } from "../evals/suites";
 
 const RESULTS_DIR = "evals/results";
 
@@ -11,7 +13,7 @@ if (!process.env.LANGSMITH_API_KEY) throw new Error("Set LANGSMITH_API_KEY");
 const args = process.argv.slice(2);
 const allowLostRuns = args.includes("--allow-lost-runs");
 const experimentName = args.find((arg) => !arg.startsWith("--"));
-const { experiment, runs, feedback } = await readExperiment(new Client(), experimentName);
+const { experiment, runs, feedback } = await readExperiment(new Client(), SUITES[evalEnv.EVAL_BUSINESS].dataset, experimentName);
 const rows = toResultRows(experiment, runs, feedback, { allowLostRuns });
 
 for (const row of rows) {

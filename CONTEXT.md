@@ -4,6 +4,10 @@ An AI assistant that answers the customers of a business on WhatsApp.
 
 ## Language
 
+**Demo Business**:
+A brand made for the public demo, with policies modeled on the public policies of real companies. It is not a client.
+_Avoid_: Client, partner, marketplace business
+
 **Workflow**:
 A kind of request that the business handles for a customer, such as a quote.
 
@@ -23,6 +27,10 @@ One piece of data that a Workflow needs from the customer.
 **Intake Form**:
 A form that the customer fills inside WhatsApp to give the values of Intake Fields. A Workflow has at most one current Intake Form, and it has the same Intake Fields as the Workflow.
 _Avoid_: Menu, choice list
+
+**Handover**:
+The point where a request passes from the assistant to a person of the business. It comes when a Workflow has all its data, or at once when no Workflow covers a problem or there is a danger.
+_Avoid_: Escalation, transfer
 
 **Eval Case**:
 A fixed conversation that ends with a customer message, together with what a good answer to that message must satisfy. Only the answer to that last message is judged.

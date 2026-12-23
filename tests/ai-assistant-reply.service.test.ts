@@ -61,10 +61,31 @@ describe("AIAssistantReplyService", () => {
     expect(result).toMatchObject({ ok: true, value: { options: ["Price", "Question"] } });
   });
 
-  it("set needs_human when the intent is support", async () => {
-    const generate = vi.fn().mockResolvedValue({ ...output, primary_intent: "support", intents: ["support"] });
+  const support = { ...output, primary_intent: "support", intents: ["support"] };
+
+  it("hand over a problem at once when no workflow covers it", async () => {
+    const generate = vi.fn().mockResolvedValue({ ...support, workflow: null, collected_data: [] });
     const result = await service.generateReply(base, generate);
     expect(result).toMatchObject({ ok: true, value: { needs_human: true } });
+  });
+
+  it("hand over a problem at once when its workflow collects no data", async () => {
+    const workflows = [{ ...base.workflows[0]!, slug: "question", intakeFields: [] }];
+    const generate = vi.fn().mockResolvedValue({ ...support, workflow: "question", collected_data: [] });
+    const result = await service.generateReply({ ...base, workflows }, generate);
+    expect(result).toMatchObject({ ok: true, value: { needs_human: true } });
+  });
+
+  it.each([true, false])("keep the flag of the model when a workflow collects the data of a problem: %s", async (needs_human) => {
+    const generate = vi.fn().mockResolvedValue({ ...support, needs_human });
+    const result = await service.generateReply(base, generate);
+    expect(result).toMatchObject({ ok: true, value: { needs_human } });
+  });
+
+  it("add the missing fields when a workflow collects the data of a problem", async () => {
+    const generate = vi.fn().mockResolvedValue({ ...support, reply: "I am sorry. Please send me:" });
+    const result = await service.generateReply(base, generate);
+    expect(result).toMatchObject({ ok: true, value: { reply: "I am sorry. Please send me:\n*Phone:*" } });
   });
 
   it.each([true, false])("keep the flag of the model when the customer asks for a person: %s", async (needs_human) => {
