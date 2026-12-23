@@ -17,7 +17,7 @@ First sentence of the page: "AI customer service that answers from your business
 7. **Models**: only free models with terms that forbid training on the prompts. Groq is the first choice. Demo messages never go to Kilo or to the free Gemini quota.
 8. **At the free limit**: the page shows recorded conversations and says that they are recorded.
 9. **Handover**: when a Workflow covers a problem, the assistant collects its data first, and the handover comes when the data is complete. When no Workflow covers it, or when there is a danger, the handover comes at once. In the demo no person answers. The page shows a card that says so, with the summary that a team would get.
-10. **Languages**: the page is in English and Portuguese. Order: the link (`/en`, `/pt`), the saved choice, the browser language, English. This is for the text of the page. The store has its policy in English and answers only in English, also when the visitor writes in Portuguese.
+10. **Language**: English only, for the page and for the store. The store answers in English also when the visitor writes in Portuguese. The solar business keeps Portuguese.
 11. **Code**: a public repo, with the page in `web/`, built with Next.js. The page runs on Vercel, the API and the worker on Railway.
 12. **Eval results**: the numbers are only in the README. The site explains how the evals work, without numbers.
 
@@ -79,13 +79,13 @@ The store answers only in English (decision 10), so the assistant needs no reply
 - **Review gate**: a test that passes the limit, and the text of the notice.
 
 ### Step 7: The page
-- `web/` with Next.js: first screen, chat, "Behind the reply", handover card, language selector.
-- Record conversations with the real assistant, in English.
+- `web/` with Next.js: first screen, chat, "Behind the reply", handover card.
+- Record conversations with the real assistant.
 - Check a phone screen, the keyboard and a screen reader.
 - **Review gate**: a person who does not know the project tests it without help.
 
 ### Step 8: Stories and README
-- Write the four stories in both languages. Check each fact against the code and the eval files.
+- Write the four stories. Check each fact against the code and the eval files.
 - New README: what it is, link to the demo, diagram, current eval results with date and model, stories, then the setup.
 - Add a description and a link to the GitHub repo.
 - Replace the name of the solar company in the public files with an invented one, unless the company agrees.
@@ -100,7 +100,7 @@ The store answers only in English (decision 10), so the assistant needs no reply
 Steps 1 and 2 come first, because the page has no value if the free model fails the cases. Steps 3 to 6 follow in sequence. Step 7 can start after step 5. Step 8 can start after step 2. Step 9 is last.
 
 ## Done when
-- A visitor gets a useful reply with one click, from both versions of the page.
+- A visitor gets a useful reply with one click.
 - Each Eval Case of the store meets its level with the model of the demo.
 - The page works when the free limit is reached.
 - Every claim on the page is true and can be checked in the repo.
