@@ -5,17 +5,19 @@ import type { AIAssistantOutput } from "../schemas/ai-assistant-output.schema";
 import { promptTemplate, promptVersion } from "../prompts/prompt-template";
 import { AIAssistantReplyService } from "../services/ai-assistant-reply.service";
 import { createAssistantGenerate } from "../services/llm";
-import { business, workflows } from "./business";
-import { CASES, type EvalCase } from "./cases";
+import type { EvalCase } from "./eval-case";
 import { evalEnv } from "./env";
 import { findFailures, judgeFailure } from "./failures";
 import { findGateFailures } from "./gate";
 import { createEvalJudge } from "./eval-judge";
 import { SCORER_KEYS, type ScorerKey } from "./scorer-keys";
 import { scoreActions, scoreData, scoreFormat, type Score } from "./scorers";
+import { SUITES } from "./suites";
 
 type Scores = Record<ScorerKey, Score>;
 
+const { dataset, knowledge, cases } = SUITES[evalEnv.EVAL_BUSINESS];
+const { business, workflows } = knowledge;
 const runs = evalEnv.EVAL_REPETITIONS;
 const TEMPERATURE = 0;
 const MODELS = {
@@ -28,7 +30,7 @@ const MODELS = {
 };
 const results = new Map<number, boolean[]>();
 const assistant = new AIAssistantReplyService();
-const judge = createEvalJudge();
+const judge = createEvalJudge(knowledge);
 
 const describeError = (error: Error & { text?: string }) =>
   [error.message, error.text].filter(Boolean).join(" | model text: ");
@@ -107,9 +109,9 @@ async function score(
 }
 
 ls.describe(
-  "whatsapp-ai-assistant",
+  dataset,
   () => {
-    for (const evalCase of CASES) {
+    for (const evalCase of cases) {
       const { id, name, level, history, collectedData, isFirstMessage } =
         evalCase;
 
@@ -177,5 +179,5 @@ ls.describe(
 );
 
 it("each case meets its pass level", () => {
-  expect(findGateFailures(CASES, results, runs)).toEqual([]);
+  expect(findGateFailures(cases, results, runs)).toEqual([]);
 });

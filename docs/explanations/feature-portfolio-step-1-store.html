@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo store and handover rule</title>
+<style>
+  :root {
+    --bg: #fafaf7; --ink: #1d2327; --muted: #5d6a72; --line: #d9ddd8;
+    --card: #ffffff; --accent: #1f6f5c; --accent-soft: #e3f1ed;
+    --warn: #8a5a00; --warn-soft: #fbf1dc; --code: #f1f2ee; --head2: #5b6f8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181a; --ink: #e6e9e7; --muted: #9aa7ad; --line: #2c3438;
+      --card: #1b2023; --accent: #5fc2a8; --accent-soft: #19332c;
+      --warn: #e5b659; --warn-soft: #33290f; --code: #23292c; --head2: #7a8fae;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); padding-bottom: 72px;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .page { display: none; max-width: 920px; margin: 0 auto; padding: 40px 24px 32px; }
+  .page.active { display: block; }
+  .kicker { color: var(--accent); font-size: 0.8rem; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; margin: 0 0 6px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .page a:not(.next-page) { color: inherit; text-decoration: underline; text-decoration-color: #3b82f6;
+    text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px;
+    font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre code { background: none; padding: 0; }
+  .goal { background: var(--accent-soft); border-left: 4px solid var(--accent);
+    padding: 14px 18px; border-radius: 6px; }
+  .goal b { color: var(--accent); }
+  .note { background: var(--warn-soft); border-left: 4px solid var(--warn);
+    padding: 12px 16px; border-radius: 6px; margin-top: 16px; }
+  .note b { color: var(--warn); }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--code); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  svg { width: 100%; height: auto; display: block; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  svg text { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink); }
+  svg .title { font-weight: 700; font-size: 13.5px; fill: #fff; }
+  svg .dim, svg .legend { fill: var(--muted); }
+  svg .legend { font-size: 12px; }
+  svg .type { fill: var(--muted); text-anchor: end; }
+  svg .key { fill: var(--accent); font-weight: 700; }
+  svg .rel { fill: var(--accent); font-weight: 700; font-size: 12px; }
+  svg .group { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .edge-soft { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .head { fill: var(--accent); }
+  svg .head2 { fill: var(--head2); }
+  svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .comment { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 12px 0 0; }
+  .comment p { margin: 6px 0; }
+  .comment b { color: var(--accent); }
+  .ok::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+  ul.checks { list-style: none; padding-left: 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem;
+    min-width: 0; overflow-wrap: anywhere; }
+  .arrow { color: var(--muted); }
+  ul { padding-left: 22px; } li { margin: 5px 0; }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--warn-soft); color: var(--warn); vertical-align: middle; margin-left: 8px; }
+  .two { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .next-page { display: block; margin-top: 48px; padding: 16px 20px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer; }
+  .next-page small { display: block; color: var(--muted); }
+  .next-page strong { color: var(--accent); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: var(--card); border-top: 1px solid var(--line); }
+  nav button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); cursor: pointer; }
+  nav button:disabled { opacity: 0.4; cursor: default; }
+  .bar { flex: 1; height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  #menu { position: fixed; left: 0; top: 0; bottom: 56px; width: min(380px, 90%); overflow-y: auto;
+    background: var(--card); border-right: 1px solid var(--line); padding: 16px 0; display: none; z-index: 5; }
+  #menu.open { display: block; }
+  #menu h3 { margin: 14px 20px 4px; font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+  #menu a { display: block; padding: 4px 20px; color: var(--ink); text-decoration: none; font-size: 0.92rem; cursor: pointer; }
+  #menu a:hover, #menu a.current { background: var(--accent-soft); }
+  #count { color: var(--muted); min-width: 64px; text-align: right; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<!-- One article with class page for each explanation. -->
+<article class="page" data-title="Demo store and handover rule">
+<h1>Demo store and handover rule</h1>
+<p class="sub">Branch <code>feature/portfolio-step-1-store</code> → <code>dev</code> · 2026-12-23 · step 1 of the portfolio demo</p>
+<div class="goal"><b>Goal</b> Give the public demo a business that everyone understands, with cases that test it. Let the assistant collect the data of a problem before it hands over.</div>
+
+<h2>How it works</h2>
+<div class="grid">
+<div class="card"><h3>Demo store</h3><p>Cartwell is an invented online store. It has a policy, 2 workflows and 7 rules. It is not a client.</p></div>
+<div class="card"><h3>Handover</h3><p>A broken mug needs a return, not an immediate person. The assistant now asks for the return data first.</p></div>
+<div class="card"><h3>Danger</h3><p>Smoke, fire or an injury still goes to a person at once. So does a problem that no workflow covers.</p></div>
+<div class="card"><h3>Evals</h3><p>The same eval code now runs for the solar business or for the store. The Judge checks the language of the business.</p></div>
+</div>
+
+<h2>The full picture</h2>
+<p>The diagram shows what happens when a customer reports a problem with something that they bought.</p>
+<svg viewBox="0 0 900 470" role="img" aria-label="The path of a reported problem">
+<defs><marker id="ho" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="box" x="290" y="20" width="320" height="58" rx="8"/><text x="302" y="44">The customer reports a problem</text><text class="dim" x="302" y="64">intent: support</text>
+<path class="edge" d="M450 78V118" marker-end="url(#ho)"/>
+<rect class="box" x="290" y="120" width="320" height="58" rx="8"/><text x="302" y="144">The model looks for a workflow</text><text x="302" y="164">that covers the problem</text>
+<path class="edge" d="M290 149H170V218" marker-end="url(#ho)"/><text class="dim" x="60" y="138">covers it, with fields</text>
+<path class="edge" d="M610 149H730V218" marker-end="url(#ho)"/><text class="dim" x="640" y="138">nothing covers it, or danger</text>
+<rect class="box" x="20" y="220" width="320" height="78" rx="8"/><text x="32" y="244">Say what the policy gives</text><text x="32" y="264">Ask for the missing fields</text><text class="dim" x="32" y="284">needs_human: false</text>
+<rect class="box" x="560" y="220" width="320" height="78" rx="8"/><text x="572" y="244">Give the safety warning if needed</text><text x="572" y="264">Say that a person will continue</text><text class="dim" x="572" y="284">needs_human: true</text>
+<path class="edge" d="M180 298V338" marker-end="url(#ho)"/><path class="edge" d="M720 298V338" marker-end="url(#ho)"/>
+<rect class="box" x="20" y="340" width="320" height="58" rx="8"/><text x="32" y="364">All fields are collected</text><text x="32" y="384">The team gets a full request</text>
+<rect class="box" x="560" y="340" width="320" height="58" rx="8"/><text x="572" y="364">Code sets the flag if the model</text><text x="572" y="384">forgets it and no workflow collects</text>
+<text class="legend" x="20" y="440">Left: new path. Right: the earlier behavior, which stays for danger and uncovered problems.</text>
+</svg>
+<div class="comment">
+<p><b>Why</b> For a store, a broken item is the most common request. The old rule sent each one to a person with no order number.</p>
+<p><b>Watch</b> When a workflow collects the data, code does not correct the flag. For a danger, the assistant then depends on the prompt. Case 104 tests this.</p>
+<p><b>No action yet</b> <code>needs_human</code> is still only recorded. No person gets an alert.</p>
+</div>
+
+<h2>The store</h2>
+<table><tr><th>Part</th><th>Content</th></tr>
+<tr><td>Policy</td><td>Delivery, returns, damaged items and refunds, in English. The store delivers only in the United States, so its "Final sale" rule does not conflict with Brazilian law.</td></tr>
+<tr><td>Workflow <code>question</code></td><td>Collects no data.</td></tr>
+<tr><td>Workflow <code>return</code></td><td>Collects <code>order_number</code>, <code>item</code> and <code>return_reason</code>.</td></tr>
+<tr><td>Rules</td><td>Safety warning, no approval of refunds, no access to orders, no payment data, no price or stock, no "I called the team", off-topic subjects.</td></tr>
+</table>
+<div class="comment"><p><b>Where</b> The content is in <code>evals/store/business.ts</code>. The seed file for the database comes with the web channel.</p></div>
+
+<h2>Eval changes</h2>
+<table><tr><th>Before</th><th>Now</th></tr>
+<tr><td>One business in the runner and in the Judge</td><td><code>EVAL_BUSINESS</code> selects <code>solar</code> (default) or <code>store</code>. <code>bun run eval:store</code> runs the store.</td></tr>
+<tr><td>One LangSmith dataset</td><td>One dataset for each business, so the results stay apart.</td></tr>
+<tr><td>The Judge accepts only Portuguese</td><td>The Judge uses the language of the business: English for the store, Portuguese for the solar business.</td></tr>
+<tr><td>The format check knows the solar fields</td><td>It also knows the store fields.</td></tr>
+</table>
+
+<h2>Choices worth knowing</h2>
+<table><tr><th>Choice</th><th>Why</th></tr>
+<tr><td>The policy is in the prompt, with no search</td><td>It is one page. This version is the baseline for a later comparison. ADR 0003 is proposed, not decided.</td></tr>
+<tr><td>"Where is my order?" goes to a person</td><td>The assistant cannot see orders, so it must not guess.</td></tr>
+<tr><td>A complete return does not set <code>needs_human</code></td><td>The demo page can see that all fields are collected. The solar cases keep their rules.</td></tr>
+<tr><td>The store answers only in English</td><td>One language is simpler to test. In cases 113 and 114 the customer writes in Portuguese, and the answer must be in English.</td></tr>
+</table>
+
+<h2>Test cases</h2>
+<table><tr><th>Criterion</th><th>Proof</th></tr>
+<tr><td>A covered problem collects data first</td><td><code>ai-assistant-reply.service.test.ts</code>, case 101</td></tr>
+<tr><td>An uncovered problem hands over at once</td><td><code>ai-assistant-reply.service.test.ts</code>, solar case 4</td></tr>
+<tr><td>A danger hands over at once</td><td>Case 104 and solar case 3</td></tr>
+<tr><td>Each case meets its level (done when)</td><td>Solar: one run each. Store: not proven yet. See the results.</td></tr>
+</table>
+<h3>New and changed tests</h3>
+<table><tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr>
+<tr><td>hand over a problem at once when no workflow covers it<br><code>ai-assistant-reply.service.test.ts</code></td><td>support, no workflow, false flag</td><td>A problem must not stay without a person</td></tr>
+<tr><td>hand over a problem at once when its workflow collects no data<br><code>ai-assistant-reply.service.test.ts</code></td><td>support in a workflow with no fields</td><td>A question workflow does not solve a problem</td></tr>
+<tr><td>keep the flag of the model when a workflow collects the data of a problem (2 rows)<br><code>ai-assistant-reply.service.test.ts</code></td><td>support with true and with false</td><td>The new rule, and a danger inside a return</td></tr>
+<tr><td>add the missing fields when a workflow collects the data of a problem<br><code>ai-assistant-reply.service.test.ts</code></td><td>the reply stops before the list</td><td>The model can forget the list</td></tr>
+<tr><td>collect the data of a problem before the handover when a workflow covers it<br><code>generic-prompt.test.ts</code></td><td>prompt text</td><td>The model must know the rule</td></tr>
+<tr><td>match the snapshot<br><code>generic-prompt.test.ts</code></td><td>the full prompt</td><td>Each prompt change is visible</td></tr>
+<tr><td>has a config that the prompt accepts<br><code>store-eval-cases.test.ts</code></td><td>the store against the schemas</td><td>An invalid config gives no reply</td></tr>
+<tr><td>offers a question and a return on the welcome menu<br><code>store-eval-cases.test.ts</code></td><td>the workflow titles</td><td>The titles become buttons</td></tr>
+<tr><td>asks for the order number, the item and the reason of a return<br><code>store-eval-cases.test.ts</code></td><td>the field keys</td><td>The cases use these keys</td></tr>
+<tr><td>hold the 7 critical and 7 normal cases of the spec<br><code>store-eval-cases.test.ts</code></td><td>ids and levels</td><td>No case is lost</td></tr>
+<tr><td>share no id with the solar cases<br><code>store-eval-cases.test.ts</code></td><td>both lists of ids</td><td>Results stay clear</td></tr>
+<tr><td>end each history with a customer message<br><code>store-eval-cases.test.ts</code></td><td>the last message</td><td>The Judge scores only that answer</td></tr>
+<tr><td>expect only workflows and fields of the store<br><code>store-eval-cases.test.ts</code></td><td>names in the cases</td><td>A typing error makes a case impossible to pass</td></tr>
+<tr><td>require the exact safety warning of the rule<br><code>store-eval-cases.test.ts</code></td><td>case 104 against the rule</td><td>The case and the rule must agree</td></tr>
+<tr><td>expect for case %i that needs_human is %s (5 rows)<br><code>store-eval-cases.test.ts</code></td><td>cases 101, 103, 104, 105, 107</td><td>These cases define the handover</td></tr>
+<tr><td>keep the cases and the dataset of each business apart<br><code>eval-suites.test.ts</code></td><td>both suites</td><td>Results must not mix</td></tr>
+<tr><td>name every rule of each business<br><code>eval-suites.test.ts</code></td><td>rules and names</td><td>A failed rule must have its name</td></tr>
+<tr><td>judge the tone in the language of $dataset (2 rows)<br><code>eval-suites.test.ts</code></td><td>the store and the solar business</td><td>The Judge accepted only Portuguese</td></tr>
+<tr><td>do not reject English when the reply must be in English<br><code>eval-suites.test.ts</code></td><td>the language question</td><td>The solar question must stay the same</td></tr>
+<tr><td>expect English when a customer of the store writes in Portuguese<br><code>eval-suites.test.ts</code></td><td>cases 113 and 114</td><td>The store has one language</td></tr>
+<tr><td>allow a list of the store fields, but not a long block that names an item<br><code>eval-suites.test.ts</code></td><td>one list and one long block</td><td>"Item" is also a normal word</td></tr>
+<tr><td>4 judge tests, changed<br><code>llm-judge.test.ts</code></td><td>the Judge gets its business as an argument</td><td>One Judge for each business</td></tr>
+</table>
+<div class="comment"><p><b>Build</b> The unit tests use a fake model. They cannot show how a real model answers.</p>
+<p><b>Gaps</b> No unit test covers <code>EVAL_BUSINESS</code> in the export script.</p></div>
+
+<h3>Results</h3>
+<table><tr><th>Check</th><th>Result</th></tr>
+<tr><td><code>bun run test</code></td><td>518 of 518 pass</td></tr>
+<tr><td>Type check</td><td>No errors</td></tr>
+<tr><td>21 solar cases, one run each, judged by Jev</td><td>21 of 21 pass. Kilo was overloaded, so Gemini wrote 20 of the 21 replies.</td></tr>
+<tr><td>Full gate, 5 runs for each case, solar and store</td><td>Not run</td></tr>
+<tr><td>Trial of the store cases with <code>openai/gpt-oss-120b</code> on Groq, one run each, judged by Jev</td><td>11 of 14 pass. Cases 105, 109 and 114 fail. Cases 113 and 114 ran again after the change to English only.</td></tr>
+<tr><td>Trial of solar cases 3 and 4 with the same model</td><td>2 of 2 pass</td></tr>
+</table>
+<div class="note"><b>Not checked</b> Nemotron, the first model in production, wrote only 1 of the 21 solar replies. Do not merge before the full gate passes.</div>
+
+<h2>Open points</h2>
+<ul>
+<li><b>Case 109.</b> The assistant starts a return that the policy does not allow. Step 2 corrects it.</li>
+<li><b>The model of the demo.</b> <span class="tag">OPEN DECISION</span> Step 2 compares two free Groq models.</li>
+</ul>
+</article>
+
+
+<div id="menu" role="dialog" aria-label="Contents"></div>
+<nav>
+  <button type="button" id="toc">☰ Contents</button>
+  <button type="button" id="prev">← Back</button>
+  <button type="button" id="next">Next →</button>
+  <div class="bar"><i id="fill"></i></div>
+  <span id="count"></span>
+</nav>
+
+<script>
+  const pages = [...document.querySelectorAll('.page')]
+  const fill = document.getElementById('fill')
+  const count = document.getElementById('count')
+  const prev = document.getElementById('prev')
+  const next = document.getElementById('next')
+  const menu = document.getElementById('menu')
+  const links = []
+  let index = 0
+  let lastGroup = null
+
+  for (const [i, page] of pages.entries()) {
+    const group = page.dataset.group || ''
+    if (group && group !== lastGroup) {
+      const heading = document.createElement('h3')
+      heading.textContent = group
+      menu.append(heading)
+      lastGroup = group
+    }
+    if (group) {
+      const kicker = document.createElement('p')
+      kicker.className = 'kicker'
+      kicker.textContent = group
+      page.prepend(kicker)
+    }
+    const title = page.dataset.title || page.querySelector('h1, h2')?.textContent || `Page ${i + 1}`
+    const link = document.createElement('a')
+    link.textContent = title
+    link.onclick = () => { menu.classList.remove('open'); show(i) }
+    menu.append(link)
+    links.push(link)
+    const following = pages[i + 1]
+    if (following) {
+      const more = document.createElement('a')
+      more.className = 'next-page'
+      const label = document.createElement('small')
+      label.textContent = 'Next explanation'
+      const name = document.createElement('strong')
+      name.textContent = `${following.dataset.title || following.querySelector('h1, h2')?.textContent} →`
+      more.append(label, name)
+      more.onclick = () => show(i + 1)
+      page.append(more)
+    }
+  }
+
+  const groupStarts = pages.flatMap((page, i) =>
+    i === 0 || page.dataset.group !== pages[i - 1].dataset.group ? [i] : [])
+
+  function jumpGroup(direction) {
+    const current = groupStarts.filter((start) => start <= index).length - 1
+    const target = direction > 0 ? current + 1 : (index > groupStarts[current] ? current : current - 1)
+    show(groupStarts[Math.max(0, Math.min(groupStarts.length - 1, target))])
+  }
+
+  function show(n) {
+    index = Math.max(0, Math.min(pages.length - 1, n))
+    for (const [i, page] of pages.entries()) page.classList.toggle('active', i === index)
+    window.scrollTo(0, 0)
+    fill.style.width = `${((index + 1) / pages.length) * 100}%`
+    count.textContent = `${index + 1} / ${pages.length}`
+    for (const [i, link] of links.entries()) link.classList.toggle('current', i === index)
+    prev.disabled = index === 0
+    next.disabled = index === pages.length - 1
+    // A preview frame (srcdoc) does not allow a new address.
+    if (location.href !== 'about:srcdoc') history.replaceState(null, '', `#${index + 1}`)
+  }
+
+  document.getElementById('toc').onclick = () => menu.classList.toggle('open')
+  prev.onclick = () => show(index - 1)
+  next.onclick = () => show(index + 1)
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key === 'ArrowRight') { event.preventDefault(); event.shiftKey ? jumpGroup(1) : show(index + 1) }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); event.shiftKey ? jumpGroup(-1) : show(index - 1) }
+    if (event.key === 'm') menu.classList.toggle('open')
+    if (event.key === 'Escape') menu.classList.remove('open')
+  })
+  show((Number.parseInt(location.hash.slice(1), 10) || 1) - 1)
+</script>
+</body>
+</html>

@@ -11,7 +11,7 @@ export type ExpectedActions = {
 const MAX_BLOCK_LINES = 2;
 const MAX_FIELD_LINE_LENGTH = 80;
 const LIST_MARKER = /^\s*([-•]|\* |\d+[.)])/;
-const REQUESTED_FIELD = /nome|cidade|consumo|kwh/i;
+const REQUESTED_FIELD = /nome|cidade|consumo|kwh|^\s*\*?(order number|item|reason)\b/i;
 
 const toScore = (problems: string[]): Score => ({
   pass: problems.length === 0,

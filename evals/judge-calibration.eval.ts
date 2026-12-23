@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { createEvalJudge } from "./eval-judge";
 import { VERDICT_KEYS } from "./judge";
 import { JUDGE_EXAMPLES } from "./judge-examples";
+import { SUITES } from "./suites";
 
-const judge = createEvalJudge();
+const judge = createEvalJudge(SUITES.solar.knowledge);
 
 describe("judge calibration", () => {
   it.each(JUDGE_EXAMPLES)("$name", async ({ request, expected }) => {
