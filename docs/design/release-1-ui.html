@@ -159,7 +159,8 @@ function setDebug(on) {
   $(".page").classList.toggle("debug", on);
   $(".switch").setAttribute("aria-checked", on);
   showLastQuestion();
-  history.replaceState(null, "", on ? "#debug" : "#");
+  // A preview frame (srcdoc) does not allow a new address.
+  if (location.href !== "about:srcdoc") history.replaceState(null, "", on ? "#debug" : "#");
 }
 
 $(".ready").innerHTML = talks.map((t, i) => `<button data-talk="${i}">${t.label}</button>`).join("");

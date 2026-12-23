@@ -115,7 +115,8 @@ const tabs = [...document.querySelectorAll("[data-layout]")];
 function show(id) {
   stage.innerHTML = layouts[id];
   tabs.forEach((t) => t.setAttribute("aria-pressed", t.dataset.layout === id));
-  history.replaceState(null, "", "#" + id);
+  // A preview frame (srcdoc) does not allow a new address.
+  if (location.href !== "about:srcdoc") history.replaceState(null, "", "#" + id);
 }
 tabs.forEach((t) => t.addEventListener("click", () => show(t.dataset.layout)));
 phone.addEventListener("click", () => phone.setAttribute("aria-pressed", stage.classList.toggle("phone")));
