@@ -81,7 +81,7 @@ export function summarize(name: VerdictKey, probabilities: Record<string, number
 const isUnsure = (probabilities: Record<string, number>) =>
   VERDICT_KEYS.some((key) => Math.abs(summarize(key, probabilities).probability - PASS_FROM) < UNSURE_RANGE);
 
-const middle = (values: number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)]!;
+const middle = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
 
 const medianOf = (answers: Record<string, number>[]) =>
   Object.fromEntries(Object.keys(answers[0]!).map((name) => [name, middle(answers.map((answer) => answer[name]!))]));
