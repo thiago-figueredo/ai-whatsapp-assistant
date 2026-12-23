@@ -17,6 +17,7 @@
 - Use Conventional Commits: `feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`.
 - End commit messages with: `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`
 - End PR descriptions with: `🤖 Generated with [Claude Code](https://claude.com/claude-code)`
+- Every PR description uses `.github/pull_request_template.md`. Fill all its sections: What was done, Decisions, Acceptance criteria, How to test, Tests.
 - Every PR commits its explanation page. Run `/explain` on the PR changes. Commit the HTML file in `docs/explanations/`. Refresh the viewer with `/explanation-viewer`, and commit `docs/explanations/index.html` too. The user reviews the PR with this page.
 
 ## Code and tests

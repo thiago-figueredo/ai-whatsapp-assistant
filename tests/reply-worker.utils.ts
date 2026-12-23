@@ -157,3 +157,16 @@ export function receiveTeamMessage(
 }
 
 export const unscheduleAllConversations = (db: Db) => db.update(conversations).set({ processAt: null });
+
+export async function contactRow(db: Db, id: string) {
+  const [row] = await db.select().from(contacts).where(eq(contacts.id, id));
+  return row!;
+}
+
+export async function setConversationIntake(
+  db: Db,
+  id: string,
+  intake: { workflowId: string; collectedData: Record<string, string> },
+) {
+  await db.update(conversations).set(intake).where(eq(conversations.id, id));
+}

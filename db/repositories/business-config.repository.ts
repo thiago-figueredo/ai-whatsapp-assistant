@@ -24,6 +24,7 @@ export class BusinessConfigRepository {
   findWorkflows(businessId: string) {
     return this.db
       .select({
+        id: workflows.id,
         slug: workflows.slug,
         whenToUse: workflows.whenToUse,
         intakeFields: workflows.intakeFields,

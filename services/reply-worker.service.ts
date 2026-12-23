@@ -22,7 +22,8 @@ const CLAIM_LIMIT = 10;
 const RETRY_DELAYS_MS = [30_000, 120_000, 600_000];
 const CHANNEL_BLOCKED_DELAY_MS = 10 * 60 * 1000;
 
-type Reply = { body: string; options: string[] };
+type IntakeRecord = { workflowId: string; collectedData: Record<string, string> };
+type Reply = { body: string; options: string[]; intake?: IntakeRecord; handsOver: boolean };
 type PendingReply = Reply & { id: string; token: string };
 type Draft =
   | { outcome: "pending"; reply: PendingReply; newMessages: number }
@@ -153,6 +154,7 @@ export class ReplyWorkerService {
       },
       "Draft goes to the send",
     );
+    logIntake(reply.intake);
     logger.info({ event: "reply.saved_pending", replyId: pending.id }, "Reply saved as pending");
 
     await this.deliver(conversation, group, pending, now);
@@ -179,7 +181,7 @@ export class ReplyWorkerService {
   private async savePendingReply(
     conversation: ClaimedConversation,
     group: GroupMessage[],
-    { body, options }: Reply,
+    { body, options, intake, handsOver }: Reply,
     now: Date,
   ): Promise<Draft> {
     const { unitOfWork, encryptionKey } = this.deps;
@@ -211,6 +213,7 @@ export class ReplyWorkerService {
       }
 
       await replyQueue.markMessagesAnswered(ids(group), now);
+      if (intake) await replyQueue.saveIntake(conversationId, intake);
       await conversations.setDiscardedDrafts(conversationId, 0);
       const id = await outbox.insertPending({
         conversationId,
@@ -218,7 +221,11 @@ export class ReplyWorkerService {
         toPhone: contact.phone,
         body,
       });
-      return { outcome: "pending", reply: { id, token: withToken.providerToken, body, options }, newMessages };
+      return {
+        outcome: "pending",
+        reply: { id, token: withToken.providerToken, body, options, handsOver },
+        newMessages,
+      };
     });
   }
 
@@ -250,7 +257,7 @@ export class ReplyWorkerService {
       ));
     } catch (error) {
       if (!provesNotSent(error))
-        return this.keepUnconfirmed(conversation, pending.id, describe(error));
+        return this.keepUnconfirmed(conversation, pending, describe(error), now);
       await unitOfWork.run(async ({ outbox, replyQueue }) => {
         await outbox.delete(pending.id);
         await replyQueue.markMessagesUnanswered(ids(group));
@@ -264,8 +271,9 @@ export class ReplyWorkerService {
     );
 
     try {
-      await unitOfWork.run(async ({ outbox, replyQueue }) => {
+      await unitOfWork.run(async ({ outbox, replyQueue, contacts }) => {
         await outbox.markSent(pending.id, externalId);
+        if (pending.handsOver) await contacts.startHumanTakeover(contact.id, now);
         await replyQueue.releaseConversation(
           conversation.id,
           conversation.lease,
@@ -273,24 +281,28 @@ export class ReplyWorkerService {
       });
     } catch (error) {
       const reason = `Reply ${pending.id} was sent but not saved: ${describe(error)}`;
-      return this.keepUnconfirmed(conversation, pending.id, reason);
+      return this.keepUnconfirmed(conversation, pending, reason, now);
     }
     logger.info({ event: "reply.sent", replyId: pending.id, waMessageId: externalId }, "Reply sent");
+    if (pending.handsOver) logHandOver();
   }
 
   private async keepUnconfirmed(
     conversation: ClaimedConversation,
-    pendingId: string,
+    { id: pendingId, handsOver }: PendingReply,
     reason: string,
+    now: Date,
   ) {
     logger.error(
       { event: "reply.unconfirmed", replyId: pendingId, reason },
       `No resend for conversation ${conversation.id}. ${reason}`,
     );
-    await this.deps.unitOfWork.run(async ({ outbox, replyQueue }) => {
+    await this.deps.unitOfWork.run(async ({ outbox, replyQueue, contacts }) => {
       await outbox.markUnconfirmed([pendingId]);
+      if (handsOver) await contacts.startHumanTakeover(conversation.contact.id, now);
       await replyQueue.releaseConversation(conversation.id, conversation.lease);
     });
+    if (handsOver) logHandOver();
   }
 
   private async handleSendFailure(
@@ -340,7 +352,7 @@ export class ReplyWorkerService {
     const input: ReplyInput = {
       ...config.value,
       state: {
-        workflowSlug: null,
+        workflowSlug: slugOf(config.value.workflowIds, conversation.workflowId),
         collectedData: conversation.collectedData,
         isFirstMessage: history.every(({ sender }) => sender === "customer"),
       },
@@ -353,7 +365,14 @@ export class ReplyWorkerService {
       this.aiAssistant.generateReply(input, this.deps.generate),
     );
     if (!result.ok) throw new Error(`The AI assistant gave no usable reply: ${result.reason}`);
-    return { body: result.value.reply, options: result.value.options };
+    const { value, intake } = result;
+    const workflowId = intake.workflowSlug ? config.value.workflowIds[intake.workflowSlug] : undefined;
+    return {
+      body: value.reply,
+      options: value.options,
+      intake: workflowId ? { workflowId, collectedData: intake.collectedData } : undefined,
+      handsOver: intake.complete,
+    };
   }
 
   private release({ id, lease }: ClaimedConversation) {
@@ -431,6 +450,18 @@ export class ReplyWorkerService {
   }
 }
 
+const logIntake = (intake?: IntakeRecord) => {
+  if (!intake) {
+    logger.info({ event: "intake.skipped", reason: "the conversation has no workflow" }, "Intake not saved");
+    return;
+  }
+  const collectedKeys = Object.keys(intake.collectedData);
+  logger.info({ event: "intake.saved", workflowId: intake.workflowId, collectedKeys }, "Intake saved");
+};
+const logHandOver = () =>
+  logger.info({ event: "intake.takeover_started", reason: "every intake field has a value" }, "Human takeover started");
+const slugOf = (workflowIds: Record<string, string>, id: string | null) =>
+  Object.keys(workflowIds).find((slug) => workflowIds[slug] === id) ?? null;
 const provesNotSent = (error: unknown): error is SendFailedError =>
   error instanceof SendFailedError &&
   error.classification.action !== "reconcile";

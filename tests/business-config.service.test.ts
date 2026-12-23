@@ -20,7 +20,7 @@ describe("BusinessConfigService.loadForChannel", () => {
   it("returns the business and its workflows", async () => {
     const business = await createBusiness(testDb.db, { name: "Acme", services: ["Cut", "Dye"], welcomeMessage: "Hello!" });
     const channel = await createChannel(testDb.db, { businessId: business.id });
-    await createWorkflow(testDb.db, {
+    const workflow = await createWorkflow(testDb.db, {
       businessId: business.id,
       slug: "booking",
       intakeFields: [{ key: "date", label: "Date", type: "text", example: "monday" }],
@@ -48,6 +48,7 @@ describe("BusinessConfigService.loadForChannel", () => {
             title: "Book a visit",
           },
         ],
+        workflowIds: { booking: workflow.id },
       },
     });
   });

@@ -17,6 +17,7 @@ import {
 import { parseConfig } from "../utils/config.utils";
 import { appendMissingFields, fixBold, fixFieldLines, fixLineBreaks } from "../utils/whatsapp-format.utils";
 import { z } from "zod";
+import { intakeAfterReply, type Intake } from "../utils/intake.utils";
 import { logger } from "../lib/logger";
 
 export type ChatMessage = { role: "user" | "assistant"; content: string };
@@ -26,7 +27,7 @@ export type ReplyInput = PromptInput & {
 };
 
 export type ReplyResult =
-  | { ok: true; value: AIAssistantOutput }
+  | { ok: true; value: AIAssistantOutput; intake: Intake }
   | { ok: false; reason: string };
 
 export type Generate<Schema = OutputSchema> = (args: {
@@ -77,7 +78,9 @@ export class AIAssistantReplyService {
 
     const handedOff = withHumanHandoff(output.data);
     const formatted = withWhatsappFormat(handedOff, workflows.value, input.state);
-    const value = withWelcomeMessage(formatted, business.value, workflows.value, input.state);
+    const welcomed = withWelcomeMessage(formatted, business.value, workflows.value, input.state);
+    const intake = intakeAfterReply(welcomed, workflows.value, input.state);
+    const value = withCompletionMessage(welcomed, workflows.value, intake);
 
     logger.info(
       {
@@ -89,13 +92,14 @@ export class AIAssistantReplyService {
         overrides: [
           handedOff.needs_human !== output.data.needs_human && "human_handoff",
           formatted.reply !== handedOff.reply && "whatsapp_format",
-          value.reply !== formatted.reply && "welcome_message",
+          welcomed !== formatted && "welcome_message",
+          value !== welcomed && "completion_message",
         ].filter(Boolean),
       },
       "Reply decided",
     );
 
-    return { ok: true, value };
+    return { ok: true, value, intake };
   }
 }
 
@@ -135,4 +139,13 @@ function withWelcomeMessage(
 
   const options = workflows.flatMap(({ title }) => title ?? []);
   return { ...output, reply: welcomeMessage, options, workflow: null, collected_data: [] };
+}
+
+function withCompletionMessage(
+  output: AIAssistantOutput,
+  workflows: PromptWorkflow[],
+  { workflowSlug, complete }: Intake,
+): AIAssistantOutput {
+  const workflow = workflows.find((w) => w.slug === workflowSlug);
+  return complete && workflow ? { ...output, reply: workflow.completionMessage, options: [] } : output;
 }

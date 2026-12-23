@@ -182,6 +182,7 @@ describe("flow logs", () => {
       "Reply decided",
       "Reply generated",
       "Draft goes to the send",
+      "Intake not saved",
       "Reply saved as pending",
       "Sending reply to WhatsApp",
       "Send a text message because the reply has no options",

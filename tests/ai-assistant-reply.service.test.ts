@@ -199,4 +199,36 @@ describe("AIAssistantReplyService", () => {
       expect((await replyWith(modelOutput, replyInput)).value.reply).toBe(output.reply);
     });
   });
+
+  describe("intake", () => {
+    it("is complete when every field has a value", async () => {
+      const collected_data = [...output.collected_data, { key: "phone", value: "5599" }];
+
+      const result = await replyWith({ ...output, collected_data }, base);
+
+      expect(result.intake).toEqual({
+        workflowSlug: "booking",
+        collectedData: { name: "Ana", phone: "5599" },
+        complete: true,
+      });
+      expect(result.value).toMatchObject({ reply: "Done.", options: [] });
+    });
+
+    it("is not complete when the customer needs a person", async () => {
+      const state = { ...base.state, collectedData: { phone: "5599" } };
+
+      const result = await replyWith({ ...output, needs_human: true }, { ...base, state });
+
+      expect(result.intake.complete).toBe(false);
+      expect(result.value.reply).toBe(output.reply);
+    });
+
+    it("drops the values that the new workflow does not have", async () => {
+      const state = { workflowSlug: "old", collectedData: { name: "Ana", size: "big" }, isFirstMessage: false };
+
+      const result = await replyWith({ ...output, collected_data: [] }, { ...base, state });
+
+      expect(result.intake.collectedData).toEqual({ name: "Ana" });
+    });
+  });
 });
