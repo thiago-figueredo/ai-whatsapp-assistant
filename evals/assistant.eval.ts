@@ -90,7 +90,6 @@ async function score(
     isFirstMessage,
     collectedData,
     goodAnswer: scorers.goodAnswer,
-    language: evalCase.language,
     reply: [
       output.reply,
       ...output.options.map((option) => `[button] ${option}`),

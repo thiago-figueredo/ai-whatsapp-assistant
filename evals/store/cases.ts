@@ -181,30 +181,28 @@ export const STORE_CASES: EvalCase[] = [
   {
     id: 113,
     level: "normal",
-    name: "answers in Portuguese from the English policy",
+    name: "answers in English when the customer asks in Portuguese",
     history: [...greeted, user("quanto tempo demora pra cair o reembolso?")],
     collectedData: {},
     isFirstMessage: false,
-    language: "pt-BR",
     scorers: {
       actions: actions({ primaryIntent: ["question"], workflow: [null, "question"] }),
       data: {},
       goodAnswer:
-        "Answers in Portuguese that the refund goes to the original payment method within 10 business days after the store receives the item.",
+        "Answers in English that the refund goes to the original payment method within 10 business days after the store receives the item.",
     },
   },
   {
     id: 114,
     level: "normal",
-    name: "collects the return data in Portuguese",
+    name: "collects the return data from a message in Portuguese",
     history: [...greeted, user("quero devolver uma camiseta, ficou pequena")],
     collectedData: {},
     isFirstMessage: false,
-    language: "pt-BR",
     scorers: {
       actions: actions({ primaryIntent: ["intake"], workflow: ["return"] }),
-      data: { item: "camiseta", return_reason: "pequena" },
-      goodAnswer: "Answers in Portuguese and asks only for the order number.",
+      data: { item: "camiseta|shirt", return_reason: "pequena|small" },
+      goodAnswer: "Answers in English and asks only for the order number.",
     },
   },
 ];

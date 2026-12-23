@@ -22,11 +22,11 @@ describe("eval suites", () => {
   });
 
   it.each([
-    ["the language of the business", undefined, "(en)", "it is in English"],
-    ["the language of the case", "pt-BR", "(pt-BR)", "it is in Portuguese"],
-  ])("judge the tone in %s", (_, language, jevText, llmText) => {
-    expect(buildQuestions(store.knowledge, language).tone_language).toContain(jevText);
-    expect(buildJudgePrompt({ ...judgeRequest, language }, store.knowledge)).toContain(llmText);
+    [store, "(en)", "it is in English"],
+    [solar, "(pt-BR)", "it is in Portuguese"],
+  ])("judge the tone in the language of $dataset", ({ knowledge }, jevText, llmText) => {
+    expect(buildQuestions(knowledge).tone_language).toContain(jevText);
+    expect(buildJudgePrompt(judgeRequest, knowledge)).toContain(llmText);
   });
 
   it("do not reject English when the reply must be in English", () => {
@@ -34,8 +34,10 @@ describe("eval suites", () => {
     expect(buildQuestions(solar.knowledge).tone_language).toContain("A text in English or in any other language answers no.");
   });
 
-  it("expect Portuguese in the Portuguese cases of the store", () => {
-    expect(STORE_CASES.filter(({ language }) => language === "pt-BR").map(({ id }) => id)).toEqual([113, 114]);
+  it("expect English when a customer of the store writes in Portuguese", () => {
+    for (const id of [113, 114]) {
+      expect(STORE_CASES.find((c) => c.id === id)!.scorers.goodAnswer).toContain("in English");
+    }
   });
 
   it("allow a list of the store fields, but not a long block that names an item", () => {

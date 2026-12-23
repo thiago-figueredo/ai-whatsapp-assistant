@@ -19,8 +19,6 @@ export type EvalCase = {
   history: ChatMessage[];
   collectedData: Record<string, string>;
   isFirstMessage: boolean;
-  // The language of the reply, when it is not the language of the business.
-  language?: string;
   scorers: EvalScorers;
 };
 

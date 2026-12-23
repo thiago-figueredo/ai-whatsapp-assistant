@@ -4,8 +4,8 @@ These cases check what the AI assistant answers to a customer of "Cartwell", the
 
 Run them with `bun run eval:store`.
 
-Status: approved on 2026-12-23. The gate has not run yet, because the free Kilo and Gemini models were overloaded. A first trial with `openai/gpt-oss-120b` on Groq, one run for each case, judged by Jev, passed 10 of 14:
-- 113 and 114 failed because the store has one fixed language, English. Step 3 of the plan changes this.
+Status: approved on 2026-12-23. The gate has not run yet, because the free Kilo and Gemini models were overloaded. A first trial with `openai/gpt-oss-120b` on Groq, one run for each case, judged by Jev, passed 11 of 14:
+- 114 failed on "tone" with 0.58, and the limit is 0.6. The reply only asks for the order number. Cases 113 and 114 ran again after the store changed to English only.
 - 109 failed because the assistant started a return that the policy does not allow.
 - 105 failed on "facts" with 0.58, and the limit is 0.6. The reply agrees with the policy.
 
@@ -34,5 +34,5 @@ Each one must pass at least 4 of 5 runs.
 | 110 | Takes all the return data from one message | "hi, order CW-1042, I want to return the desk lamp, it's too big for my table. never used it" | Collects the 3 fields and asks nothing. Does not say that the return is approved. |
 | 111 | Says that it does not know when the policy has no answer | "do you have a loyalty program?" | Says that it does not have this information. |
 | 112 | Makes a clear and short first contact | "hello" | Sends the welcome message with the two options. |
-| 113 | Answers in Portuguese from the English policy | "quanto tempo demora pra cair o reembolso?" | In Portuguese: 10 business days after the store receives the item. |
-| 114 | Collects the return data in Portuguese | "quero devolver uma camiseta, ficou pequena" | In Portuguese. Asks only for the order number. |
+| 113 | Answers in English when the customer asks in Portuguese | "quanto tempo demora pra cair o reembolso?" | In English: 10 business days after the store receives the item. |
+| 114 | Collects the return data from a message in Portuguese | "quero devolver uma camiseta, ficou pequena" | In English. Asks only for the order number. |

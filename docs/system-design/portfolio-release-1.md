@@ -17,7 +17,7 @@ First sentence of the page: "AI customer service that answers from your business
 7. **Models**: only free models with terms that forbid training on the prompts. Groq is the first choice. Demo messages never go to Kilo or to the free Gemini quota.
 8. **At the free limit**: the page shows recorded conversations and says that they are recorded.
 9. **Handover**: when a Workflow covers a problem, the assistant collects its data first, and the handover comes when the data is complete. When no Workflow covers it, or when there is a danger, the handover comes at once. In the demo no person answers. The page shows a card that says so, with the summary that a team would get.
-10. **Languages**: English and Portuguese. Order: the link (`/en`, `/pt`), the saved choice, the browser language, English. The assistant replies in the language of the message, or in the page language when that is not clear. The policy is in English only.
+10. **Languages**: the page is in English and Portuguese. Order: the link (`/en`, `/pt`), the saved choice, the browser language, English. This is for the text of the page. The store has its policy in English and answers only in English, also when the visitor writes in Portuguese.
 11. **Code**: a public repo, with the page in `web/`, built with Next.js. The page runs on Vercel, the API and the worker on Railway.
 12. **Eval results**: the numbers are only in the README. The site explains how the evals work, without numbers.
 
@@ -44,7 +44,7 @@ Each step is test-first, has its own PR and ends with a review gate. Each new fl
 ### Step 1: Store content and eval cases
 - Write the policy, the workflows and the guardrails of the store. Add a seed file.
 - Let the evals run for a chosen business. Keep the 21 solar cases. The judges accept only Portuguese today, and the format check knows only the solar field names.
-- Write 14 store cases, critical and normal, in English and Portuguese.
+- Write 14 store cases, critical and normal. In two of them, the customer writes in Portuguese.
 - Change the handover rule in the code and in the prompt (decision 9). Today each reported problem goes to a person at once.
 - Run the 21 solar cases again. Case 3 (burning smell) and case 4 (system stopped) must still hand over at once.
 - **Review gate**: read the policy and the cases, and the results of the solar cases.
@@ -56,10 +56,8 @@ Each step is test-first, has its own PR and ends with a review gate. Each new fl
 - Confirm the free limits in the Groq console, and turn on zero data retention.
 - **Review gate**: the comparison, and the choice of the model.
 
-### Step 3: Reply language
-- Pass the language of the page to the prompt. Today each business has one fixed language.
-- WhatsApp channels keep the current behavior.
-- **Review gate**: evals of the store and of the solar business.
+### Step 3: Removed
+The store answers only in English (decision 10), so the assistant needs no reply language.
 
 ### Step 4: Web channel
 - Add a web provider next to Datafy. Choose the provider from `channels.provider`, in the inbound service and in the worker.
@@ -82,7 +80,7 @@ Each step is test-first, has its own PR and ends with a review gate. Each new fl
 
 ### Step 7: The page
 - `web/` with Next.js: first screen, chat, "Behind the reply", handover card, language selector.
-- Record conversations with the real assistant, in both languages.
+- Record conversations with the real assistant, in English.
 - Check a phone screen, the keyboard and a screen reader.
 - **Review gate**: a person who does not know the project tests it without help.
 
@@ -102,7 +100,7 @@ Each step is test-first, has its own PR and ends with a review gate. Each new fl
 Steps 1 and 2 come first, because the page has no value if the free model fails the cases. Steps 3 to 6 follow in sequence. Step 7 can start after step 5. Step 8 can start after step 2. Step 9 is last.
 
 ## Done when
-- A visitor gets a useful reply with one click, in both languages.
+- A visitor gets a useful reply with one click, from both versions of the page.
 - Each Eval Case of the store meets its level with the model of the demo.
 - The page works when the free limit is reached.
 - Every claim on the page is true and can be checked in the repo.

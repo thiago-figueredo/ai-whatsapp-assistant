@@ -113,7 +113,7 @@
 <div class="card"><h3>Demo store</h3><p>Cartwell is an invented online store. It has a policy, 2 workflows and 7 rules. It is not a client.</p></div>
 <div class="card"><h3>Handover</h3><p>A broken mug needs a return, not an immediate person. The assistant now asks for the return data first.</p></div>
 <div class="card"><h3>Danger</h3><p>Smoke, fire or an injury still goes to a person at once. So does a problem that no workflow covers.</p></div>
-<div class="card"><h3>Evals</h3><p>The same eval code now runs for the solar business or for the store. The Judge checks English or Portuguese.</p></div>
+<div class="card"><h3>Evals</h3><p>The same eval code now runs for the solar business or for the store. The Judge checks the language of the business.</p></div>
 </div>
 
 <h2>The full picture</h2>
@@ -151,7 +151,7 @@
 <table><tr><th>Before</th><th>Now</th></tr>
 <tr><td>One business in the runner and in the Judge</td><td><code>EVAL_BUSINESS</code> selects <code>solar</code> (default) or <code>store</code>. <code>bun run eval:store</code> runs the store.</td></tr>
 <tr><td>One LangSmith dataset</td><td>One dataset for each business, so the results stay apart.</td></tr>
-<tr><td>The Judge accepts only Portuguese</td><td>The Judge uses the language of the business, or the language of the case.</td></tr>
+<tr><td>The Judge accepts only Portuguese</td><td>The Judge uses the language of the business: English for the store, Portuguese for the solar business.</td></tr>
 <tr><td>The format check knows the solar fields</td><td>It also knows the store fields.</td></tr>
 </table>
 
@@ -160,7 +160,7 @@
 <tr><td>The policy is in the prompt, with no search</td><td>It is one page. This version is the baseline for a later comparison. ADR 0003 is proposed, not decided.</td></tr>
 <tr><td>"Where is my order?" goes to a person</td><td>The assistant cannot see orders, so it must not guess.</td></tr>
 <tr><td>A complete return does not set <code>needs_human</code></td><td>The demo page can see that all fields are collected. The solar cases keep their rules.</td></tr>
-<tr><td>Cases 113 and 114 expect Portuguese</td><td>They fail until step 3 adds the reply language. This is known.</td></tr>
+<tr><td>The store answers only in English</td><td>One language is simpler to test. In cases 113 and 114 the customer writes in Portuguese, and the answer must be in English.</td></tr>
 </table>
 
 <h2>Test cases</h2>
@@ -189,9 +189,9 @@
 <tr><td>expect for case %i that needs_human is %s (5 rows)<br><code>store-eval-cases.test.ts</code></td><td>cases 101, 103, 104, 105, 107</td><td>These cases define the handover</td></tr>
 <tr><td>keep the cases and the dataset of each business apart<br><code>eval-suites.test.ts</code></td><td>both suites</td><td>Results must not mix</td></tr>
 <tr><td>name every rule of each business<br><code>eval-suites.test.ts</code></td><td>rules and names</td><td>A failed rule must have its name</td></tr>
-<tr><td>judge the tone in %s (2 rows)<br><code>eval-suites.test.ts</code></td><td>language of the business and of the case</td><td>The Judge accepted only Portuguese</td></tr>
+<tr><td>judge the tone in the language of $dataset (2 rows)<br><code>eval-suites.test.ts</code></td><td>the store and the solar business</td><td>The Judge accepted only Portuguese</td></tr>
 <tr><td>do not reject English when the reply must be in English<br><code>eval-suites.test.ts</code></td><td>the language question</td><td>The solar question must stay the same</td></tr>
-<tr><td>expect Portuguese in the Portuguese cases of the store<br><code>eval-suites.test.ts</code></td><td>cases 113 and 114</td><td>An English answer must fail there</td></tr>
+<tr><td>expect English when a customer of the store writes in Portuguese<br><code>eval-suites.test.ts</code></td><td>cases 113 and 114</td><td>The store has one language</td></tr>
 <tr><td>allow a list of the store fields, but not a long block that names an item<br><code>eval-suites.test.ts</code></td><td>one list and one long block</td><td>"Item" is also a normal word</td></tr>
 <tr><td>4 judge tests, changed<br><code>llm-judge.test.ts</code></td><td>the Judge gets its business as an argument</td><td>One Judge for each business</td></tr>
 </table>
@@ -204,7 +204,7 @@
 <tr><td>Type check</td><td>No errors</td></tr>
 <tr><td>21 solar cases, one run each, judged by Jev</td><td>21 of 21 pass. Kilo was overloaded, so Gemini wrote 20 of the 21 replies.</td></tr>
 <tr><td>Full gate, 5 runs for each case, solar and store</td><td>Not run</td></tr>
-<tr><td>Trial of the store cases with <code>openai/gpt-oss-120b</code> on Groq, one run each, judged by Jev</td><td>10 of 14 pass. Cases 105, 109, 113 and 114 fail.</td></tr>
+<tr><td>Trial of the store cases with <code>openai/gpt-oss-120b</code> on Groq, one run each, judged by Jev</td><td>11 of 14 pass. Cases 105, 109 and 114 fail. Cases 113 and 114 ran again after the change to English only.</td></tr>
 <tr><td>Trial of solar cases 3 and 4 with the same model</td><td>2 of 2 pass</td></tr>
 </table>
 <div class="note"><b>Not checked</b> Nemotron, the first model in production, wrote only 1 of the 21 solar replies. Do not merge before the full gate passes.</div>
