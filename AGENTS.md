@@ -18,6 +18,7 @@
 - End commit messages with: `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`
 - End PR descriptions with: `🤖 Generated with [Claude Code](https://claude.com/claude-code)`
 - Every PR commits its explanation page. Run `/explain` on the PR changes. Commit the HTML file in `docs/explanations/`. Refresh the viewer with `/explanation-viewer`, and commit `docs/explanations/index.html` too. The user reviews the PR with this page.
+- Put the explanation in the PR description too, in an `## Explanation` section in Markdown: how it works, the diagram as a `mermaid` block, the choices and the test cases. When the HTML page changes, change this section too.
 
 ## Code and tests
 - Run tests with `bun run test`. Do not use `bun test`.
