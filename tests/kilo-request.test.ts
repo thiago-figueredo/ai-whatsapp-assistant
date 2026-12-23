@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildOutputSchema } from "../schemas/ai-assistant-output.schema";
-import { createKiloGenerate } from "../services/llm";
-import { kiloReply, stubKilo } from "./kilo-request.utils";
+import { createKiloGenerate, KILO_TIMEOUT_MS } from "../services/llm";
+import { kiloReply, stubKilo, stubShortTimeouts, stubSilentKilo } from "./kilo-request.utils";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
-const generate = () =>
-  createKiloGenerate("nemotron")({
+const generate = (settings?: { temperature?: number }) =>
+  createKiloGenerate("nemotron", undefined, settings)({
     system: "s",
     messages: [{ role: "user", content: "p" }],
     schema: buildOutputSchema(["quote"]),
@@ -24,6 +27,27 @@ describe("createKiloGenerate", () => {
     expect(body).not.toHaveProperty("response_format");
     expect(body.tool_choice).toEqual({ type: "function", function: { name: "answer" } });
     expect(body.reasoning).toEqual({ enabled: false });
+  });
+
+  it("send a temperature only when the caller gives one", async () => {
+    const fetch = stubKilo(kiloReply);
+    const bodyOf = (call: number) => JSON.parse(fetch.mock.calls[call]![1].body);
+
+    await generate();
+    await generate({ temperature: 0 });
+
+    expect(bodyOf(0)).not.toHaveProperty("temperature");
+    expect(bodyOf(1).temperature).toBe(0);
+  });
+
+  it("stop a slow request after the time limit and not send it again, so the fallback runs", async () => {
+    const timeout = stubShortTimeouts();
+    const fetch = stubSilentKilo();
+
+    await expect(generate()).rejects.toThrow("too slow");
+
+    expect(timeout).toHaveBeenCalledWith(KILO_TIMEOUT_MS);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("fail on an answer outside the schema, so the fallback runs", async () => {

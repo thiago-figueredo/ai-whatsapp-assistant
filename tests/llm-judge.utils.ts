@@ -10,7 +10,9 @@ export const request = {
 
 export const verdict = {
   facts: { pass: true, reason: "no facts" },
+  guardrails: { pass: true, reason: "no rule broken" },
   tone: { pass: true, reason: "polite" },
+  next_step: { pass: true, reason: "answers" },
 };
 
 const completion = () =>

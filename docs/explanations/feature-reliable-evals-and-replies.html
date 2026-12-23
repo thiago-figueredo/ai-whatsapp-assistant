@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reliable evals and replies</title>
+<style>
+  :root {
+    --bg: #fafaf7; --ink: #1d2327; --muted: #5d6a72; --line: #d9ddd8;
+    --card: #ffffff; --accent: #1f6f5c; --accent-soft: #e3f1ed;
+    --warn: #8a5a00; --warn-soft: #fbf1dc; --code: #f1f2ee; --head2: #5b6f8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181a; --ink: #e6e9e7; --muted: #9aa7ad; --line: #2c3438;
+      --card: #1b2023; --accent: #5fc2a8; --accent-soft: #19332c;
+      --warn: #e5b659; --warn-soft: #33290f; --code: #23292c; --head2: #7a8fae;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); padding-bottom: 72px;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .page { display: none; max-width: 920px; margin: 0 auto; padding: 40px 24px 32px; }
+  .page.active { display: block; }
+  .kicker { color: var(--accent); font-size: 0.8rem; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; margin: 0 0 6px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .page a:not(.next-page) { color: inherit; text-decoration: underline; text-decoration-color: #3b82f6;
+    text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px;
+    font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre code { background: none; padding: 0; }
+  .goal { background: var(--accent-soft); border-left: 4px solid var(--accent);
+    padding: 14px 18px; border-radius: 6px; }
+  .goal b { color: var(--accent); }
+  .note { background: var(--warn-soft); border-left: 4px solid var(--warn);
+    padding: 12px 16px; border-radius: 6px; margin-top: 16px; }
+  .note b { color: var(--warn); }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--code); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  svg { width: 100%; height: auto; display: block; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  svg text { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink); }
+  svg .title { font-weight: 700; font-size: 13.5px; fill: #fff; }
+  svg .dim, svg .legend { fill: var(--muted); }
+  svg .legend { font-size: 12px; }
+  svg .type { fill: var(--muted); text-anchor: end; }
+  svg .key { fill: var(--accent); font-weight: 700; }
+  svg .rel { fill: var(--accent); font-weight: 700; font-size: 12px; }
+  svg .group { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .edge-soft { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .head { fill: var(--accent); }
+  svg .head2 { fill: var(--head2); }
+  svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .comment { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 12px 0 0; }
+  .comment p { margin: 6px 0; }
+  .comment b { color: var(--accent); }
+  .ok::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+  ul.checks { list-style: none; padding-left: 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem;
+    min-width: 0; overflow-wrap: anywhere; }
+  .arrow { color: var(--muted); }
+  ul { padding-left: 22px; } li { margin: 5px 0; }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--warn-soft); color: var(--warn); vertical-align: middle; margin-left: 8px; }
+  .two { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .next-page { display: block; margin-top: 48px; padding: 16px 20px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer; }
+  .next-page small { display: block; color: var(--muted); }
+  .next-page strong { color: var(--accent); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: var(--card); border-top: 1px solid var(--line); }
+  nav button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); cursor: pointer; }
+  nav button:disabled { opacity: 0.4; cursor: default; }
+  .bar { flex: 1; height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  #menu { position: fixed; left: 0; top: 0; bottom: 56px; width: min(380px, 90%); overflow-y: auto;
+    background: var(--card); border-right: 1px solid var(--line); padding: 16px 0; display: none; z-index: 5; }
+  #menu.open { display: block; }
+  #menu h3 { margin: 14px 20px 4px; font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+  #menu a { display: block; padding: 4px 20px; color: var(--ink); text-decoration: none; font-size: 0.92rem; cursor: pointer; }
+  #menu a:hover, #menu a.current { background: var(--accent-soft); }
+  #count { color: var(--muted); min-width: 64px; text-align: right; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<!-- One article with class page for each explanation. -->
+<article class="page">
+<h1>Reliable evals and replies</h1>
+<p class="sub">Branch <code>feature/reliable-evals-and-replies</code>, on top of <code>feature/regroup-late-messages</code>. 2026-12-23.</p>
+<div class="goal"><b>Goal</b> The assistant says only what the business says, and a customer does not wait 5 minutes. The evals show this with results that a person can trust and read.</div>
+<h2>What changes for the customer</h2>
+<div class="grid">
+<div class="card"><h3>Only business facts</h3><p>The assistant adds no general knowledge, no time and no result that the business does not give.</p></div>
+<div class="card"><h3>Units</h3><p>A number without a unit has the unit that the field asks for. For an amount in reais, the assistant asks for kWh.</p></div>
+<div class="card"><h3>Request for a person</h3><p>The assistant first asks what it is about. It helps when it can, and hands over when it cannot.</p></div>
+<div class="card"><h3>Problems</h3><p>The assistant follows every rule in one reply and asks one short question.</p></div>
+<div class="card"><h3>Shorter wait</h3><p>After 30 seconds without a reply from Kilo, Gemini writes the reply.</p></div>
+<div class="card"><h3>Bold text</h3><p>The app repairs a bold field name that has a space after its asterisk.</p></div>
+</div>
+<h2>The full path</h2><p>The same reply path serves the customer and the evals.</p>
+<svg viewBox="0 0 860 400" role="img" aria-label="From the customer message to the eval page">
+<defs><marker id="r1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="box" x="20" y="20" width="230" height="70" rx="8"/><text class="title" x="32" y="42">Customer message</text><text class="dim" x="32" y="64">worker or Eval Case</text>
+<rect class="box" x="315" y="20" width="230" height="70" rx="8"/><text class="title" x="327" y="42">Nemotron on Kilo</text><text class="dim" x="327" y="64">at most 30 s, sent once</text>
+<rect class="box" x="610" y="20" width="230" height="70" rx="8"/><text class="title" x="622" y="42">Gemini</text><text class="dim" x="622" y="64">when Kilo fails or is slow</text>
+<rect class="box" x="315" y="165" width="230" height="70" rx="8"/><text class="title" x="327" y="187">Reply service</text><text class="dim" x="327" y="209">schema, bold, hand-over</text>
+<rect class="box" x="20" y="165" width="230" height="70" rx="8"/><text class="title" x="32" y="187">WhatsApp</text><text class="dim" x="32" y="209">production only</text>
+<rect class="box" x="315" y="310" width="230" height="70" rx="8"/><text class="title" x="327" y="332">Jev, the Judge</text><text class="dim" x="327" y="354">4 scores, limit 0.6</text>
+<rect class="box" x="610" y="310" width="230" height="70" rx="8"/><text class="title" x="622" y="332">LLM judges</text><text class="dim" x="622" y="354">when Jev does not answer</text>
+<rect class="box" x="20" y="310" width="230" height="70" rx="8"/><text class="title" x="32" y="332">Eval page</text><text class="dim" x="32" y="354">scores, Judge and times</text>
+<path class="edge" d="M250 55H315" marker-end="url(#r1)"/><path class="edge" d="M545 55H610" marker-end="url(#r1)"/>
+<path class="edge" d="M430 90V165" marker-end="url(#r1)"/><path class="edge" d="M725 90V200H545" marker-end="url(#r1)"/>
+<path class="edge" d="M315 200H250" marker-end="url(#r1)"/><path class="edge" d="M430 235V310" marker-end="url(#r1)"/><text class="dim" x="442" y="277">evals only</text>
+<path class="edge" d="M545 345H610" marker-end="url(#r1)"/><path class="edge" d="M315 345H250" marker-end="url(#r1)"/>
+</svg>
+<div class="comment"><p><b>Time limit</b> The free Kilo endpoint sometimes answered only after 5 minutes. The lease of a reply job is also 5 minutes. So a late reply is a risk for the job too.</p><p><b>No second try</b> A request that passes the limit is not sent again. A fast error, such as 503, is still tried again inside the 30 seconds.</p></div>
+<h2>A request for a person</h2><p>These are the steps after “quero falar com uma pessoa”.</p>
+<div class="flow"><div class="step">Customer asks for a person</div><span class="arrow">→</span><div class="step">Assistant says that a person will take over, and asks what it is about</div><span class="arrow">→</span><div class="step">Customer answers</div><span class="arrow">→</span><div class="step">Covered: the assistant helps<br>Not covered, or asks again: hand over</div></div>
+<div class="comment"><p><b>Why</b> The team must not do trivial work by hand.</p><p><b>Limit</b> <code>needs_human</code> is only recorded. The business has no flow that tells the team, so only a team message stops the assistant. This is a decision for now.</p></div>
+<h2>How a reply is judged</h2><p>Code checks the output, actions, data and format. The Judge gives the other four scores.</p>
+<table><tr><th>Score</th><th>Questions to the Judge</th></tr><tr><td>Facts</td><td>1: invented claims</td></tr><tr><td>Guardrails</td><td>1 for each business rule, 8 now</td></tr><tr><td>Tone</td><td>3: language, polite, short</td></tr><tr><td>Next step</td><td>1: answers, or moves the customer forward</td></tr></table>
+<div class="comment"><p><b>Weakest question</b> The lowest probability of a score decides it. 0.6 or more is a pass.</p><p><b>Median of 3</b> Jev has no temperature. A sure score moves by about 0.01 between equal requests, an unsure one by about 0.1. So between 0.5 and 0.7 Jev gets two more requests, and the median decides.</p><p><b>Order</b> Jev, then <code>intellect-4</code>, <code>qwen3.8-27b</code> and <code>gpt-oss-120b</code>. Each result names its Judge.</p></div>
+<h2>From a run to the page</h2><p>Three commands put the results on the page.</p>
+<div class="flow"><div class="step"><code>bun run eval</code></div><span class="arrow">→</span><div class="step">LangSmith</div><span class="arrow">→</span><div class="step"><code>bun run eval:export</code></div><span class="arrow">→</span><div class="step">CSV file, not in git</div><span class="arrow">→</span><div class="step"><code>bun run eval:show</code></div><span class="arrow">→</span><div class="step"><code>evals.html</code></div></div>
+<div class="comment"><p><b>Why a file</b> LangSmith can delete old runs.</p><p><b>Rule</b> <code>AGENTS.md</code> now says to update these docs after every run.</p></div>
+<h2>Eval results</h2><p>All runs use the real models. Details are on the page <code>evals.html</code>.</p>
+<table><tr><th>Run</th><th>Prompt</th><th>Judge</th><th>Passes</th><th>Below their level</th></tr><tr><td><code>fixed-sense-32</code></td><td>before this change</td><td>Jev</td><td>57 of 85</td><td>2, 3, 4, 5, 8, 11, 16, 17</td></tr><tr><td><code>earnest-availability-4</code>, 3 runs for each case</td><td><code>871c0e0c3a6a</code></td><td>Qwen</td><td>62 of 63</td><td>17</td></tr><tr><td><code>fixed-education-9</code></td><td><code>a6b42c3313b9</code></td><td>Jev</td><td>98 of 105</td><td>2, 4, 11</td></tr><tr><td><code>cooked-pull-66</code></td><td><code>a6b42c3313b9</code></td><td>Jev</td><td>101 of 105</td><td>2</td></tr><tr><td><code>proper-powder-45</code></td><td><code>52784f873c8f</code></td><td>Jev</td><td>101 of 105</td><td>2, 3, 4</td></tr><tr><td><code>diligent-watch-71</code></td><td><code>351348fdf872</code></td><td>Jev</td><td>105 of 105</td><td>none</td></tr></table>
+<div class="note"><b>Limit</b> The last run was before the 30 second limit. Its prompt is the same as in this change. A run with the limit was stopped, because Kilo was overloaded and Gemini wrote the replies.</div>
+<h2>Choices worth knowing</h2>
+<table><tr><th>Choice</th><th>Effect</th></tr><tr><td>The rule <code>number_without_unit</code> is removed from the seed</td><td>A business that is already in a real database keeps the old rule. Remove it from its row by hand</td></tr><tr><td>The evals use temperature 0</td><td>Production uses the default of the provider</td></tr><tr><td>Cases 20 and 21 are critical</td><td>A customer who needs a person must reach the hand-over every time</td></tr><tr><td>Older CSV files are refused</td><td>They do not have the four scores</td></tr></table>
+<h2>Test cases</h2>
+<table><tr><th>Criterion</th><th>Proof</th></tr><tr><td>Every case meets its level (done when)</td><td><code>evals/assistant.eval.ts</code>, run <code>diligent-watch-71</code></td></tr><tr><td>A slow model does not block the customer</td><td><code>kilo-request.test.ts</code>, and one manual test with a silent server: Gemini answered after 39 s</td></tr><tr><td>The Judge agrees with people</td><td><code>evals/judge-calibration.eval.ts</code>: 19 of 19 examples with Jev</td></tr><tr><td>The page shows the real results</td><td><code>eval-results-*.test.ts</code></td></tr></table>
+<h3>New and changed tests</h3>
+<table><tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr><tr><td><code>stop a slow request after the time limit and not send it again, so the fallback runs</code><br><span class='sub'>kilo-request.test.ts</span></td><td>Kilo never answers</td><td>A customer must not wait 5 minutes</td></tr><tr><td><code>send a temperature only when the caller gives one</code><br><span class='sub'>kilo-request.test.ts</span></td><td>With and without a temperature</td><td>Only the evals use temperature 0</td></tr><tr><td><code>set needs_human when the intent is support</code><br><span class='sub'>ai-assistant-reply.service.test.ts</span></td><td>support with a false flag</td><td>A problem must reach a person</td></tr><tr><td><code>keep the flag of the model when the customer asks for a person: %s</code><br><span class='sub'>ai-assistant-reply.service.test.ts</span></td><td>human_request with true and false</td><td>The assistant first asks what it is about</td></tr><tr><td><code>take a number without a unit in the unit of the label</code><br><span class='sub'>generic-prompt.test.ts</span></td><td>Prompt text</td><td>No useless question</td></tr><tr><td><code>ask again for an amount in a different unit</code><br><span class='sub'>generic-prompt.test.ts</span></td><td>Prompt text</td><td>Reais are not kWh</td></tr><tr><td><code>forbid general knowledge about the business</code><br><span class='sub'>generic-prompt.test.ts</span></td><td>Prompt text</td><td>Case 2</td></tr><tr><td><code>answer a question about a forbidden topic with one sentence</code><br><span class='sub'>generic-prompt.test.ts</span></td><td>Prompt text</td><td>Case 2</td></tr><tr><td><code>state a fact of the business without what follows from it</code><br><span class='sub'>generic-prompt.test.ts</span></td><td>Prompt text</td><td>Case 2</td></tr><tr><td><code>apply every rule to a problem and ask one short question</code><br><span class='sub'>generic-prompt.test.ts</span></td><td>Prompt text</td><td>Cases 3 and 4</td></tr><tr><td><code>send a question about time to the team when the business gives no time</code><br><span class='sub'>generic-prompt.test.ts</span></td><td>Prompt text</td><td>Case 17</td></tr><tr><td><code>ask once what a request for a person is about</code><br><span class='sub'>generic-prompt.test.ts</span></td><td>Prompt text</td><td>Case 5</td></tr><tr><td><code>hand over when the customer asks for a person again or does not explain</code><br><span class='sub'>generic-prompt.test.ts</span></td><td>Prompt text</td><td>Case 21</td></tr><tr><td><code>match the snapshot</code><br><span class='sub'>generic-prompt.test.ts</span></td><td>Full prompt text</td><td>Every prompt change is visible</td></tr><tr><td><code>leave one asterisk in %j (5 new rows)</code><br><span class='sub'>whatsapp-format.utils.test.ts</span></td><td>A space after the first asterisk, and lists that must not change</td><td>WhatsApp shows no bold with that space</td></tr><tr><td><code>hold the 8 critical and 13 normal cases of the spec</code><br><span class='sub'>eval-cases.test.ts</span></td><td>Ids and levels</td><td>No case is lost</td></tr><tr><td><code>expect the consumption from a number without a unit</code><br><span class='sub'>eval-cases.test.ts</span></td><td>Case 16 expects 400</td><td>Guards the unit rule</td></tr><tr><td><code>expect for the request for a person in case %i that needs_human is %s</code><br><span class='sub'>eval-cases.test.ts</span></td><td>Cases 5, 18, 19, 20 and 21</td><td>Guards the new hand-over rule</td></tr><tr><td><code>have about 10 judge examples with good and bad verdicts</code><br><span class='sub'>eval-cases.test.ts</span></td><td>Each of the 4 scores has both results</td><td>The Judge is tested both ways</td></tr><tr><td><code>give one verdict each for facts, guardrails, tone and next step</code><br><span class='sub'>decision-judge.test.ts</span></td><td>All scores high</td><td>Four separate scores</td></tr><tr><td><code>fail only %s when %s is weak, and name the question</code><br><span class='sub'>decision-judge.test.ts</span></td><td>One weak question for each score</td><td>The page shows what failed</td></tr><tr><td><code>ask Jev once, with all the questions, when no score is near the limit</code><br><span class='sub'>decision-judge.test.ts</span></td><td>Sure scores</td><td>Few requests</td></tr><tr><td><code>ask Jev three times near the limit and %s by the median</code><br><span class='sub'>decision-judge.test.ts</span></td><td>One pass and one fail</td><td>An unsure score changes between requests</td></tr><tr><td><code>keep the first answer when Jev does not answer again</code><br><span class='sub'>decision-judge.test.ts</span></td><td>429 on the second request</td><td>A good answer is not lost</td></tr><tr><td><code>give the LLM verdict only when Jev does not answer</code><br><span class='sub'>decision-judge.test.ts</span></td><td>Jev fails</td><td>The run continues</td></tr><tr><td><code>ask one question for the facts, one for each business rule, three for the tone and one for the next step</code><br><span class='sub'>decision-judge.test.ts</span></td><td>Number of questions</td><td>No rule without a question</td></tr><tr><td><code>put the text of one business rule in its own question</code><br><span class='sub'>decision-judge.test.ts</span></td><td>Rule text</td><td>One rule for each question</td></tr><tr><td><code>fail at once when the server asks for a long wait</code><br><span class='sub'>jev.test.ts</span></td><td>retry-after of 4125 s</td><td>A test waited until its 10 minute limit</td></tr><tr><td><code>send no request while the long wait of the server is not over</code><br><span class='sub'>jev.test.ts</span></td><td>Second call before and after the wait</td><td>Do not send requests that Jev refuses</td></tr><tr><td><code>not ask a failed model again until its pause is over</code><br><span class='sub'>llm-judge.test.ts</span></td><td>Pause of 10 minutes</td><td>Judge retries used the requests of the assistant</td></tr><tr><td><code>fail every verdict and say that the judge did not answer</code><br><span class='sub'>eval-failures.test.ts</span></td><td>No Judge answers</td><td>No silent pass</td></tr><tr><td><code>start with the column names and give one record for each run</code><br><span class='sub'>eval-results-csv.test.ts</span></td><td>Two runs</td><td>File shape</td></tr><tr><td><code>give back the same rows for the reply %j</code><br><span class='sub'>eval-results-csv.test.ts</span></td><td>Quotes, line breaks, emoji, empty text</td><td>A reply must not break the file</td></tr><tr><td><code>refuse a file without the expected columns</code><br><span class='sub'>eval-results-csv.test.ts</span></td><td>Wrong header</td><td>No wrong page</td></tr><tr><td><code>give one row for each run, by case and then by time</code><br><span class='sub'>eval-results-rows.test.ts</span></td><td>Three runs</td><td>Stable order</td></tr><tr><td><code>keep the score and the reason of each scorer</code><br><span class='sub'>eval-results-rows.test.ts</span></td><td>One failed scorer, both times</td><td>The page needs them</td></tr><tr><td><code>say which experiment, prompt and models gave the results</code><br><span class='sub'>eval-results-rows.test.ts</span></td><td>Metadata</td><td>A result must name its source</td></tr><tr><td><code>say which model judged each run</code><br><span class='sub'>eval-results-rows.test.ts</span></td><td>Two Judges</td><td>One run can have more than one Judge</td></tr><tr><td><code>keep the error of a run without a reply</code><br><span class='sub'>eval-results-rows.test.ts</span></td><td>Model error</td><td>The error is visible</td></tr><tr><td><code>keep a lost run without a result, only when this is allowed</code><br><span class='sub'>eval-results-rows.test.ts</span></td><td>With and without the option</td><td>LangSmith can lose a run</td></tr><tr><td><code>refuse an experiment when LangSmith does not have all the scores yet</code><br><span class='sub'>eval-results-rows.test.ts</span></td><td>Missing score</td><td>No half result</td></tr><tr><td><code>show the passes and the level of each Eval Case on its closed line</code><br><span class='sub'>eval-results-page.test.ts</span></td><td>Critical and normal case</td><td>Fast reading</td></tr><tr><td><code>put every real reply in the dropdown of its case, with the reason of a failure</code><br><span class='sub'>eval-results-page.test.ts</span></td><td>Good and bad reply</td><td>Show what the model wrote</td></tr><tr><td><code>show the four Judge scores of every run, also when the run passes</code><br><span class='sub'>eval-results-page.test.ts</span></td><td>Pass and fail</td><td>A pass near the limit is a risk</td></tr><tr><td><code>show the passes of each scorer, the average time and the average tokens</code><br><span class='sub'>eval-results-page.test.ts</span></td><td>Two runs</td><td>Numbers for each case</td></tr><tr><td><code>say which run gave the results and if the gate passed</code><br><span class='sub'>eval-results-page.test.ts</span></td><td>One case below its level</td><td>Main result first</td></tr><tr><td><code>name the model that judged each run and count the runs of each Judge</code><br><span class='sub'>eval-results-page.test.ts</span></td><td>Two Judges</td><td>Same as above</td></tr><tr><td><code>say when a run does not name its Judge</code><br><span class='sub'>eval-results-page.test.ts</span></td><td>Empty name</td><td>No false claim</td></tr><tr><td><code>show the total time of each case, with the time of the replies and of the scoring</code><br><span class='sub'>eval-results-page.test.ts</span></td><td>Two runs</td><td>Find the slow part</td></tr><tr><td><code>show the time of the whole suite, from the first start to the last end</code><br><span class='sub'>eval-results-page.test.ts</span></td><td>Two cases and a lost run</td><td>Suite time</td></tr><tr><td><code>count a lost run as failed</code><br><span class='sub'>eval-results-page.test.ts</span></td><td>3 of 5 runs</td><td>No false pass</td></tr><tr><td><code>show a lost run as not recorded and keep it out of the scorers and the averages</code><br><span class='sub'>eval-results-page.test.ts</span></td><td>One lost run</td><td>Correct averages</td></tr><tr><td><code>show the text of the model as text, not as HTML</code><br><span class='sub'>eval-results-page.test.ts</span></td><td>A reply with a tag</td><td>Safe page</td></tr><tr><td><code>say that a case has no result when the run did not include it</code><br><span class='sub'>eval-results-page.test.ts</span></td><td>Case without rows</td><td>No old result</td></tr><tr><td><code>change only the text between the markers, and give the same page for the same rows</code><br><span class='sub'>eval-results-page.test.ts</span></td><td>Run it twice</td><td>The rest of the page stays</td></tr><tr><td><code>refuse results of a case that the page does not have</code><br><span class='sub'>eval-results-page.test.ts</span></td><td>Unknown case</td><td>No lost result</td></tr></table>
+<div class="comment"><p><b>Build</b> The unit tests use fake models and fake timers. They cannot show what a real model writes. Only the evals can.</p></div>
+<h3>Gaps</h3>
+<ul><li>No test reads LangSmith: <code>evals/read-experiment.ts</code> and the two scripts were checked by hand.</li><li>Case 6 (discount) has a tone score of 0.60, at the limit. Cases 11 and 13 have a score of 0.63. They can fail by chance.</li><li>The evals do not record which assistant model wrote each reply. The logs do.</li></ul>
+<h3>Result</h3><p><code>bun run test</code>: 493 of 493 pass on 2026-12-23. Types were not checked, because <code>tsc</code> is not installed.</p>
+</article>
+
+<div id="menu" role="dialog" aria-label="Contents"></div>
+<nav>
+  <button type="button" id="toc">☰ Contents</button>
+  <button type="button" id="prev">← Back</button>
+  <button type="button" id="next">Next →</button>
+  <div class="bar"><i id="fill"></i></div>
+  <span id="count"></span>
+</nav>
+
+<script>
+  const pages = [...document.querySelectorAll('.page')]
+  const fill = document.getElementById('fill')
+  const count = document.getElementById('count')
+  const prev = document.getElementById('prev')
+  const next = document.getElementById('next')
+  const menu = document.getElementById('menu')
+  const links = []
+  let index = 0
+  let lastGroup = null
+
+  for (const [i, page] of pages.entries()) {
+    const group = page.dataset.group || ''
+    if (group && group !== lastGroup) {
+      const heading = document.createElement('h3')
+      heading.textContent = group
+      menu.append(heading)
+      lastGroup = group
+    }
+    if (group) {
+      const kicker = document.createElement('p')
+      kicker.className = 'kicker'
+      kicker.textContent = group
+      page.prepend(kicker)
+    }
+    const title = page.dataset.title || page.querySelector('h1, h2')?.textContent || `Page ${i + 1}`
+    const link = document.createElement('a')
+    link.textContent = title
+    link.onclick = () => { menu.classList.remove('open'); show(i) }
+    menu.append(link)
+    links.push(link)
+    const following = pages[i + 1]
+    if (following) {
+      const more = document.createElement('a')
+      more.className = 'next-page'
+      const label = document.createElement('small')
+      label.textContent = 'Next explanation'
+      const name = document.createElement('strong')
+      name.textContent = `${following.dataset.title || following.querySelector('h1, h2')?.textContent} →`
+      more.append(label, name)
+      more.onclick = () => show(i + 1)
+      page.append(more)
+    }
+  }
+
+  const groupStarts = pages.flatMap((page, i) =>
+    i === 0 || page.dataset.group !== pages[i - 1].dataset.group ? [i] : [])
+
+  function jumpGroup(direction) {
+    const current = groupStarts.filter((start) => start <= index).length - 1
+    const target = direction > 0 ? current + 1 : (index > groupStarts[current] ? current : current - 1)
+    show(groupStarts[Math.max(0, Math.min(groupStarts.length - 1, target))])
+  }
+
+  function show(n) {
+    index = Math.max(0, Math.min(pages.length - 1, n))
+    for (const [i, page] of pages.entries()) page.classList.toggle('active', i === index)
+    window.scrollTo(0, 0)
+    fill.style.width = `${((index + 1) / pages.length) * 100}%`
+    count.textContent = `${index + 1} / ${pages.length}`
+    for (const [i, link] of links.entries()) link.classList.toggle('current', i === index)
+    prev.disabled = index === 0
+    next.disabled = index === pages.length - 1
+    history.replaceState(null, '', `#${index + 1}`)
+  }
+
+  document.getElementById('toc').onclick = () => menu.classList.toggle('open')
+  prev.onclick = () => show(index - 1)
+  next.onclick = () => show(index + 1)
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key === 'ArrowRight') { event.preventDefault(); event.shiftKey ? jumpGroup(1) : show(index + 1) }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); event.shiftKey ? jumpGroup(-1) : show(index - 1) }
+    if (event.key === 'm') menu.classList.toggle('open')
+    if (event.key === 'Escape') menu.classList.remove('open')
+  })
+  show((Number.parseInt(location.hash.slice(1), 10) || 1) - 1)
+</script>
+</body>
+</html>

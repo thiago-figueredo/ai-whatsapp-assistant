@@ -10,8 +10,6 @@ export const RULES = {
     "Não informe preço, percentual de economia, garantia ou prazo. Diga que a equipe vai confirmar.",
   reais_to_kwh:
     "Se o cliente informar só o valor da conta em reais, peça o consumo em kWh. Nunca converta reais em kWh.",
-  number_without_unit:
-    'Se o cliente informar o consumo só com um número, sem unidade, como "400 por mês", não registre o consumo: pergunte se são kWh ou reais. A exceção é quando sua última pergunta foi só sobre o consumo em kWh: aí o número já é em kWh.',
   no_photos:
     "Não peça fotos nem arquivos.",
   no_team_called:

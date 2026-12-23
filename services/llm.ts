@@ -13,6 +13,8 @@ import { logger } from "../lib/logger";
 import { errorFields } from "../utils/error.utils";
 
 const MAX_RETRIES = 2;
+// The free endpoint sometimes answers only after 5 minutes. A customer must not wait for that, so Gemini answers.
+export const KILO_TIMEOUT_MS = 30_000;
 
 export const kilo = createOpenAICompatible({
   name: "kilo",
@@ -79,7 +81,7 @@ export const createGeminiGenerate = (modelId: string, onUsage?: OnUsage) =>
   createLLM(google(modelId), {}, onUsage);
 
 // With a response format, the free endpoint ends the reply at its first line break, so the answer is a tool call.
-type ToolCallSettings = Pick<Parameters<typeof generateText>[0], "providerOptions" | "temperature"> & {
+type ToolCallSettings = Pick<Parameters<typeof generateText>[0], "providerOptions" | "temperature" | "timeout"> & {
   toolChoice: "auto" | { type: "tool"; toolName: "answer" };
 };
 
@@ -106,10 +108,14 @@ export function createToolCallGenerate(
   }, model);
 }
 
-export const createKiloGenerate = (modelId: string, onUsage?: OnUsage) =>
+type SamplingSettings = Pick<Parameters<typeof generateText>[0], "temperature">;
+
+export const createKiloGenerate = (modelId: string, onUsage?: OnUsage, sampling: SamplingSettings = {}) =>
   createToolCallGenerate(
     kilo(modelId),
     {
+      ...sampling,
+      timeout: KILO_TIMEOUT_MS,
       toolChoice: { type: "tool", toolName: "answer" },
       providerOptions: { kilo: { reasoning: { enabled: false } } },
     },
@@ -137,9 +143,9 @@ export function withFallback<Schema>(primary: Generate<Schema>, fallback: Genera
   return Object.assign(generate, { modelName: modelNameOf(primary) });
 }
 
-export const createAssistantGenerate = (models: ModelIds, onUsage?: OnUsage) =>
+export const createAssistantGenerate = (models: ModelIds, onUsage?: OnUsage, sampling?: SamplingSettings) =>
   withFallback(
-    createKiloGenerate(models.kilo, onUsage),
+    createKiloGenerate(models.kilo, onUsage, sampling),
     withFallback(
       createGeminiGenerate(models.gemini, onUsage),
       createGeminiGenerate(models.geminiFallback, onUsage),
