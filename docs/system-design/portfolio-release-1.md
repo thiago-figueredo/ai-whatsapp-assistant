@@ -1,6 +1,6 @@
 # Portfolio demo: Release 1 plan
 
-Status: draft for review, 2026-12-23. The terms are defined in `CONTEXT.md`.
+Status: approved, 2026-12-23. Step 1 is in review. The terms are defined in `CONTEXT.md`.
 
 ## Goal
 A recruiter opens one link and sees the assistant work in less than one minute, without WhatsApp. An engineering manager can then see how it works and how it is tested.
