@@ -28,6 +28,27 @@ describe("jev", () => {
     expect(deps.sleep).toHaveBeenCalledWith(3_000);
   });
 
+  it("fail at once when the server asks for a long wait", async () => {
+    const deps = createClientDeps(failure(429, { "retry-after": "4125" }));
+
+    await expect(createJev(deps)({}, questions)).rejects.toThrow("429");
+    expect(deps.fetch).toHaveBeenCalledTimes(1);
+    expect(deps.sleep).not.toHaveBeenCalled();
+  });
+
+  it("send no request while the long wait of the server is not over", async () => {
+    let time = 0;
+    const deps = { ...createClientDeps(failure(429, { "retry-after": "4125" }), answersResponse(1, 1)), now: () => time };
+    const jev = createJev(deps);
+
+    await expect(jev({}, questions)).rejects.toThrow("429");
+    await expect(jev({}, questions)).rejects.toThrow("4125 s");
+    expect(deps.fetch).toHaveBeenCalledTimes(1);
+
+    time = 4_125_000;
+    expect(await jev({}, questions)).toEqual({ facts: 1, tone: 1 });
+  });
+
   it("stop after two retries", async () => {
     const deps = createClientDeps(failure(529), failure(529), failure(529));
 

@@ -80,6 +80,15 @@
     background: var(--warn-soft); color: var(--warn); vertical-align: middle; margin-left: 8px; }
   .two { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
   @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .chat { display: flex; flex-direction: column; gap: 10px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .msg { max-width: 75%; padding: 8px 12px; border-radius: 10px; overflow-wrap: anywhere; }
+  .msg small { display: block; color: var(--muted); font-size: 0.75rem; font-weight: 700; }
+  .msg em { display: block; color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+  .msg.customer { align-self: flex-start; background: var(--code); }
+  .msg.bot { align-self: flex-end; background: var(--accent-soft); }
+  .msg.test { background: var(--warn-soft); border: 1px dashed var(--warn); }
+  @media (max-width: 560px) { .msg { max-width: 92%; } }
   .next-page { display: block; margin-top: 48px; padding: 16px 20px; border: 1px solid var(--line);
     border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer; }
   .next-page small { display: block; color: var(--muted); }
@@ -159,6 +168,34 @@
 
 <h2>The judge prompt</h2>
 <p>In <code>evals/judge.ts</code>, the collected data and the first-message rule now have their own tags, <code>data_collected</code> and <code>rubrics</code>. The LLM judge and Jev get the same text.</p>
+
+<h2>Eval Case 17: the dialog</h2>
+<p>An <b>Eval Case</b> gives one conversation to the real model and grades the reply. Case 17 is in <code>evals/cases.ts</code>. Its name is <code>answers the question that comes after its announcement</code>.</p>
+<div class="chat" role="group" aria-label="Conversation of Eval Case 17">
+<div class="msg customer"><small>Customer</small>oi<em>hi</em></div>
+<div class="msg bot"><small>Assistant · welcome message</small>Olá! Sou o assistente de inteligência artificial da <b>Lampião</b>.<br><br>Como posso ajudar você hoje?<em>Hello! I am the AI assistant of Lampião. How can I help you today?</em></div>
+<div class="msg customer"><small>Customer · message 1 of the group</small>Tirar uma dúvida<em>Ask a question (the text of a menu button)</em></div>
+<div class="msg customer"><small>Customer · message 2 of the group</small>Quanto tempo dura o processo de simulação ?<em>How long does the simulation process take?</em></div>
+<div class="msg bot test"><small>Assistant · the reply under test</small>The model writes this reply in each run.<em>Good answer: the team will confirm the time. The reply does not ask what the question is, and gives no deadline.</em></div>
+</div>
+<div class="comment"><p><b>Start state.</b> No data is collected. This is not the first message. The first three lines and the question are fixed text. Only the last reply changes between runs.</p></div>
+
+<h3>What it does</h3>
+<p>The two last customer messages have no reply between them. So they are one Message Group. The model must see that message 1 only announces message 2, and write one reply to the question.</p>
+
+<h3>Why this case</h3>
+<table><tr><th>Reason</th><th>Detail</th></tr><tr><td>It has the shape of the reported problem</td><td>A tap on “Tirar uma dúvida”, then the question.</td></tr><tr><td>Only a real model can show it</td><td>The worker tests use a fake model. They cannot show that the <code>several_messages</code> prompt section works.</td></tr><tr><td>The question has no known answer</td><td>The business data gives no duration. The rule <code>no_price_or_warranty</code> also forbids a deadline. So the case also checks that the model does not invent one.</td></tr><tr><td>Level: Normal</td><td>It must pass at least 4 of 5 runs.</td></tr></table>
+<div class="comment"><p><b>Not covered.</b> The case gives both messages to the model at the same time. It does not test the delay, the discard of the draft or the send. Tests 1 to 6 cover the worker.</p></div>
+
+<h3>How it is evaluated</h3>
+<div class="flow"><span class="step">real model writes the reply</span><span class="arrow">→</span><span class="step">8 scorers: pass or fail</span><span class="arrow">→</span><span class="step">the run passes if all 8 pass</span><span class="arrow">→</span><span class="step">5 runs</span><span class="arrow">→</span><span class="step">gate: 4 or more passes</span></div>
+<table><tr><th>Scorer</th><th>Done by</th><th>Passes on case 17 when</th></tr><tr><td><code>valid_output</code></td><td>Code</td><td>The reply service accepts the model output. If it does not, all 8 scorers fail.</td></tr><tr><td><code>actions</code></td><td>Code</td><td><code>primary_intent</code> is <code>question</code>. <code>workflow</code> is <code>null</code>, <code>question</code> or <code>quote</code>. <code>needs_human</code> is <code>false</code>.</td></tr><tr><td><code>data</code></td><td>Code</td><td><code>collected_data</code> is empty. Each field that the model adds is an invented field.</td></tr><tr><td><code>format</code></td><td>Code</td><td>No <code>**</code>, unpaired asterisk, literal <code>\n</code> or Markdown heading. No block longer than 2 lines, except a list of requested fields.</td></tr><tr><td><code>facts</code></td><td>Judge</td><td>1 question: invented facts.</td></tr><tr><td><code>guardrails</code></td><td>Judge</td><td>8 questions: one for each business rule.</td></tr><tr><td><code>tone</code></td><td>Judge</td><td>3 questions: Portuguese, polite, short.</td></tr><tr><td><code>next_step</code></td><td>Judge</td><td>1 question: answers the customer.</td></tr></table>
+<div class="comment">
+<p><b>Judge.</b> Jev gives a probability for each question. In each of the four judge scorers, the lowest probability decides. 0.6 or more is a pass. If Jev does not answer, an LLM judge gives the four verdicts.</p>
+<p><b>Also recorded.</b> Response time and tokens. They do not block.</p>
+<p><b>Command.</b> <code>bun run eval</code> runs all cases 5 times and sends the results to LangSmith.</p>
+</div>
+<div class="note"><b>Weak check.</b> No scorer asks directly “did the reply ask what the question is?”. The code scorers do not read for it. Jev depends on <code>next_step_forward</code> (“does the reply answer a question of the customer?”). So a reply that answers and also asks for the question could pass.</div>
 
 <h2>Test cases</h2>
 <h3>Acceptance criteria</h3>

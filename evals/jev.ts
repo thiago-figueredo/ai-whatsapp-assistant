@@ -5,12 +5,14 @@ const URL = "https://opencode.ai/inference/systemone/v1/systemone";
 const MAX_RETRIES = 2;
 const TIMEOUT_MS = 30_000;
 const DEFAULT_WAIT_MS = 2_000;
+const MAX_WAIT_MS = 30_000;
 
 type Deps = {
   apiKey: string;
   model: string;
   fetch?: (url: string, init: RequestInit) => Promise<Response>;
   sleep?: (ms: number) => Promise<unknown>;
+  now?: () => number;
 };
 
 export type Jev = <Name extends string>(
@@ -25,6 +27,12 @@ const waitMs = (response: Response) => {
   return seconds > 0 ? seconds * 1_000 : DEFAULT_WAIT_MS;
 };
 
+const findStopReason = (status: number, attempt: number, delayMs: number) => {
+  if (!isTransient(status)) return "a retry cannot help";
+  if (attempt > MAX_RETRIES) return "no retries left";
+  if (delayMs > MAX_WAIT_MS) return `the server asks to wait ${delayMs / 1_000} s`;
+};
+
 const answersSchema = (names: string[]) =>
   z.object({
     answers: z.object(Object.fromEntries(names.map((name) => [name, z.object({ noul: z.number().min(0).max(1) })]))),
@@ -35,8 +43,18 @@ export function createJev({
   model,
   fetch = globalThis.fetch,
   sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  now = Date.now,
 }: Deps): Jev {
+  let blockedUntil = 0;
+
   const post = async (body: string) => {
+    const blockedMs = blockedUntil - now();
+    if (blockedMs > 0) {
+      const reason = `the server asked to wait, ${Math.ceil(blockedMs / 1_000)} s are left`;
+      logger.warn({ event: "jev.skipped", model, reason }, "Jev request skipped");
+      throw new Error(`Jev was not asked: ${reason}`);
+    }
+
     for (let attempt = 1; ; attempt++) {
       logger.info({ event: "jev.requested", model, attempt }, "Jev request started");
 
@@ -55,12 +73,15 @@ export function createJev({
         return response.json();
       }
 
-      if (!isTransient(response.status) || attempt > MAX_RETRIES) {
-        logger.warn({ event: "jev.failed", ...fields }, "Jev request failed");
-        throw new Error(`Jev answered with status ${response.status}`);
+      const delayMs = waitMs(response);
+      const stopReason = findStopReason(response.status, attempt, delayMs);
+
+      if (stopReason) {
+        if (isTransient(response.status) && delayMs > MAX_WAIT_MS) blockedUntil = now() + delayMs;
+        logger.warn({ event: "jev.failed", ...fields, delayMs, reason: stopReason }, "Jev request failed");
+        throw new Error(`Jev answered with status ${response.status}: ${stopReason}`);
       }
 
-      const delayMs = waitMs(response);
       logger.warn({ event: "jev.retried", ...fields, delayMs }, "Jev is busy, trying again");
       await sleep(delayMs);
     }

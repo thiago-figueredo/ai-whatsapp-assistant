@@ -7,6 +7,11 @@ describe("fixBold", () => {
     ["***Nome***", "*Nome*"],
     ["*Nome:* e **Cidade:**", "*Nome:* e *Cidade:*"],
     ["* **Nome:**", "* *Nome:*"],
+    ["* Nome:* João", "*Nome:* João"],
+    ["Dados:\n* Nome:* João\n* Cidade:* Imperatriz", "Dados:\n*Nome:* João\n*Cidade:* Imperatriz"],
+    ["* *Nome:*", "* *Nome:*"],
+    ["* item with *bold* word", "* item with *bold* word"],
+    ["* plain item", "* plain item"],
   ])("leave one asterisk in %j", (text, fixed) => {
     expect(fixBold(text)).toBe(fixed);
   });

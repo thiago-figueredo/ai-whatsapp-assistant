@@ -1,4 +1,8 @@
-export const fixBold = (text: string) => text.replace(/\*{2,}/g, "*");
+// WhatsApp shows no bold when a space follows the first asterisk, as in "* Name:* Ana".
+export const fixBold = (text: string) =>
+  text
+    .replace(/\*{2,}/g, "*")
+    .replace(/^([ \t]*)\* ([^*\n]*[^*\s])\*([^*\n]*)$/gm, "$1*$2*$3");
 
 export const fixLineBreaks = (text: string) => text.replace(/(\\+r)?\\+n|\r\n/g, "\n");
 

@@ -10,5 +10,5 @@ export const findFailures = (scores: Record<string, Score>) =>
 
 export function judgeFailure(error: Error): Verdict {
   const score = { pass: false, reason: `the judge did not answer: ${error.message}` };
-  return { facts: score, tone: score };
+  return { facts: score, guardrails: score, tone: score, next_step: score, judge: "" };
 }
