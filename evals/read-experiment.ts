@@ -1,14 +1,14 @@
-import type { Client, TracerSessionResult } from "langsmith";
+import type { Client, TracerSession } from "langsmith";
 import type { Experiment, ExperimentFeedback, ExperimentRun } from "./results-rows";
 
 const DATASET_NAME = "whatsapp-ai-assistant";
 // LangSmith can repeat and lose scores between pages, so the scores of a batch must fit in one page of 100.
 const FEEDBACK_BATCH_SIZE = 5;
 
-const startTime = (project: TracerSessionResult) => new Date(project.start_time).getTime();
+const startTime = (project: TracerSession) => new Date(project.start_time).getTime();
 
 async function findProject(client: Client, name?: string) {
-  let newest: TracerSessionResult | undefined;
+  let newest: TracerSession | undefined;
   for await (const project of client.listProjects({ referenceDatasetName: DATASET_NAME, name })) {
     if (!newest || startTime(project) > startTime(newest)) newest = project;
   }
