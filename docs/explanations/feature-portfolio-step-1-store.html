@@ -168,7 +168,7 @@
 <tr><td>A covered problem collects data first</td><td><code>ai-assistant-reply.service.test.ts</code>, case 101</td></tr>
 <tr><td>An uncovered problem hands over at once</td><td><code>ai-assistant-reply.service.test.ts</code>, solar case 4</td></tr>
 <tr><td>A danger hands over at once</td><td>Case 104 and solar case 3</td></tr>
-<tr><td>Each case meets its level (done when)</td><td>Not proven yet. See the results.</td></tr>
+<tr><td>Each case meets its level (done when)</td><td>Solar: one run each. Store: not proven yet. See the results.</td></tr>
 </table>
 <h3>New and changed tests</h3>
 <table><tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr>
@@ -202,11 +202,12 @@
 <table><tr><th>Check</th><th>Result</th></tr>
 <tr><td><code>bun run test</code></td><td>518 of 518 pass</td></tr>
 <tr><td>Type check</td><td>No errors</td></tr>
-<tr><td>Eval gate, solar and store</td><td>Not complete. The free Kilo model did not answer in 30 seconds, and Gemini was overloaded.</td></tr>
+<tr><td>21 solar cases, one run each, judged by Jev</td><td>21 of 21 pass. Kilo was overloaded, so Gemini wrote 20 of the 21 replies.</td></tr>
+<tr><td>Full gate, 5 runs for each case, solar and store</td><td>Not run</td></tr>
 <tr><td>Trial of the store cases with <code>openai/gpt-oss-120b</code> on Groq, one run each, judged by Jev</td><td>10 of 14 pass. Cases 105, 109, 113 and 114 fail.</td></tr>
 <tr><td>Trial of solar cases 3 and 4 with the same model</td><td>2 of 2 pass</td></tr>
 </table>
-<div class="note"><b>Not checked</b> 19 solar cases have not run with the new prompt. Do not merge before the gate passes.</div>
+<div class="note"><b>Not checked</b> Nemotron, the first model in production, wrote only 1 of the 21 solar replies. Do not merge before the full gate passes.</div>
 
 <h2>Open points</h2>
 <ul>
