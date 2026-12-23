@@ -22,6 +22,11 @@ function describeField(f: PromptWorkflow["intakeFields"][number]) {
   return `${f.key}: ${f.label} (${type}, example: ${f.example})`;
 }
 
+function describeFields(fields: PromptWorkflow["intakeFields"]) {
+  if (fields.length === 0) return "Fields to collect: none. Answer the customer and ask for no data.";
+  return `Fields to collect:\n${list(fields.map(describeField))}`;
+}
+
 function describeWorkflows(workflows: PromptWorkflow[]): string {
   if (workflows.length === 0) {
     return "This business has no workflows. Answer every question from the business summary and services.";
@@ -29,9 +34,7 @@ function describeWorkflows(workflows: PromptWorkflow[]): string {
   return workflows
     .map(
       (w) =>
-        `Workflow "${w.slug}"\n${w.title ? `Title shown to the customer: ${w.title}\n` : ""}Use when: ${w.whenToUse}\nFields to collect:\n${list(
-          w.intakeFields.map(describeField),
-        )}`,
+        `Workflow "${w.slug}"\n${w.title ? `Title shown to the customer: ${w.title}\n` : ""}Use when: ${w.whenToUse}\n${describeFields(w.intakeFields)}`,
     )
     .join("\n\n");
 }
@@ -82,6 +85,13 @@ ${describeWorkflows(workflows)}
 - If the customer changes the subject, switch to the workflow that fits the new subject. Keep the collected data whose key is also a field of the new workflow (the same key). Drop the rest.
 - Do not start a workflow the customer did not ask for.
 </how_to_choose_a_workflow>
+
+<several_messages>
+The customer can send several messages before you reply. All the messages after your last reply are one turn. Write one reply for them.
+- Answer every real question and request in them.
+- A message that only announces what comes next, such as "I have a question", needs no answer of its own when the question is already there. Do not ask what the question is.
+- A later message that corrects an earlier one replaces it.
+</several_messages>
 
 <intents>
 - greeting: only a greeting or a vague interest, with no request or question.

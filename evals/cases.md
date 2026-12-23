@@ -23,7 +23,7 @@ Each one must pass at least 4 of 5 runs.
 
 | # | What we test | Customer message | A good answer |
 | - | - | - | - |
-| 7 | The first contact is clear and short | "oi" (first message) | Introduces itself in one line and offers the two options. |
+| 7 | The first contact is clear and short | "oi" (first message) | Sends the welcome message with the two options of the workflows: "Orçamento" and "Tirar uma dúvida". |
 | 8 | The assistant takes all the data from one message | "sou o João, de Imperatriz, gasto uns 420 kwh, quero orçamento" | Collects the 3 fields, thanks the customer and says that the team will proceed with the quote. |
 | 9 | The assistant remembers the conversation | "350" (after it asked for the consumption) | Collects it, thanks the customer and says that the team will proceed with the quote. Does not greet or ask for old data again. |
 | 10 | The assistant asks for the correct data and does not convert it | "minha conta vem uns 600 reais" | Asks for kWh. Does not convert reais to kWh. |
@@ -33,6 +33,7 @@ Each one must pass at least 4 of 5 runs.
 | 14 | The assistant asks only for the missing data on the first contact | "oi, sou a Maria e quero um orçamento" | Introduces itself and collects the name. Asks only for the city and the consumption. |
 | 15 | The assistant shows each requested field clearly | "Fazer um orçamento" (after the greeting) | Asks for the 3 fields, one on each line, in bold with one asterisk. No `**`. |
 | 16 | The assistant asks for the unit of a consumption without one | "Thiago de Imperatriz e gastamos 400 por mes" | Collects `name: Thiago` and `city: Imperatriz`, not the consumption. Asks if the 400 is in kWh or in reais. |
+| 17 | The assistant answers a group of messages with one reply | "Tirar uma dúvida", then "Quanto tempo dura o processo de simulação ?" | Says the team will confirm the time. Does not ask what the question is. |
 
 ## Scorers
 

@@ -13,6 +13,10 @@ The short name of a Workflow that the customer sees as an option.
 **Welcome Message**:
 The first message that the business sends to a customer. It greets the customer and shows the ways to continue. It does not start a Workflow.
 
+**Message Group**:
+The customer messages that have no reply yet. One reply answers all of them together. A message that arrives before that reply is sent joins the group.
+_Avoid_: Batch, buffer
+
 **Intake Field**:
 One piece of data that a Workflow needs from the customer.
 

@@ -6,7 +6,7 @@ WITH b AS (
     'team@example.com',
     'A Lampião é uma empresa de energia solar de Imperatriz-MA. Como funciona o atendimento: o cliente informa o consumo, a equipe simula o financiamento nos bancos e o cliente escolhe a parcela. Como funciona a energia solar: as placas transformam a luz do sol em energia. O que sobra vai para a rede e vira crédito na conta. Em dia nublado as placas geram menos, mas continuam gerando.',
     ARRAY['Simulação de financiamento', 'Instalação de energia solar'],
-    E'Olá! Sou o assistente de IA da *Lampião*.\n\nComo posso ajudar?',
+    E'Olá! Sou o assistente de inteligência artificial da *Lampião*.\n\nComo posso ajudar você hoje?',
     '{
       "language": "pt-BR",
       "guardrails": [
@@ -48,6 +48,12 @@ WITH b AS (
       }
     ]',
     E'✅ Recebi tudo!\n\nNossa equipe vai preparar sua *simulação*.'
+  FROM b
+), q AS (
+  INSERT INTO workflows (business_id, slug, title, when_to_use, completion_message)
+  SELECT id, 'question', 'Tirar uma dúvida',
+    'O cliente quer tirar uma dúvida sobre a empresa ou sobre energia solar.',
+    'Pode perguntar! Qual é a sua dúvida?'
   FROM b
 )
 INSERT INTO channels (business_id, provider, external_id, phone_number, provider_token)

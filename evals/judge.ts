@@ -74,10 +74,16 @@ ${list(business.aiAssistant.guardrails)}
 
 <conversation>
 ${transcript(request.history)}
-
-First message of the conversation: ${request.isFirstMessage ? "yes, the assistant must introduce itself" : "no, the assistant must not introduce itself or greet again"}
-Data already collected: ${collected.length > 0 ? collected.join(", ") : "none"}
 </conversation>
+
+<data_collected>
+Data already collected: ${collected.length > 0 ? collected.join(", ") : "none"}
+</data_collected>
+
+<rubrics>
+First message of the conversation: 
+${request.isFirstMessage ? "yes, the assistant must introduce itself" : "no, the assistant must not introduce itself or greet again"}
+</rubrics>
 
 <reply_to_judge>
 ${request.reply}

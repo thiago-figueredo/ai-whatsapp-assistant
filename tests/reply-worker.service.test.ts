@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
-import { conversations, messages } from "../db/schema";
+import { messages } from "../db/schema";
 import { SendOutcomeUnknownError } from "../src/whatsapp/provider";
 import { createTestDb } from "./db.utils";
 import {
@@ -13,7 +13,9 @@ import {
   messagesOf,
   NOW,
   receiveCustomerMessage,
+  receiveTeamMessage,
   SECOND_MS,
+  sendDuringModelCalls,
   unscheduleAllConversations,
 } from "./reply-worker.utils";
 import { createFakeDatafy } from "./webhook.utils";
@@ -143,21 +145,6 @@ describe("ReplyWorkerService.processDue", () => {
     expect(datafy.requests).toHaveLength(1);
   });
 
-  it("puts a message that arrives during the model call in the next group", async () => {
-    const { conversation } = await createDueConversation(testDb.db, { bodies: ["first"] });
-    const lateProcessAt = after(10);
-    gemini.during = async () => {
-      await createMessage(testDb.db, { conversationId: conversation.id, body: "late" });
-      await testDb.db.update(conversations).set({ processAt: lateProcessAt }).where(eq(conversations.id, conversation.id));
-    };
-
-    await worker().processDue(NOW);
-
-    const late = (await messagesOf(testDb.db, conversation.id)).find((m) => m.body === "late")!;
-    expect(late.answeredAt).toBeNull();
-    expect((await conversationRow(testDb.db, conversation.id)).processAt).toEqual(lateProcessAt);
-  });
-
   it("saves a pending bot message before the send and marks it sent after", async () => {
     const { conversation, customerMessages } = await createDueConversation(testDb.db);
     const provider = new DatafyProvider({ baseUrl, webhookSecret: "x" });
@@ -222,6 +209,59 @@ describe("ReplyWorkerService.processDue", () => {
 
     expect(leased[0]).toBe(1);
     expect(datafy.requests).toHaveLength(2);
+  });
+
+  describe("messages that arrive while the reply is written", () => {
+    const repliesOf = async (conversationId: string) =>
+      (await messagesOf(testDb.db, conversationId)).filter((m) => m.sender === "bot");
+
+    it("discards the draft and answers the whole group in one reply", async () => {
+      const due = await createDueConversation(testDb.db, { bodies: ["a question"] });
+      sendDuringModelCalls(testDb.db, due, gemini, ["how long?"]);
+
+      await worker().processDue(NOW);
+
+      expect(datafy.requests).toHaveLength(0);
+      expect((await conversationRow(testDb.db, due.conversation.id)).processAt).toEqual(after(10));
+
+      await worker().processDue(after(10));
+
+      expect(datafy.requests).toHaveLength(1);
+      expect(gemini.calls[1]!.messages.map((m) => m.content)).toEqual(["a question", "how long?"]);
+      expect(await repliesOf(due.conversation.id)).toHaveLength(1);
+      expect(await conversationRow(testDb.db, due.conversation.id)).toMatchObject({
+        processAt: null,
+        discardedDrafts: 0,
+      });
+    });
+
+    it("sends the third draft and answers the latest message in the next reply", async () => {
+      const due = await createDueConversation(testDb.db, { bodies: ["first"] });
+      sendDuringModelCalls(testDb.db, due, gemini, ["second", "third", "fourth"]);
+
+      for (const seconds of [0, 10, 20]) await worker().processDue(after(seconds));
+
+      expect(gemini.calls[2]!.messages.map((m) => m.content)).toEqual(["first", "second", "third"]);
+      expect(gemini.calls).toHaveLength(4);
+      expect(datafy.requests).toHaveLength(2);
+      expect(gemini.calls[3]!.messages.map((m) => m.content)).toContain("fourth");
+      expect(await conversationRow(testDb.db, due.conversation.id)).toMatchObject({ discardedDrafts: 0 });
+    });
+
+    it("sends nothing when a team member writes", async () => {
+      const due = await createDueConversation(testDb.db);
+      gemini.during = async () => {
+        await receiveTeamMessage(testDb.db, due, "I take it from here");
+      };
+
+      await worker().processDue(NOW);
+
+      expect(datafy.requests).toHaveLength(0);
+      expect(await repliesOf(due.conversation.id)).toHaveLength(0);
+      const [first] = await messagesOf(testDb.db, due.conversation.id);
+      expect(first!.answeredAt).toEqual(NOW);
+      expect((await conversationRow(testDb.db, due.conversation.id)).processAt).toBeNull();
+    });
   });
 
   describe("failures", () => {

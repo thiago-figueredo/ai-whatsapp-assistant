@@ -128,4 +128,32 @@ export function receiveCustomerMessage(
   return new InboundMessageService(new UnitOfWork(db)).saveEvent(event, NOW);
 }
 
+export function sendDuringModelCalls(
+  db: Db,
+  due: Awaited<ReturnType<typeof createDueConversation>>,
+  gemini: ReturnType<typeof createFakeGemini>,
+  bodies: string[],
+) {
+  const pending = [...bodies];
+  gemini.during = async () => {
+    const body = pending.shift();
+    if (body) await receiveCustomerMessage(db, due, body);
+  };
+}
+
+export function receiveTeamMessage(
+  db: Db,
+  { channel, contact }: Awaited<ReturnType<typeof createDueConversation>>,
+  body: string,
+) {
+  const event = buildWhatsappEvent({
+    channelExternalId: channel.externalId,
+    customerId: contact.customerId,
+    toPhone: contact.phone,
+    sender: "team",
+    body,
+  });
+  return new InboundMessageService(new UnitOfWork(db)).saveEvent(event, NOW);
+}
+
 export const unscheduleAllConversations = (db: Db) => db.update(conversations).set({ processAt: null });

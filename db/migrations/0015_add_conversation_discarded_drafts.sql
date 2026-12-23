@@ -1,0 +1,1 @@
+ALTER TABLE "conversations" ADD COLUMN "discarded_drafts" integer DEFAULT 0 NOT NULL;

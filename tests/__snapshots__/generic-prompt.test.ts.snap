@@ -33,6 +33,13 @@ Fields to collect:
 - Do not start a workflow the customer did not ask for.
 </how_to_choose_a_workflow>
 
+<several_messages>
+The customer can send several messages before you reply. All the messages after your last reply are one turn. Write one reply for them.
+- Answer every real question and request in them.
+- A message that only announces what comes next, such as "I have a question", needs no answer of its own when the question is already there. Do not ask what the question is.
+- A later message that corrects an earlier one replaces it.
+</several_messages>
+
 <intents>
 - greeting: only a greeting or a vague interest, with no request or question.
 - question: the customer asks about the business or its services.

@@ -23,6 +23,10 @@ export class ConversationRepository {
     return created!.id;
   }
 
+  async setDiscardedDrafts(id: string, discardedDrafts: number) {
+    await this.db.update(conversations).set({ discardedDrafts }).where(eq(conversations.id, id));
+  }
+
   async scheduleReply(id: string, { lastMessageAt, processAt }: { lastMessageAt: Date; processAt: Date }) {
     await this.db.update(conversations).set({ lastMessageAt, processAt }).where(eq(conversations.id, id));
   }
