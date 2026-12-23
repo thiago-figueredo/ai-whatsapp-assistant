@@ -217,7 +217,8 @@
     for (const [i, link] of links.entries()) link.classList.toggle('current', i === index)
     prev.disabled = index === 0
     next.disabled = index === pages.length - 1
-    history.replaceState(null, '', `#${index + 1}`)
+    // A preview frame (srcdoc) does not allow a new address.
+    if (location.href !== 'about:srcdoc') history.replaceState(null, '', `#${index + 1}`)
   }
 
   document.getElementById('toc').onclick = () => menu.classList.toggle('open')
