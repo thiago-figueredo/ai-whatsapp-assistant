@@ -62,7 +62,7 @@ export function DemoChat() {
 
   return (
     <div className={cn("grid h-dvh grid-cols-[minmax(0,1fr)]", isMenuOpen && "wide:grid-cols-[264px_minmax(0,1fr)]")}>
-      {isMenuOpen && <div className="min-h-0 bg-side max-wide:hidden">{menu}</div>}
+      {isMenuOpen && <div className="min-h-0 border-r border-line bg-side max-wide:hidden">{menu}</div>}
       <main className="flex min-h-0 min-w-0 flex-col">
         <header className="flex items-center gap-2 py-2 pr-4 pl-2">
           <Button variant="ghost" size="icon" className="max-wide:hidden" aria-label="Menu" aria-expanded={isMenuOpen} onClick={() => setIsMenuOpen(!isMenuOpen)}>
@@ -80,7 +80,7 @@ export function DemoChat() {
             </SheetContent>
           </Sheet>
           <div className="flex min-w-0 gap-2 max-wide:flex-col max-wide:gap-1 wide:items-center">
-            <ChatName className="truncate leading-normal font-bold">{DEMO_BUSINESS} Support</ChatName>
+            <ChatName className="truncate font-heading text-base leading-normal font-bold tracking-[-0.01em]">{DEMO_BUSINESS} Support</ChatName>
             <div className="flex gap-2">
               <Badge variant="outline">Demo</Badge>
               {client.isSample && <Badge>Sample</Badge>}
@@ -111,7 +111,7 @@ export function DemoChat() {
             <div className={cn("mx-auto grid w-full max-w-[760px]", chat ? "gap-2" : "gap-4")}>
               {!chat && (
                 <div className="mb-2 grid gap-4">
-                  <h1 className="text-xl tracking-[-0.02em] wide:text-2xl">Hi, how can we help?</h1>
+                  <h1 className="text-xl wide:text-2xl">Hi, how can we help?</h1>
                   <p className="text-soft">{DEMO_BUSINESS}'s AI assistant can help with delivery, returns and refunds.</p>
                 </div>
               )}
@@ -145,7 +145,7 @@ function StateLine({ state }: { state: ConversationState }) {
 
 function LimitNote({ children }: { children: React.ReactNode }) {
   return (
-    <div role="status" className="grid gap-3 rounded-xl bg-side p-4">
+    <div role="status" className="grid gap-3 rounded-xl border border-line bg-panel p-5">
       <div>
         <strong>You've reached today's demo limit</strong>
         <p>Live chat is back tomorrow. Until then, explore a recorded conversation.</p>

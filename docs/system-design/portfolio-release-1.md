@@ -21,9 +21,10 @@ Title of the page: "AI customer service that knows when to bring in your team".
 11. **Code**: a public repo, with the API in `api/` and the page in `web/`, built with Next.js. The page runs on Vercel, the API and the worker on Railway.
 12. **Eval results**: the numbers are only in the README. The site explains how the evals work, without numbers.
 13. **Chats of a Visit**: they survive a reload and the Back button, and end when the tab closes. The address stays `/demo`, so that the id of a conversation is never in a link, in the browser history or in a server log.
-14. **Page stack**: Next.js, Tailwind CSS, shadcn/ui and TanStack Query (React Query), in TypeScript. TanStack Query asks for new messages, so the web channel can replace the sample data behind it. The approved design decides colors, sizes and corners. The shadcn/ui parts use those values, not their own style.
-15. **Movement**: each movement shows what changed: the message box that moves to the chat, new messages, the reply that replaces "Working", and parts that open and close. No scroll effects and no animation library. With reduced motion, nothing moves.
+14. **Page stack**: Next.js, Tailwind CSS, shadcn/ui and TanStack Query (React Query), in TypeScript. TanStack Query asks for new messages, so the web channel can replace the sample data behind it. The page has its own colors, sizes and corners (decision 17). The shadcn/ui parts use those values, not their own style.
+15. **Movement**: each movement shows what changed: the message box that moves to the chat, new messages, the reply that replaces "Working", and parts that open and close. The first screen shows its example conversation message by message, one time. No scroll effects and no animation library. With reduced motion, nothing moves.
 16. **Contact**: the footer has an email icon and a LinkedIn icon. It has no links to GitHub or a CV. The addresses are environment variables, and never in the repo.
+17. **Visual style** (2026-12-29, replaces the look of the drawing): black and white, in the style of lucasalbuquerque.me/palestras, chosen by the user. Space Grotesk for titles, DM Sans for text, white round buttons, thin lines between rows. Yellow is the only color, and it appears only when a person takes over. An error is red. We copy the style, not the text, logo or photo of that site. The values are in `web/app/globals.css`.
 
 ## Not in Release 1
 - RAG, sources of an answer, uploaded documents
@@ -34,7 +35,7 @@ Title of the page: "AI customer service that knows when to bring in your team".
 
 ## Page
 The drawings are in `docs/design/release-1-ui.html`: home page, demo chat, flow and design system. Changed on 2026-12-29: the demo is a full-page chat, not a phone on the first screen. Approved on 2026-12-29.
-1. Home page (`/`): a product page in the voice of a real business. The product has a name ("Baton" is a working name). It shows the title, a message box, three suggested questions, and three product parts: each reply is checked, the team steps in, one reply for many messages. The page is neutral. Green is only for actions, and it is not the WhatsApp green, so that the page does not look official. Yellow means that a person takes over.
+1. Home page (`/`): a product page in the voice of a real business. The product has a name ("Baton" is a working name). It shows the title, a message box, three suggested questions, and three product parts: each reply is checked, the team steps in, one reply for many messages. The page is neutral. It has no WhatsApp green, so that the page does not look official. Yellow means that a person takes over.
    - The page stays honest. It says that Cartwell is a fictional store, that nobody replies in the demo, and that the product is a portfolio project of Thiago Figueredo. No invented customers, reviews, numbers, prices or certificates.
 2. Demo (`/demo`): a full-page chat with a menu (new chat, recent chats of this visit, links to the home page). A message from the home page opens the chat, already sent. Above each reply, "Finished" opens a list of steps: understood the message, checked with code, sent the reply. "Show steps" (the debug mode) keeps the steps open for each reply, and adds a line with the workflow, the collected data and the handover. `/demo#debug` opens the chat with the mode on. It shows only data that the system saved, never "the model's thoughts".
 3. "Engineering notes": short stories from `docs/explanations/`, about 2 minutes each, with a link to the full page. The stories do not use the name of a real company.
@@ -57,7 +58,7 @@ Each step is test-first, has its own PR and ends with a review gate. Each new fl
 
 ### Step 2: The page
 - `web/` with Next.js: home page, full-page chat, steps of each reply, handover card.
-- Build from the approved drawings in `docs/design/release-1-ui.html`.
+- Build the content, states and flow from `docs/design/release-1-ui.html`. The look comes from decision 17.
 - A message in the visitor's own words always gets the same reply. It says that this is a sample version, and shows the suggested questions below. It has no steps, because nothing was understood or checked.
 - Each suggested question has one prepared reply. A second message gets the same reply as a message in the visitor's own words. Keep the sample code small, because step 3 replaces it.
 - The visitor cannot reach the handover, the failed reply and the daily limit with sample replies. Tests cover them, and a page that exists only in development shows them for the review.

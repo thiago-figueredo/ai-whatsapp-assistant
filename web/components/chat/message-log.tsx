@@ -30,7 +30,7 @@ export function MessageLog({ messages, reply, showSteps, questions, onRetry, onN
 
   const lastQuestion = messages.findLast(({ author }) => author === "visitor");
   const startAgain = (
-    <Button variant="outline" className="mt-3" onClick={onNewChat}>
+    <Button variant="onPerson" className="mt-4" onClick={onNewChat}>
       Start a new chat
     </Button>
   );

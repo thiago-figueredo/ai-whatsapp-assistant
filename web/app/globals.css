@@ -2,45 +2,47 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* The values and names come from docs/design/release-1-ui.html. */
+/* Black and white. Yellow is the only color, and it appears only when a person takes over. */
 :root {
-  --paper: #fff;
-  --side: #f4f5f3;
-  --ink: #191c1b;
-  --soft: #575d5a;
-  --line: #dcdfdc;
-  --off: #e4e6e3;
-  --accent: #1f6b4a;
-  --accent-hover: #17523a;
-  --on-accent: #fff;
-  --night: #191c1b;
-  --night-ink: #f4f5f3;
-  --night-soft: #b3bab6;
-  --night-line: #3a403d;
-  --person-soft: #fff6d9;
-  --person-line: #8a6400;
-  --error: #a3291b;
-  --error-soft: #fbeae7;
+  color-scheme: dark;
+
+  --paper: #000;
+  --side: #090909;
+  --panel: #161618;
+  --ink: #f4f3f1;
+  --soft: #9898a4;
+  --line: #27272b;
+  --edge: #6b6b76;
+  --off: #232327;
+  --accent: #f4f3f1;
+  --accent-hover: #d2d1cd;
+  --on-accent: #000;
+  --person: #ffd43b;
+  --on-person: #000;
+  --on-person-soft: #4a3b00;
+  --error: #ff9486;
+  --error-soft: #240d0a;
 
   --text-s: 14px;
   --text-m: 16px;
   --text-l: 20px;
-  --text-xl: 28px;
-  --text-2xl: 40px;
-  --text-3xl: 64px;
-  --corner-s: 4px;
-  --corner-m: 8px;
-  --corner-l: 12px;
-  --corner-xl: 16px;
+  --text-xl: 38px;
+  --text-2xl: 44px;
+  --text-3xl: 68px;
+  --corner-s: 6px;
+  --corner-m: 12px;
+  --corner-l: 18px;
+  --corner-xl: 26px;
   --move: cubic-bezier(0.22, 1, 0.36, 1);
-  --ring: var(--accent);
+  --ring: var(--ink);
 }
 
 @theme inline {
   --breakpoint-*: initial;
   --breakpoint-wide: 56.3125rem;
 
-  --font-sans: var(--font-schibsted), system-ui, sans-serif;
+  --font-sans: var(--font-dm-sans), system-ui, sans-serif;
+  --font-heading: var(--font-space-grotesk), system-ui, sans-serif;
   --text-*: initial;
   /* Tailwind size names, because cn() removes a size that it does not know. */
   --text-sm: var(--text-s);
@@ -62,34 +64,37 @@
   --color-soft: var(--soft);
   --color-line: var(--line);
   --color-off: var(--off);
-  --color-night: var(--night);
-  --color-night-ink: var(--night-ink);
-  --color-night-soft: var(--night-soft);
-  --color-night-line: var(--night-line);
-  --color-person-soft: var(--person-soft);
-  --color-person-line: var(--person-line);
+  --color-panel: var(--panel);
+  --color-edge: var(--edge);
+  --color-person: var(--person);
+  --color-on-person: var(--on-person);
+  --color-on-person-soft: var(--on-person-soft);
   --color-error: var(--error);
   --color-error-soft: var(--error-soft);
   --color-ring: var(--ring);
 
-  /* The names that shadcn/ui parts use. Its "accent" is a hover background, not the green of the design. */
+  /* The names that shadcn/ui parts use. Its "accent" is a hover background, not our --accent. */
   --color-primary: var(--accent);
   --color-primary-hover: var(--accent-hover);
   --color-primary-foreground: var(--on-accent);
   --color-background: var(--paper);
   --color-foreground: var(--ink);
-  --color-popover: var(--paper);
+  --color-popover: var(--panel);
   --color-popover-foreground: var(--ink);
-  --color-muted: var(--side);
+  --color-muted: var(--panel);
   --color-muted-foreground: var(--soft);
-  --color-accent: var(--side);
+  --color-accent: var(--panel);
   --color-accent-foreground: var(--ink);
   --color-destructive: var(--error);
   --color-border: var(--line);
-  --color-input: var(--soft);
+  --color-input: var(--edge);
 }
 
 @layer base {
+  ::selection {
+    background: var(--ink);
+    color: var(--paper);
+  }
   * {
     @apply border-line;
   }
@@ -101,8 +106,10 @@
   h2,
   h3 {
     text-wrap: balance;
-    line-height: 1.15;
+    font-family: var(--font-space-grotesk), system-ui, sans-serif;
+    line-height: 1.02;
     font-weight: 700;
+    letter-spacing: -0.04em;
   }
   button:not(:disabled) {
     cursor: pointer;
@@ -125,6 +132,10 @@
     opacity: 0;
     translate: 0 8px;
   }
+}
+
+@utility fade-from-black {
+  mask-image: linear-gradient(to bottom, transparent, #000 38%);
 }
 
 @utility working-dot {

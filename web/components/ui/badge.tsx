@@ -1,11 +1,11 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 
-const badgeVariants = cva("w-fit shrink-0 rounded-sm border px-2 py-px text-sm whitespace-nowrap", {
+const badgeVariants = cva("w-fit shrink-0 rounded-full border px-2.5 py-px text-sm whitespace-nowrap", {
   variants: {
     variant: {
       default: "border-primary bg-primary text-primary-foreground",
-      outline: "border-soft",
+      outline: "border-edge text-soft",
     },
   },
   defaultVariants: { variant: "default" },

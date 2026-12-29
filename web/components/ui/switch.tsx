@@ -8,11 +8,11 @@ export function Switch({ children, ...props }: Omit<React.ComponentProps<typeof 
   return (
     <SwitchPrimitive.Root
       data-slot="switch"
-      className="group/switch inline-flex min-h-11 shrink-0 items-center gap-2 rounded-md px-2 hover:bg-side"
+      className="group/switch inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 hover:bg-panel"
       {...props}
     >
       {children}
-      <span className="h-6 w-10 rounded-full bg-soft p-[3px] transition-colors group-data-checked/switch:bg-primary">
+      <span className="h-6 w-10 rounded-full bg-edge p-[3px] transition-colors group-data-checked/switch:bg-primary">
         <SwitchPrimitive.Thumb className="block size-[18px] rounded-full bg-paper transition-transform duration-200 ease-move data-checked:translate-x-4" />
       </span>
     </SwitchPrimitive.Root>

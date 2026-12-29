@@ -25,7 +25,7 @@ export function Working() {
 
 export function ReplyFailed({ onRetry }: { onRetry: () => void }) {
   return (
-    <div data-attention className="arrive rounded-lg border border-error bg-error-soft p-4">
+    <div data-attention className="arrive rounded-lg border border-error bg-error-soft p-5">
       <strong className="text-error">We couldn't get a reply.</strong>
       <p>Your message is safe. Try again in a moment.</p>
       <Button variant="outline" className="mt-3" onClick={onRetry}>

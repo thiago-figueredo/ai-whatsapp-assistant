@@ -114,6 +114,15 @@
 <div class="comment"><p><b>Movement</b> The message box moves from the home page to the bottom of the chat. With reduced motion, nothing moves.</p>
 <p><b>Visit</b> The chats stay in the browser tab. They survive a reload and the Back button, and end when the tab closes.</p></div>
 
+<h2>The visual style</h2>
+<p>The page is black and white. The style comes from a site that the user chose, and the first screen shows the product at work.</p>
+<table><tr><th>Part</th><th>Style</th><th>Why</th></tr>
+<tr><td>Color</td><td>Black, off-white, one gray</td><td>Yellow is the only color. It appears only when a person takes over, so that this moment is easy to see. An error is red.</td></tr>
+<tr><td>Text</td><td>Space Grotesk for titles, DM Sans for text</td><td>Strong titles, and quiet text for reading</td></tr>
+<tr><td>First screen</td><td>A conversation comes out of the black and ends in a handover card</td><td>The visitor sees the main idea before reading</td></tr>
+<tr><td>Rows</td><td>Thin lines, no cards around the examples</td><td>The messages stay the most important part</td></tr></table>
+<div class="comment"><p><b>Drawing</b> <code>docs/design/release-1-ui.html</code> still decides the content, the states and the flow. Its colors and fonts are old.</p></div>
+
 <h2>The parts</h2>
 <p>Only one part knows that the replies are samples. Step 3 replaces that part.</p>
 <svg viewBox="0 0 960 470" role="img" aria-label="The parts of the page and their links">
@@ -154,7 +163,7 @@
 <h2>Choices worth knowing</h2>
 <table><tr><th>Choice</th><th>Why</th></tr>
 <tr><td><code>web/</code> is next to <code>api/</code>, with its own package and lock file</td><td>Railway builds only <code>api/</code>, and Vercel builds only <code>web/</code>.</td></tr>
-<tr><td>Tailwind CSS and shadcn/ui, with the values of the approved design</td><td>The dialog, the phone menu, the switch and the steps get correct keyboard behavior.</td></tr>
+<tr><td>Tailwind CSS and shadcn/ui, with our own values</td><td>The dialog, the phone menu, the switch and the steps get correct keyboard behavior.</td></tr>
 <tr><td>Contact addresses are environment variables</td><td>They are not in the repo. An empty variable hides its icon, and the build log says why.</td></tr>
 <tr><td>The message box is always the same element in the chat</td><td>The focus is not lost when the chat starts.</td></tr>
 <tr><td>Opened steps are not announced by a screen reader as messages</td><td>The message list announces each addition. Steps are not new messages.</td></tr>
@@ -167,8 +176,8 @@
 <tr><td>A message from the home page opens the chat, already sent</td><td>Automatic test, and a run in the browser</td></tr>
 <tr><td>Send, too long, failed, limit, handover and steps work</td><td>Automatic tests</td></tr>
 <tr><td>The keyboard works in the full flow</td><td>A run in the browser: Tab, Enter, Escape, Back, Forward</td></tr>
-<tr><td>No accessibility fault that a tool can find</td><td>axe on the home page, the chat, the phone menu and the dialog: 0 faults</td></tr>
-<tr><td>The page matches the drawing</td><td>Screenshots at 1280, 390 and 360 px, compared by eye</td></tr></table>
+<tr><td>No accessibility fault that a tool can find</td><td>axe on the home page, the chat, the phone menu, the handover, the failed reply and the daily limit: 0 faults, contrast included</td></tr>
+<tr><td>The page has the content and the states of the drawing, in the new style</td><td>Screenshots at 1440 and 390 px, compared by eye</td></tr></table>
 <h3>Chat (<code>tests/chat/demo-chat.test.tsx</code>)</h3>
 <table><tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr>
 <tr><td>shows the sent message at once, then the reply</td><td>The message and "Working" show first, the reply after a later read</td><td>The main path</td></tr>
