@@ -11,8 +11,8 @@ const { solar, store } = SUITES;
 
 describe("eval suites", () => {
   it("keep the cases and the dataset of each business apart", () => {
-    expect(solar).toMatchObject({ dataset: "whatsapp-ai-assistant", cases: CASES });
-    expect(store).toMatchObject({ dataset: "whatsapp-ai-assistant-store", cases: STORE_CASES });
+    expect(solar).toMatchObject({ dataset: "Evals: solar business", cases: CASES });
+    expect(store).toMatchObject({ dataset: "Evals: demo store", cases: STORE_CASES });
   });
 
   it("name every rule of each business", () => {

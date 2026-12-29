@@ -29,11 +29,13 @@ Evals check what the assistant answers. They call real models, so `bun run test`
 | Command | What it does |
 | - | - |
 | `bun run eval:judge` | Checks that the judge agrees with the marked examples. |
-| `bun run eval:once` | Runs each case once. Use it while you change code. |
+| `bun run eval:once` | Runs each case of the solar business once. Use it while you change code. |
 | `bun run eval:store` | Runs the cases of the demo store ([evals/store/cases.md](evals/store/cases.md)). |
-| `bun run eval` | Runs each case 5 times. Run it before a PR that changes the prompt, the model or the model SDK. |
+| `bun run eval` | Runs each case of the solar business 5 times. Run it before a PR that changes the prompt, the model or the model SDK. |
 
 The cases and pass levels are in [evals/cases.md](evals/cases.md).
+
+In LangSmith, each business has its own dataset: `Evals: solar business` and `Evals: demo store`. The name of an experiment says the business, the start in UTC, the runs of each case and the first model, for example `store-2026-12-29-104627-1x-nemotron-3-ultra-550b-a55b`. A fallback model can write some of the replies.
 
 ## Prompt versions
 

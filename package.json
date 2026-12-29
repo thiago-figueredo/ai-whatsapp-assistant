@@ -7,6 +7,7 @@
     "test": "vitest run",
     "eval": "vitest run --config vitest.evals.config.mts assistant",
     "eval:export": "bun run scripts/export-eval-results.ts",
+    "eval:store:export": "EVAL_BUSINESS=store bun run eval:export",
     "eval:show": "bun run scripts/show-eval-results.ts",
     "eval:store": "EVAL_BUSINESS=store bun run eval",
     "eval:once": "EVAL_REPETITIONS=1 bun run eval",

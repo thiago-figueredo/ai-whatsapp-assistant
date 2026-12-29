@@ -1,8 +1,10 @@
+import type { BusinessName } from "./names";
 import { SCORER_KEYS, type ScorerKey } from "./scorer-keys";
 
 export type Experiment = {
   id: string;
   name: string;
+  business: BusinessName;
   startedAt: string;
   metadata: Record<string, unknown>;
 };
@@ -23,6 +25,7 @@ export type ExperimentFeedback = {
 };
 
 export const RESULT_COLUMNS = [
+  "business",
   "experiment",
   "experiment_id",
   "experiment_started_at",
@@ -115,6 +118,7 @@ export function toResultRows(
       const outputs = run.outputs ?? {};
 
       return {
+        business: experiment.business,
         experiment: experiment.name,
         experiment_id: experiment.id,
         experiment_started_at: experiment.startedAt,

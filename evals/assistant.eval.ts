@@ -10,6 +10,7 @@ import { evalEnv } from "./env";
 import { findFailures, judgeFailure } from "./failures";
 import { findGateFailures } from "./gate";
 import { createEvalJudge } from "./eval-judge";
+import { experimentName } from "./names";
 import { SCORER_KEYS, type ScorerKey } from "./scorer-keys";
 import { scoreActions, scoreData, scoreFormat, type Score } from "./scorers";
 import { SUITES } from "./suites";
@@ -170,7 +171,14 @@ ls.describe(
     }
   },
   {
+    projectName: experimentName({
+      business: evalEnv.EVAL_BUSINESS,
+      startedAt: new Date(),
+      runs,
+      model: MODELS.assistantModel,
+    }),
     metadata: {
+      business: evalEnv.EVAL_BUSINESS,
       promptVersion: promptVersion(promptTemplate()),
       temperature: TEMPERATURE,
       ...MODELS,

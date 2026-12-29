@@ -150,7 +150,9 @@
 <h2>Eval changes</h2>
 <table><tr><th>Before</th><th>Now</th></tr>
 <tr><td>One business in the runner and in the Judge</td><td><code>EVAL_BUSINESS</code> selects <code>solar</code> (default) or <code>store</code>. <code>bun run eval:store</code> runs the store.</td></tr>
-<tr><td>One LangSmith dataset</td><td>One dataset for each business, so the results stay apart.</td></tr>
+<tr><td>One LangSmith dataset</td><td>One dataset for each business: <code>Evals: solar business</code> and <code>Evals: demo store</code>.</td></tr>
+<tr><td>Random experiment names, such as <code>diligent-watch-71</code></td><td>The name says the business, the start in UTC, the runs of each case and the first model.</td></tr>
+<tr><td>The CSV file does not say its business</td><td>The file name and a <code>business</code> column say it. <code>bun run eval:show</code> uses only solar files. An older file needs a new export.</td></tr>
 <tr><td>The Judge accepts only Portuguese</td><td>The Judge uses the language of the business: English for the store, Portuguese for the solar business.</td></tr>
 <tr><td>The format check knows the solar fields</td><td>It also knows the store fields.</td></tr>
 </table>
@@ -193,14 +195,20 @@
 <tr><td>do not reject English when the reply must be in English<br><code>eval-suites.test.ts</code></td><td>the language question</td><td>The solar question must stay the same</td></tr>
 <tr><td>expect English when a customer of the store writes in Portuguese<br><code>eval-suites.test.ts</code></td><td>cases 113 and 114</td><td>The store has one language</td></tr>
 <tr><td>allow a list of the store fields, but not a long block that names an item<br><code>eval-suites.test.ts</code></td><td>one list and one long block</td><td>"Item" is also a normal word</td></tr>
+<tr><td>says the business, the start in UTC, the runs of each case and the first model<br><code>eval-names.test.ts</code></td><td>the experiment name</td><td>A random name says nothing</td></tr>
+<tr><td>is different for two runs that start in different seconds<br><code>eval-names.test.ts</code></td><td>two start times</td><td>LangSmith refuses a name that exists</td></tr>
+<tr><td>starts with the business for the experiment %s (2 rows)<br><code>eval-names.test.ts</code></td><td>the CSV name for a new and an old experiment</td><td>Old experiments have random names</td></tr>
+<tr><td>skips a newer file of another business<br><code>eval-names.test.ts</code></td><td>solar and store files</td><td>A demo file must not block the solar page</td></tr>
+<tr><td>gives nothing when the business has no file<br><code>eval-names.test.ts</code></td><td>only a store file</td><td>The script then gives a clear error</td></tr>
+<tr><td>say which experiment, prompt and models gave the results, changed<br><code>eval-results-rows.test.ts</code></td><td>the row has the business</td><td>A row must say its business</td></tr>
 <tr><td>4 judge tests, changed<br><code>llm-judge.test.ts</code></td><td>the Judge gets its business as an argument</td><td>One Judge for each business</td></tr>
 </table>
 <div class="comment"><p><b>Build</b> The unit tests use a fake model. They cannot show how a real model answers.</p>
-<p><b>Gaps</b> No unit test covers <code>EVAL_BUSINESS</code> in the export script.</p></div>
+<p><b>Gaps</b> No unit test covers the export and show scripts. They were checked by hand with real experiments.</p></div>
 
 <h3>Results</h3>
 <table><tr><th>Check</th><th>Result</th></tr>
-<tr><td><code>bun run test</code></td><td>518 of 518 pass</td></tr>
+<tr><td><code>bun run test</code></td><td>524 of 524 pass</td></tr>
 <tr><td>Type check</td><td>No errors</td></tr>
 <tr><td>21 solar cases, one run each, judged by Jev</td><td>21 of 21 pass. Kilo was overloaded, so Gemini wrote 20 of the 21 replies.</td></tr>
 <tr><td>Full gate, 5 runs for each case, solar and store</td><td>Not run</td></tr>

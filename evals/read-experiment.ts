@@ -1,5 +1,7 @@
 import type { Client, TracerSession } from "langsmith";
+import type { BusinessName } from "./names";
 import type { Experiment, ExperimentFeedback, ExperimentRun } from "./results-rows";
+import { SUITES } from "./suites";
 
 // LangSmith can repeat and lose scores between pages, so the scores of a batch must fit in one page of 100.
 const FEEDBACK_BATCH_SIZE = 5;
@@ -21,11 +23,12 @@ async function readFeedback(client: Client, runIds: string[]) {
   return feedback;
 }
 
-export async function readExperiment(client: Client, dataset: string, name?: string) {
-  const project = await findProject(client, dataset, name);
+export async function readExperiment(client: Client, business: BusinessName, name?: string) {
+  const project = await findProject(client, SUITES[business].dataset, name);
   const experiment: Experiment = {
     id: project.id,
     name: project.name ?? project.id,
+    business,
     startedAt: new Date(project.start_time).toISOString(),
     metadata: project.extra?.metadata ?? {},
   };

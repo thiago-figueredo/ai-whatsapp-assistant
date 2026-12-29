@@ -64,8 +64,8 @@ Each scorer says pass or fail.
 
 LangSmith can delete old runs, so each exported run has its own CSV file in `evals/results/`. Git ignores these files: they stay on your computer, and the repo keeps only the page. After a run:
 
-1. `bun run eval:export` writes the CSV file of the newest experiment. To export another one, add its name. The export stops when a run has no scores. If the scores never come, add `--allow-lost-runs`: the page then shows the run as "not recorded", and it does not count as a pass.
-2. `bun run eval:show` shows the newest CSV file in `docs/explanations/evals.html`. To show another one, add its path. It changes only the text between the `eval-results` markers.
+1. `bun run eval:export` writes the CSV file of the newest experiment of the solar business. `bun run eval:store:export` does it for the demo store. The file name starts with the business, and each row has it too. To export another one, add its name. The export stops when a run has no scores. If the scores never come, add `--allow-lost-runs`: the page then shows the run as "not recorded", and it does not count as a pass.
+2. `bun run eval:show` shows the newest CSV file of the solar business in `docs/explanations/evals.html`. To show another one, add its path. It changes only the text between the `eval-results` markers.
 3. Refresh the viewer with `/explanation-viewer`.
 
 A new Eval Case needs its markers in the page: `badge-<id>` and `case-<id>`.

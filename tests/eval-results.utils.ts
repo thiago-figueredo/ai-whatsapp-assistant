@@ -18,6 +18,7 @@ type RunOptions = {
 export const buildExperiment = (values: Partial<Experiment> = {}): Experiment => ({
   id: "exp-1",
   name: "brave-test-1",
+  business: "solar",
   startedAt: "2026-01-02T10:00:00.000Z",
   metadata: {
     promptVersion: "abc123",
