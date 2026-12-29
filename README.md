@@ -37,7 +37,7 @@ flowchart LR
 - **Postgres is also the queue.** The worker claims a conversation with `FOR UPDATE SKIP LOCKED` and a lease, so there is no other service to run.
 - **A business is data, not code.** Its policies, workflows and rules are rows in the database.
 
-Every step writes a log, with a reason when a step is skipped or tried again. OpenTelemetry sends logs and traces to OpenSearch.
+Every step writes a log, with a reason when a step is skipped or tried again. In the local setup, OpenTelemetry sends logs and traces to OpenSearch. In production, the AI traces go to LangSmith.
 
 ## Evals
 
