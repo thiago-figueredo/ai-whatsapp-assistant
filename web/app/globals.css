@@ -1,0 +1,176 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Black and white. Yellow is the only color, and it appears only when a person takes over. */
+:root {
+  color-scheme: dark;
+
+  --paper: #000;
+  --side: #090909;
+  --panel: #161618;
+  --ink: #f4f3f1;
+  --soft: #9898a4;
+  --line: #27272b;
+  --edge: #6b6b76;
+  --off: #232327;
+  --accent: #f4f3f1;
+  --accent-hover: #d2d1cd;
+  --on-accent: #000;
+  --person: #ffd43b;
+  --on-person: #000;
+  --on-person-soft: #4a3b00;
+  --error: #ff9486;
+  --error-soft: #240d0a;
+
+  --text-s: 14px;
+  --text-m: 16px;
+  --text-l: 20px;
+  --text-xl: 38px;
+  --text-2xl: 44px;
+  --text-3xl: 68px;
+  --corner-s: 6px;
+  --corner-m: 12px;
+  --corner-l: 18px;
+  --corner-xl: 26px;
+  --move: cubic-bezier(0.22, 1, 0.36, 1);
+  --ring: var(--ink);
+}
+
+@theme inline {
+  --breakpoint-*: initial;
+  --breakpoint-wide: 56.3125rem;
+
+  --font-sans: var(--font-dm-sans), system-ui, sans-serif;
+  --font-heading: var(--font-space-grotesk), system-ui, sans-serif;
+  --text-*: initial;
+  /* Tailwind size names, because cn() removes a size that it does not know. */
+  --text-sm: var(--text-s);
+  --text-base: var(--text-m);
+  --text-lg: var(--text-l);
+  --text-xl: var(--text-xl);
+  --text-2xl: var(--text-2xl);
+  --text-3xl: var(--text-3xl);
+  --radius-*: initial;
+  --radius-sm: var(--corner-s);
+  --radius-md: var(--corner-m);
+  --radius-lg: var(--corner-l);
+  --radius-xl: var(--corner-xl);
+  --ease-move: var(--move);
+
+  --color-paper: var(--paper);
+  --color-side: var(--side);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-off: var(--off);
+  --color-panel: var(--panel);
+  --color-edge: var(--edge);
+  --color-person: var(--person);
+  --color-on-person: var(--on-person);
+  --color-on-person-soft: var(--on-person-soft);
+  --color-error: var(--error);
+  --color-error-soft: var(--error-soft);
+  --color-ring: var(--ring);
+
+  /* The names that shadcn/ui parts use. Its "accent" is a hover background, not our --accent. */
+  --color-primary: var(--accent);
+  --color-primary-hover: var(--accent-hover);
+  --color-primary-foreground: var(--on-accent);
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-popover: var(--panel);
+  --color-popover-foreground: var(--ink);
+  --color-muted: var(--panel);
+  --color-muted-foreground: var(--soft);
+  --color-accent: var(--panel);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--error);
+  --color-border: var(--line);
+  --color-input: var(--edge);
+}
+
+@layer base {
+  ::selection {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  * {
+    @apply border-line;
+  }
+  body {
+    @apply bg-paper font-sans text-base text-ink;
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    font-family: var(--font-space-grotesk), system-ui, sans-serif;
+    line-height: 1.02;
+    font-weight: 700;
+    letter-spacing: -0.04em;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@utility arrive {
+  animation: arrive 0.35s var(--move) backwards;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@utility fade-from-black {
+  mask-image: linear-gradient(to bottom, transparent, #000 38%);
+}
+
+@utility working-dot {
+  animation: working-dot 1.2s infinite ease-in-out;
+}
+
+@keyframes working-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+::view-transition-group(.composer-move) {
+  animation-duration: 0.45s;
+  animation-timing-function: var(--move);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.25s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
