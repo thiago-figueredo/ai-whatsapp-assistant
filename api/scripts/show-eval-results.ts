@@ -4,7 +4,7 @@ import { newestResultsOf, type ResultsFile } from "../evals/results-files";
 import { updateResultsPage } from "../evals/results-page";
 
 const RESULTS_DIR = "evals/results";
-const PAGE = "docs/explanations/evals.html";
+const PAGE = "../docs/explanations/evals.html";
 const PAGE_BUSINESS = "solar";
 
 const readResults = (file: string): ResultsFile => ({ file, rows: parseResults(readFileSync(file, "utf8")) });
