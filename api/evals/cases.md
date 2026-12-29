@@ -1,6 +1,6 @@
 # Eval cases: solar energy business
 
-These cases check what the AI assistant answers to a customer. They use the "Lampião" business from `db/seed.example.sql`. The terms are defined in [CONTEXT.md](../CONTEXT.md).
+These cases check what the AI assistant answers to a customer. They use the "Lampião" business from `db/seed.example.sql`. The terms are defined in [CONTEXT.md](../../CONTEXT.md).
 
 The customer messages are in Portuguese. They are invented, and written the way people write on WhatsApp.
 
