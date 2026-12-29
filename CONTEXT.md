@@ -8,6 +8,10 @@ An AI assistant that answers the customers of a business on WhatsApp.
 A brand made for the public demo, with policies modeled on the public policies of real companies. It is not a client.
 _Avoid_: Client, partner, marketplace business
 
+**Visit**:
+The time from when a person opens the demo in a browser tab until that tab closes. The demo shows a person only the conversations of the current Visit.
+_Avoid_: Session, login
+
 **Workflow**:
 A kind of request that the business handles for a customer, such as a quote.
 

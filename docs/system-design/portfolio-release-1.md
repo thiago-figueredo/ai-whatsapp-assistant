@@ -20,6 +20,10 @@ Title of the page: "AI customer service that knows when to bring in your team".
 10. **Language**: English only, for the page and for the store. The store answers in English also when the visitor writes in Portuguese. The solar business keeps Portuguese.
 11. **Code**: a public repo, with the page in `web/`, built with Next.js. The page runs on Vercel, the API and the worker on Railway.
 12. **Eval results**: the numbers are only in the README. The site explains how the evals work, without numbers.
+13. **Chats of a Visit**: they survive a reload and the Back button, and end when the tab closes. The address stays `/demo`, so that the id of a conversation is never in a link, in the browser history or in a server log.
+14. **Page stack**: Next.js, Tailwind CSS, shadcn/ui and TanStack Query (React Query), in TypeScript. TanStack Query asks for new messages, so the web channel can replace the sample data behind it. The approved design decides colors, sizes and corners. The shadcn/ui parts use those values, not their own style.
+15. **Movement**: each movement shows what changed: the message box that moves to the chat, new messages, the reply that replaces "Working", and parts that open and close. No scroll effects and no animation library. With reduced motion, nothing moves.
+16. **Contact**: the footer has an email icon and a LinkedIn icon. It has no links to GitHub or a CV.
 
 ## Not in Release 1
 - RAG, sources of an answer, uploaded documents
@@ -54,6 +58,10 @@ Each step is test-first, has its own PR and ends with a review gate. Each new fl
 ### Step 2: The page
 - `web/` with Next.js: home page, full-page chat, steps of each reply, handover card.
 - Build from the approved drawings in `docs/design/release-1-ui.html`.
+- A message in the visitor's own words always gets the same reply. It says that this is a sample version, and shows the suggested questions below. It has no steps, because nothing was understood or checked.
+- Each suggested question has one prepared reply. A second message gets the same reply as a message in the visitor's own words. Keep the sample code small, because step 3 replaces it.
+- The visitor cannot reach the handover, the failed reply and the daily limit with sample replies. Tests cover them, and a page that exists only in development shows them for the review.
+- Hide the engineering notes: the section, its link in the top menu and its footer column. Step 7 adds them with their pages.
 - Use sample replies, clearly marked as samples. Keep the chat data behind one small interface, so that the web channel can replace them in step 3.
 - Check that the `Dockerfile` of the API does not copy `web/`.
 - Check a phone screen, the keyboard and a screen reader.
@@ -111,4 +119,4 @@ Changed on 2026-12-29: the page comes before the change of the store model. The 
 - Every claim on the page is true and can be checked in the repo.
 
 ## Open questions
-- Product name, domain, and the links to LinkedIn and the CV.
+- Product name and domain. Check that no other company uses the name before the page is public.
