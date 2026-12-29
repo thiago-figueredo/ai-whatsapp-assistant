@@ -105,7 +105,7 @@
 <!-- One article with class page for each explanation. -->
 <article class="page" data-title="The product page and the demo chat">
 <h1>The product page and the demo chat</h1>
-<p class="sub">Branch <code>feature/portfolio-step-2-page</code> → <code>dev</code> · Step 2 of the portfolio plan · 2026-12-29</p>
+<p class="sub">Branch <code>feature/portfolio-step-2-page</code> → <code>feature/api-folder</code> → <code>dev</code> · Step 2 of the portfolio plan · 2026-12-29</p>
 <div class="goal"><b>Goal</b> A visitor reads what the product does, sends one message and sees the chat work. All replies are samples until step 3.</div>
 
 <h2>How it works</h2>
@@ -153,7 +153,7 @@
 
 <h2>Choices worth knowing</h2>
 <table><tr><th>Choice</th><th>Why</th></tr>
-<tr><td><code>web/</code> has its own package and lock file</td><td>The API image and the API type check do not include the page.</td></tr>
+<tr><td><code>web/</code> is next to <code>api/</code>, with its own package and lock file</td><td>Railway builds only <code>api/</code>, and Vercel builds only <code>web/</code>.</td></tr>
 <tr><td>Tailwind CSS and shadcn/ui, with the values of the approved design</td><td>The dialog, the phone menu, the switch and the steps get correct keyboard behavior.</td></tr>
 <tr><td>Contact addresses are environment variables</td><td>They are not in the repo. An empty variable hides its icon, and the build log says why.</td></tr>
 <tr><td>The message box is always the same element in the chat</td><td>The focus is not lost when the chat starts.</td></tr>

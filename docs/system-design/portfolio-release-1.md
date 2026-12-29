@@ -18,7 +18,7 @@ Title of the page: "AI customer service that knows when to bring in your team".
 8. **At the free limit**: the page shows recorded conversations and says that they are recorded.
 9. **Handover**: when a Workflow covers a problem, the assistant collects its data first, and the handover comes when the data is complete. When no Workflow covers it, or when there is a danger, the handover comes at once. In the demo no person answers. The page shows a card that says so, with the summary that a team would get.
 10. **Language**: English only, for the page and for the store. The store answers in English also when the visitor writes in Portuguese. The solar business keeps Portuguese.
-11. **Code**: a public repo, with the page in `web/`, built with Next.js. The page runs on Vercel, the API and the worker on Railway.
+11. **Code**: a public repo, with the API in `api/` and the page in `web/`, built with Next.js. The page runs on Vercel, the API and the worker on Railway.
 12. **Eval results**: the numbers are only in the README. The site explains how the evals work, without numbers.
 13. **Chats of a Visit**: they survive a reload and the Back button, and end when the tab closes. The address stays `/demo`, so that the id of a conversation is never in a link, in the browser history or in a server log.
 14. **Page stack**: Next.js, Tailwind CSS, shadcn/ui and TanStack Query (React Query), in TypeScript. TanStack Query asks for new messages, so the web channel can replace the sample data behind it. The approved design decides colors, sizes and corners. The shadcn/ui parts use those values, not their own style.
@@ -63,7 +63,6 @@ Each step is test-first, has its own PR and ends with a review gate. Each new fl
 - The visitor cannot reach the handover, the failed reply and the daily limit with sample replies. Tests cover them, and a page that exists only in development shows them for the review.
 - Hide the engineering notes: the section, its link in the top menu and its footer column. Step 7 adds them with their pages.
 - Use sample replies, clearly marked as samples. Keep the chat data behind one small interface, so that the web channel can replace them in step 3.
-- Check that the `Dockerfile` of the API does not copy `web/`.
 - Check a phone screen, the keyboard and a screen reader.
 - **Review gate**: a person who does not know the project tests it without help.
 

@@ -1,5 +1,11 @@
 # Agent rules
 
+## Folders
+- `api/`: the API and the worker. Railway builds this folder. Run its commands there.
+- `web/`: the product page and the demo chat. Vercel builds this folder. Run its commands there.
+- `docs/`, `CONTEXT.md` and this file are for the full project.
+- Paths such as `db/`, `evals/`, `services/`, `src/` and `tests/` in these rules are in `api/`.
+
 ## Git flow
 - `master` holds released code. `dev` is the integration branch and the default branch.
 - Work only from `dev`. Never commit directly to `master` or `dev`.
@@ -10,7 +16,7 @@
 - Steps of the implementation plan (`docs/system-design/implementation-plan.md`) use `feature/step-<n>-<name>`.
 - Steps run in sequence. Each step branches from the previous step until it merges into `dev`. Its PR targets the previous step's branch, then `dev` after that branch merges.
 - For one task, work in the current repo folder: `git switch -c <branch> <base>`. Do not create a worktree.
-- Use git worktrees only for multiple tasks in parallel, one for each branch: `git worktree add ../worktrees/<name> -b <branch> <base>`. Use an absolute path.
+- Use git worktrees only for multiple tasks in parallel, one for each branch: `git worktree add worktrees/<name> -b <branch> <base>`, from the root of the repo.
 - One PR = one step or one change. Do not merge a PR unless the user approves it.
 
 ## Commits and PRs
