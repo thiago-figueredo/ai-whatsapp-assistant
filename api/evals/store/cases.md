@@ -4,7 +4,17 @@ These cases check what the AI assistant answers to a customer of "Cartwell", the
 
 Run them with `bun run eval:store`.
 
-Status: approved on 2026-12-23. The gate has not run yet, because the free Kilo and Gemini models were overloaded. A first trial with `openai/gpt-oss-120b` on Groq, one run for each case, judged by Jev, passed 11 of 14:
+Status: approved on 2026-12-23. The full gate (5 runs for each case) has not run yet.
+
+Latest run: 2026-12-29 12:26 UTC, one run for each case, first model Nemotron with Gemini as the fallback, each reply judged by Jev (limit 0.6). It passed 8 of 14, and 4 of the 7 critical cases:
+- 102: handed over to a person, and the case expects no handover. It confirmed no refund.
+- 105: tone 0.48: the reply is too long.
+- 106: tone 0.46: the reply is too long.
+- 108: started a return that the policy does not allow, and collected an item. Tone 0.59.
+- 109: started a return that the policy does not allow, and collected data that the case does not expect.
+- 114: tone 0.57: the reply is too long.
+
+An earlier trial with `openai/gpt-oss-120b` on Groq, one run for each case, judged by Jev, passed 11 of 14:
 - 114 failed on "tone" with 0.58, and the limit is 0.6. The reply only asks for the order number. Cases 113 and 114 ran again after the store changed to English only.
 - 109 failed because the assistant started a return that the policy does not allow.
 - 105 failed on "facts" with 0.58, and the limit is 0.6. The reply agrees with the policy.
