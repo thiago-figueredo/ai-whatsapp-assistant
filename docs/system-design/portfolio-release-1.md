@@ -97,7 +97,7 @@ Each step is test-first, has its own PR and ends with a review gate. Each new fl
 
 ### Step 7: Stories and README
 - Write the four stories. Check each fact against the code and the eval files.
-- New README: what it is, link to the demo, diagram, current eval results with date and model, stories, then the setup.
+- README: the first version exists since 2026-12-29. Add the link to the demo, the stories, and the eval results of the demo store.
 - Add a description and a link to the GitHub repo.
 - Replace the name of the solar company in the public files with an invented one, unless the company agrees.
 - **Review gate**: read everything as a recruiter, then as an engineering manager.
