@@ -19,7 +19,7 @@ Title of the page: "AI customer service that knows when to bring in your team".
 9. **Handover**: when a Workflow covers a problem, the assistant collects its data first, and the handover comes when the data is complete. When no Workflow covers it, or when there is a danger, the handover comes at once. In the demo no person answers. The page shows a card that says so, with the summary that a team would get.
 10. **Language**: English only, for the page and for the store. The store answers in English also when the visitor writes in Portuguese. The solar business keeps Portuguese.
 11. **Code**: a public repo, with the API in `api/` and the page in `web/`, built with Next.js. The page runs on Vercel, the API and the worker on Railway.
-12. **Eval results**: the numbers are only in the README. The site explains how the evals work, without numbers.
+12. **Eval results**: the README shows the cases, without the numbers of the runs (changed on 2026-12-29). The numbers are in `docs/explanations/evals.html` and `api/evals/store/cases.md`. The site explains how the evals work, without numbers.
 13. **Chats of a Visit**: they survive a reload and the Back button, and end when the tab closes. The address stays `/demo`, so that the id of a conversation is never in a link, in the browser history or in a server log.
 14. **Page stack**: Next.js, Tailwind CSS, shadcn/ui and TanStack Query (React Query), in TypeScript. TanStack Query asks for new messages, so the web channel can replace the sample data behind it. The page has its own colors, sizes and corners (decision 17). The shadcn/ui parts use those values, not their own style.
 15. **Movement**: each movement shows what changed: the message box that moves to the chat, new messages, the reply that replaces "Working", and parts that open and close. The first screen shows its example conversation message by message, one time. No scroll effects and no animation library. With reduced motion, nothing moves.
@@ -97,7 +97,7 @@ Each step is test-first, has its own PR and ends with a review gate. Each new fl
 
 ### Step 7: Stories and README
 - Write the four stories. Check each fact against the code and the eval files.
-- README: the first version exists since 2026-12-29. Add the link to the demo, the stories, and the eval results of the demo store.
+- README: the first version exists since 2026-12-29. Add the link to the demo and the stories.
 - Add a description and a link to the GitHub repo.
 - Replace the name of the solar company in the public files with an invented one, unless the company agrees.
 - **Review gate**: read everything as a recruiter, then as an engineering manager.
