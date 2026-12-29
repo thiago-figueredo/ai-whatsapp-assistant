@@ -13,7 +13,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={font.variable}>
+    // Browser extensions add attributes to this tag before React starts. This covers only the tag itself.
+    <html lang="en" className={font.variable} suppressHydrationWarning>
       <body>
         <ChatProvider>{children}</ChatProvider>
       </body>
