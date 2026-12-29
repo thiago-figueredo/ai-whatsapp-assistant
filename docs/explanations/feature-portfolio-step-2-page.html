@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The product page and the demo chat</title>
+<style>
+  :root {
+    --bg: #fafaf7; --ink: #1d2327; --muted: #5d6a72; --line: #d9ddd8;
+    --card: #ffffff; --accent: #1f6f5c; --accent-soft: #e3f1ed;
+    --warn: #8a5a00; --warn-soft: #fbf1dc; --code: #f1f2ee; --head2: #5b6f8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181a; --ink: #e6e9e7; --muted: #9aa7ad; --line: #2c3438;
+      --card: #1b2023; --accent: #5fc2a8; --accent-soft: #19332c;
+      --warn: #e5b659; --warn-soft: #33290f; --code: #23292c; --head2: #7a8fae;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--ink); padding-bottom: 72px;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .page { display: none; max-width: 920px; margin: 0 auto; padding: 40px 24px 32px; }
+  .page.active { display: block; }
+  .kicker { color: var(--accent); font-size: 0.8rem; font-weight: 700; letter-spacing: .06em;
+    text-transform: uppercase; margin: 0 0 6px; }
+  h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 4px; }
+  h2 { font-size: 1.35rem; margin: 48px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.05rem; margin: 24px 0 6px; }
+  p { margin: 8px 0; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .page a:not(.next-page) { color: inherit; text-decoration: underline; text-decoration-color: #3b82f6;
+    text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  code { background: var(--code); padding: 1px 6px; border-radius: 4px;
+    font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto;
+    font: 0.88em/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre code { background: none; padding: 0; }
+  .goal { background: var(--accent-soft); border-left: 4px solid var(--accent);
+    padding: 14px 18px; border-radius: 6px; }
+  .goal b { color: var(--accent); }
+  .note { background: var(--warn-soft); border-left: 4px solid var(--warn);
+    padding: 12px 16px; border-radius: 6px; margin-top: 16px; }
+  .note b { color: var(--warn); }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card h3 { margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--code); font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  svg { width: 100%; height: auto; display: block; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; }
+  svg text { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--ink); }
+  svg .title { font-weight: 700; font-size: 13.5px; fill: #fff; }
+  svg .dim, svg .legend { fill: var(--muted); }
+  svg .legend { font-size: 12px; }
+  svg .type { fill: var(--muted); text-anchor: end; }
+  svg .key { fill: var(--accent); font-weight: 700; }
+  svg .rel { fill: var(--accent); font-weight: 700; font-size: 12px; }
+  svg .group { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .edge-soft { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 5 4; fill: none; }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .head { fill: var(--accent); }
+  svg .head2 { fill: var(--head2); }
+  svg .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  .comment { border-left: 3px solid var(--line); padding: 2px 0 2px 14px; margin: 12px 0 0; }
+  .comment p { margin: 6px 0; }
+  .comment b { color: var(--accent); }
+  .ok::before { content: "✓ "; color: var(--accent); font-weight: 700; }
+  ul.checks { list-style: none; padding-left: 0; }
+  .flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: 0.9rem;
+    min-width: 0; overflow-wrap: anywhere; }
+  .arrow { color: var(--muted); }
+  ul { padding-left: 22px; } li { margin: 5px 0; }
+  .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--warn-soft); color: var(--warn); vertical-align: middle; margin-left: 8px; }
+  .two { display: grid; gap: 20px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  .next-page { display: block; margin-top: 48px; padding: 16px 20px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer; }
+  .next-page small { display: block; color: var(--muted); }
+  .next-page strong { color: var(--accent); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; height: 56px; display: flex; align-items: center;
+    gap: 12px; padding: 0 20px; background: var(--card); border-top: 1px solid var(--line); }
+  nav button { font: inherit; padding: 6px 16px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); cursor: pointer; }
+  nav button:disabled { opacity: 0.4; cursor: default; }
+  .bar { flex: 1; height: 6px; background: var(--code); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  #menu { position: fixed; left: 0; top: 0; bottom: 56px; width: min(380px, 90%); overflow-y: auto;
+    background: var(--card); border-right: 1px solid var(--line); padding: 16px 0; display: none; z-index: 5; }
+  #menu.open { display: block; }
+  #menu h3 { margin: 14px 20px 4px; font-size: 0.78rem; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+  #menu a { display: block; padding: 4px 20px; color: var(--ink); text-decoration: none; font-size: 0.92rem; cursor: pointer; }
+  #menu a:hover, #menu a.current { background: var(--accent-soft); }
+  #count { color: var(--muted); min-width: 64px; text-align: right; font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<!-- One article with class page for each explanation. -->
+<article class="page" data-title="The product page and the demo chat">
+<h1>The product page and the demo chat</h1>
+<p class="sub">Branch <code>feature/portfolio-step-2-page</code> → <code>dev</code> · Step 2 of the portfolio plan · 2026-12-29</p>
+<div class="goal"><b>Goal</b> A visitor reads what the product does, sends one message and sees the chat work. All replies are samples until step 3.</div>
+
+<h2>How it works</h2>
+<p>The page is a separate Next.js app in <code>web/</code>. The home page and the chat share one provider, so a message from the home page continues in the chat.</p>
+<div class="flow"><div class="step">The visitor writes on <code>/</code></div><span class="arrow">→</span><div class="step">The chat opens on <code>/demo</code>, with the message in it</div><span class="arrow">→</span><div class="step">The message goes to the chat client</div><span class="arrow">→</span><div class="step">The page reads the conversation each second</div><span class="arrow">→</span><div class="step">The reply is there: the reading stops</div></div>
+<div class="comment"><p><b>Movement</b> The message box moves from the home page to the bottom of the chat. With reduced motion, nothing moves.</p>
+<p><b>Visit</b> The chats stay in the browser tab. They survive a reload and the Back button, and end when the tab closes.</p></div>
+
+<h2>The parts</h2>
+<p>Only one part knows that the replies are samples. Step 3 replaces that part.</p>
+<svg viewBox="0 0 960 470" role="img" aria-label="The parts of the page and their links">
+<defs><marker id="arrow-parts" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<rect class="box" x="20" y="20" width="400" height="84" rx="8"/><text class="title" x="34" y="44">Home page</text><text x="34" y="66">Message box, suggested questions,</text><text x="34" y="86">three product parts, footer</text>
+<rect class="box" x="540" y="20" width="400" height="84" rx="8"/><text class="title" x="554" y="44">Demo chat</text><text x="554" y="66">Menu, messages, steps of a reply,</text><text x="554" y="86">message box, daily limit</text>
+<rect class="box" x="280" y="180" width="400" height="104" rx="8"/><text class="title" x="294" y="204">Chat provider</text><text x="294" y="226">Chats of the visit and their drafts.</text><text x="294" y="246">Sends in order, and sends again</text><text x="294" y="266">after a failure (React Query)</text>
+<rect class="box" x="280" y="360" width="400" height="84" rx="8"/><text class="title" x="294" y="384">Chat client</text><text x="294" y="406">Now: sample replies in the browser</text><text x="294" y="426">Step 3: the web channel of the API</text>
+<path class="edge" d="M220 104V232H278" marker-end="url(#arrow-parts)"/><text class="dim" x="60" y="150">starts a chat</text>
+<path class="edge" d="M740 104V232H682" marker-end="url(#arrow-parts)"/><text class="dim" x="752" y="150">sends and reads</text>
+<path class="edge" d="M480 284V358" marker-end="url(#arrow-parts)"/><text class="dim" x="492" y="326">one small interface</text>
+</svg>
+<div class="comment"><p><b>Arrows</b> Each arrow goes from the part that asks to the part that answers.</p></div>
+
+<h2>The interface of the chat client</h2>
+<table><tr><th>Action</th><th>Result</th><th>Why</th></tr>
+<tr><td>Start a conversation</td><td>An id</td><td>The id gives access to one conversation. It is never in the address.</td></tr>
+<tr><td>Send a message</td><td>Nothing</td><td>The worker answers later, so the page cannot expect a reply here.</td></tr>
+<tr><td>Read a conversation</td><td>Messages, state, and if a reply is in progress, failed or neither</td><td>One read gives all that the page shows.</td></tr>
+<tr><td>Ask for the reply again</td><td>Nothing</td><td>"Try again", when the message is saved but the reply failed.</td></tr>
+<tr><td>Open a recording</td><td>An id</td><td>For the daily limit.</td></tr></table>
+<div class="comment"><p><b>Double messages</b> The page gives each message an id. The same id sent twice is saved once, so "Try again" is safe. Step 3 must keep this rule in the API.</p></div>
+
+<h2>The states of the chat</h2>
+<table><tr><th>State</th><th>What the visitor sees</th><th>How to see it now</th></tr>
+<tr><td>Start</td><td>Greeting, message box, three questions</td><td><code>/demo</code></td></tr>
+<tr><td>Working</td><td>Three dots. After 10 seconds: "taking longer than usual"</td><td>Send a message, or <code>/demo/states</code></td></tr>
+<tr><td>Reply</td><td>The text, with "Finished" and the steps above it</td><td>Press a suggested question</td></tr>
+<tr><td>Own words</td><td>"This is a sample version…" and the three questions</td><td>Write any message</td></tr>
+<tr><td>Handover</td><td>Yellow card with the summary</td><td><code>/demo/states</code></td></tr>
+<tr><td>Reply failed</td><td>Red card with "Try again"</td><td><code>/demo/states</code></td></tr>
+<tr><td>Message too long</td><td>Counter from 400 characters. Send is off after 500</td><td>Write a long text</td></tr>
+<tr><td>Daily limit</td><td>A note, and the questions open recordings</td><td><code>/demo/states</code></td></tr>
+<tr><td>Recorded</td><td>The "Recorded" tag</td><td>From the daily limit</td></tr>
+<tr><td>Privacy notice</td><td>A dialog</td><td>Press "Privacy"</td></tr></table>
+<div class="comment"><p><b>Development only</b> <code>/demo/states</code> gives "not found" in production.</p></div>
+
+<h2>Choices worth knowing</h2>
+<table><tr><th>Choice</th><th>Why</th></tr>
+<tr><td><code>web/</code> has its own package and lock file</td><td>The API image and the API type check do not include the page.</td></tr>
+<tr><td>Tailwind CSS and shadcn/ui, with the values of the approved design</td><td>The dialog, the phone menu, the switch and the steps get correct keyboard behavior.</td></tr>
+<tr><td>Contact addresses are environment variables</td><td>They are not in the repo. An empty variable hides its icon, and the build log says why.</td></tr>
+<tr><td>The message box is always the same element in the chat</td><td>The focus is not lost when the chat starts.</td></tr>
+<tr><td>Opened steps are not announced by a screen reader as messages</td><td>The message list announces each addition. Steps are not new messages.</td></tr>
+<tr><td>Logs have ids, lengths and reasons, but no message text</td><td>A browser log can end in a screenshot.</td></tr>
+<tr><td>The engineering notes are hidden</td><td>Their pages come in step 7.</td></tr></table>
+
+<h2>Test cases</h2>
+<h3>Acceptance criteria</h3>
+<table><tr><th>Criterion</th><th>Proof</th></tr>
+<tr><td>A message from the home page opens the chat, already sent</td><td>Automatic test, and a run in the browser</td></tr>
+<tr><td>Send, too long, failed, limit, handover and steps work</td><td>Automatic tests</td></tr>
+<tr><td>The keyboard works in the full flow</td><td>A run in the browser: Tab, Enter, Escape, Back, Forward</td></tr>
+<tr><td>No accessibility fault that a tool can find</td><td>axe on the home page, the chat, the phone menu and the dialog: 0 faults</td></tr>
+<tr><td>The page matches the drawing</td><td>Screenshots at 1280, 390 and 360 px, compared by eye</td></tr></table>
+<h3>Chat (<code>tests/chat/demo-chat.test.tsx</code>)</h3>
+<table><tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr>
+<tr><td>shows the sent message at once, then the reply</td><td>The message and "Working" show first, the reply after a later read</td><td>The main path</td></tr>
+<tr><td>keeps the same message box, with its focus, when the chat starts</td><td>Same element, still focused</td><td>The drawing lost the focus</td></tr>
+<tr><td>adds a new line with Shift and Enter, and does not send an empty message</td><td>New line, no send</td><td>Accidental sends</td></tr>
+<tr><td>sends a second message while a reply is in progress</td><td>Two sends, one conversation, one "Working"</td><td>One reply answers a Message Group</td></tr>
+<tr><td>counts from 400 characters and does not send more than 500</td><td>399, 400 and 501 characters</td><td>The limit of the design</td></tr>
+<tr><td>keeps a message that could not be sent, and sends it again with the same id</td><td>First send fails, "Try again" works</td><td>No lost and no double message</td></tr>
+<tr><td>asks for the reply again when the reply failed</td><td>Asks for the reply, does not send the message again</td><td>No double message</td></tr>
+<tr><td>says when a reply takes longer than usual</td><td>The text changes after 10 seconds</td><td>One real reply took more than 5 minutes</td></tr>
+<tr><td>shows the handover with the summary and a way to start again</td><td>Card, summary, new chat, focus</td><td>Samples cannot reach this state</td></tr>
+<tr><td>opens the steps of one reply, or of all replies with the switch</td><td>Open and close, and the address</td><td>The debug mode of the plan</td></tr>
+<tr><td>opens with the steps on from #debug</td><td>The switch is on</td><td>A link for engineering managers</td></tr>
+<tr><td>offers recorded conversations when a message reaches the daily limit</td><td>Note, no message box, recording opens</td><td>The page must work at the free limit</td></tr>
+<tr><td>keeps the chats of the visit after a reload, and keeps a draft for each chat</td><td>List and drafts</td><td>Decision 13</td></tr>
+<tr><td>marks the chat as a sample</td><td>The "Sample" tag</td><td>The page must stay honest</td></tr>
+<tr><td>logs why a message was not sent, without its text</td><td>Reason in the log, no text</td><td>Trace from logs, with privacy</td></tr></table>
+<h3>Home page (<code>tests/home/</code>)</h3>
+<table><tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr>
+<tr><td>opens the demo with the message already sent, once</td><td>Message in the chat, one send</td><td>The visitor must not write it again</td></tr>
+<tr><td>starts a chat with a suggested question</td><td>The full question is in the chat</td><td>One click to a reply</td></tr>
+<tr><td>opens the demo with the steps on</td><td>The address <code>/demo#debug</code></td><td>"See it in the demo"</td></tr>
+<tr><td>opens the email and the LinkedIn profile from the environment</td><td>Both links</td><td>Decision 16</td></tr>
+<tr><td>hides an icon without a value, and the title when no value exists</td><td>One value, then none</td><td>No broken link</td></tr>
+<tr><td>logs why an icon is hidden, without the wrong value</td><td>An unsafe address is refused</td><td>A wrong variable is easy to find</td></tr></table>
+<h3>Sample client (<code>tests/lib/sample-chat-client.test.ts</code>)</h3>
+<table><tr><th>Test</th><th>What it checks</th><th>Why it exists</th></tr>
+<tr><td>does not reply in the same call: the reply comes in a later read</td><td>Working first, reply after 1.8 seconds</td><td>The rule of step 3</td></tr>
+<tr><td>gives an honest reply without steps to the visitor's own words</td><td>Text, questions, no steps</td><td>Nothing was understood or checked</td></tr>
+<tr><td>answers messages that arrive before the reply with one reply</td><td>Two messages, one reply</td><td>Message Group</td></tr>
+<tr><td>saves a message once when it is sent again</td><td>Same id twice</td><td>A retry is safe</td></tr>
+<tr><td>keeps the conversation after a reload</td><td>A new client reads the old chat</td><td>Decision 13</td></tr>
+<tr><td>opens a complete recorded conversation</td><td>Question and reply</td><td>Daily limit</td></tr></table>
+<div class="comment"><p><b>How</b> The chat tests use the real provider with a client that the test controls. They do not check layout or movement.</p></div>
+<h3>Result</h3>
+<ul class="checks"><li class="ok">Page: 27 of 27 tests pass. The build and the type check pass.</li><li class="ok">API: Tests: 524 passed (524). The type check passes.</li></ul>
+<div class="note"><b>Not checked</b> Nobody used a real screen reader, a real phone or a browser other than Chromium. The review gate also needs a person who does not know the project.</div>
+
+<h2>Open points</h2>
+<table><tr><th>Point</th><th>When</th></tr>
+<tr><td><span class="tag">OPEN DECISION</span> The product name "Baton". Nobody checked if another company uses it.</td><td>Before the page is public</td></tr>
+<tr><td>The privacy notice describes the sample version only: nothing leaves the browser. This becomes wrong in step 3.</td><td>Step 3, final text in step 6</td></tr>
+<tr><td>Vercel needs <code>CONTACT_EMAIL</code> and <code>CONTACT_LINKEDIN_URL</code> at build time.</td><td>Step 8</td></tr></table>
+</article>
+
+
+<div id="menu" role="dialog" aria-label="Contents"></div>
+<nav>
+  <button type="button" id="toc">☰ Contents</button>
+  <button type="button" id="prev">← Back</button>
+  <button type="button" id="next">Next →</button>
+  <div class="bar"><i id="fill"></i></div>
+  <span id="count"></span>
+</nav>
+
+<script>
+  const pages = [...document.querySelectorAll('.page')]
+  const fill = document.getElementById('fill')
+  const count = document.getElementById('count')
+  const prev = document.getElementById('prev')
+  const next = document.getElementById('next')
+  const menu = document.getElementById('menu')
+  const links = []
+  let index = 0
+  let lastGroup = null
+
+  for (const [i, page] of pages.entries()) {
+    const group = page.dataset.group || ''
+    if (group && group !== lastGroup) {
+      const heading = document.createElement('h3')
+      heading.textContent = group
+      menu.append(heading)
+      lastGroup = group
+    }
+    if (group) {
+      const kicker = document.createElement('p')
+      kicker.className = 'kicker'
+      kicker.textContent = group
+      page.prepend(kicker)
+    }
+    const title = page.dataset.title || page.querySelector('h1, h2')?.textContent || `Page ${i + 1}`
+    const link = document.createElement('a')
+    link.textContent = title
+    link.onclick = () => { menu.classList.remove('open'); show(i) }
+    menu.append(link)
+    links.push(link)
+    const following = pages[i + 1]
+    if (following) {
+      const more = document.createElement('a')
+      more.className = 'next-page'
+      const label = document.createElement('small')
+      label.textContent = 'Next explanation'
+      const name = document.createElement('strong')
+      name.textContent = `${following.dataset.title || following.querySelector('h1, h2')?.textContent} →`
+      more.append(label, name)
+      more.onclick = () => show(i + 1)
+      page.append(more)
+    }
+  }
+
+  const groupStarts = pages.flatMap((page, i) =>
+    i === 0 || page.dataset.group !== pages[i - 1].dataset.group ? [i] : [])
+
+  function jumpGroup(direction) {
+    const current = groupStarts.filter((start) => start <= index).length - 1
+    const target = direction > 0 ? current + 1 : (index > groupStarts[current] ? current : current - 1)
+    show(groupStarts[Math.max(0, Math.min(groupStarts.length - 1, target))])
+  }
+
+  function show(n) {
+    index = Math.max(0, Math.min(pages.length - 1, n))
+    for (const [i, page] of pages.entries()) page.classList.toggle('active', i === index)
+    window.scrollTo(0, 0)
+    fill.style.width = `${((index + 1) / pages.length) * 100}%`
+    count.textContent = `${index + 1} / ${pages.length}`
+    for (const [i, link] of links.entries()) link.classList.toggle('current', i === index)
+    prev.disabled = index === 0
+    next.disabled = index === pages.length - 1
+    // A preview frame (srcdoc) does not allow a new address.
+    if (location.href !== 'about:srcdoc') history.replaceState(null, '', `#${index + 1}`)
+  }
+
+  document.getElementById('toc').onclick = () => menu.classList.toggle('open')
+  prev.onclick = () => show(index - 1)
+  next.onclick = () => show(index + 1)
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (event.key === 'ArrowRight') { event.preventDefault(); event.shiftKey ? jumpGroup(1) : show(index + 1) }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); event.shiftKey ? jumpGroup(-1) : show(index - 1) }
+    if (event.key === 'm') menu.classList.toggle('open')
+    if (event.key === 'Escape') menu.classList.remove('open')
+  })
+  show((Number.parseInt(location.hash.slice(1), 10) || 1) - 1)
+</script>
+</body>
+</html>
