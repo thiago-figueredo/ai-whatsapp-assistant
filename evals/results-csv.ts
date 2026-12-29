@@ -24,7 +24,7 @@ function parseRecords(csv: string) {
 export function parseResults(csv: string): ResultRow[] {
   const [header, ...records] = parseRecords(csv);
   if (header?.join() !== RESULT_COLUMNS.join()) {
-    throw new Error("The CSV file does not have the expected columns. It is from before a change of the scorers.");
+    throw new Error("The CSV file does not have the expected columns. It is from an older version. Export the experiment again.");
   }
   return records.map(
     (record) => Object.fromEntries(RESULT_COLUMNS.map((column, i) => [column, record[i] ?? ""])) as ResultRow,

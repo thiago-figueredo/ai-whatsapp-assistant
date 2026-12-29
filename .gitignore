@@ -49,6 +49,8 @@ docs/**
 !docs/explanations/**
 !docs/adr/
 !docs/adr/**
+!docs/design/
+!docs/design/**
 
 # local scripts
 scripts/*.local.*

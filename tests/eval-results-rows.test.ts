@@ -46,6 +46,7 @@ describe("eval result rows", () => {
     const { runs, feedback } = collect(buildRun("a"));
 
     expect(toResultRows(experiment, runs, feedback)[0]).toMatchObject({
+      business: "solar",
       experiment: "brave-test-1",
       experiment_started_at: "2026-01-02T10:00:00.000Z",
       prompt_version: "abc123",

@@ -1,10 +1,9 @@
 import { ChatGroq } from "@langchain/groq";
 import { logger } from "../lib/logger";
 import { createToolCallGenerate, kilo, withFallback } from "../services/llm";
-import { business, workflows } from "./business";
 import { evalEnv } from "./env";
 import type { Generate } from "../services/ai-assistant-reply.service";
-import { createJudge, createThrottle, VERDICT_SCHEMA } from "./judge";
+import { createJudge, createThrottle, VERDICT_SCHEMA, type Knowledge } from "./judge";
 
 // The free Groq plan allows 8K tokens per minute, about 5 judge calls.
 const GROQ_INTERVAL_MS = 12_000;
@@ -60,7 +59,7 @@ function withPauseAfterFailure(modelName: string, generate: JudgeGenerate): Judg
   );
 }
 
-export function createLlmJudge() {
+export function createLlmJudge(knowledge: Knowledge) {
   const { JUDGE_MODEL, JUDGE_FALLBACK_MODEL, JUDGE_LAST_FALLBACK_MODEL } = evalEnv;
 
   const generate = withFallback<typeof VERDICT_SCHEMA>(
@@ -90,6 +89,6 @@ export function createLlmJudge() {
         messages: [{ role: "user", content: prompt }],
         schema: VERDICT_SCHEMA,
       }),
-    { business, workflows },
+    knowledge,
   );
 }

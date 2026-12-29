@@ -75,7 +75,7 @@ export class AIAssistantReplyService {
       return { ok: false, reason };
     }
 
-    const handedOff = withHumanHandoff(output.data);
+    const handedOff = withHumanHandoff(output.data, workflows.value);
     const formatted = withWhatsappFormat(handedOff, workflows.value, input.state);
     const value = withWelcomeMessage(formatted, business.value, workflows.value, input.state);
 
@@ -101,9 +101,11 @@ export class AIAssistantReplyService {
 
 // The prompt states this rule, but the model can name the intent and still leave the flag false.
 // A request for a person is not here: the assistant first asks what it is about, so the model decides.
-function withHumanHandoff(output: AIAssistantOutput): AIAssistantOutput {
+// When a workflow collects the data of the problem, the team gets a complete request, so the flag of the model stays.
+function withHumanHandoff(output: AIAssistantOutput, workflows: PromptWorkflow[]): AIAssistantOutput {
   const hasSupportIntent = [output.primary_intent, ...output.intents].includes("support");
-  return hasSupportIntent ? { ...output, needs_human: true } : output;
+  const collectsData = workflows.some((w) => w.slug === output.workflow && w.intakeFields.length > 0);
+  return hasSupportIntent && !collectsData ? { ...output, needs_human: true } : output;
 }
 
 function withWhatsappFormat(
@@ -119,7 +121,7 @@ function withWhatsappFormat(
     fields.map((f) => f.label),
   );
   // The model can announce the list of fields and stop before it writes the list.
-  const asksForData = output.primary_intent === "intake" && !output.needs_human;
+  const asksForData = ["intake", "support"].includes(output.primary_intent) && !output.needs_human;
   return { ...output, reply: asksForData ? appendMissingFields(formatted, missing) : formatted };
 }
 

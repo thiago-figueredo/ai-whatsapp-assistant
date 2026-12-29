@@ -126,6 +126,12 @@ describe("buildSystemPrompt", () => {
     expect(buildSystemPrompt(input)).toContain("The introduction never replaces the rest of the reply");
   });
 
+  it("collect the data of a problem before the handover when a workflow covers it", () => {
+    const prompt = buildSystemPrompt(input);
+    expect(prompt).toContain("If the \"Use when\" of a workflow with fields covers the problem");
+    expect(prompt).toContain("If no workflow covers the problem, or if a person can be in danger");
+  });
+
   it("take a number without a unit in the unit of the label", () => {
     expect(buildSystemPrompt(input)).toContain("the number is in that unit");
   });
