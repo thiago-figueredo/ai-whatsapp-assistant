@@ -1,11 +1,11 @@
 # Portfolio demo: Release 1 plan
 
-Status: approved, 2026-12-23. Step 1 is in review. The terms are defined in `CONTEXT.md`.
+Status: approved, 2026-12-23. Order changed, 2026-12-29. Step 1 is in review. The terms are defined in `CONTEXT.md`.
 
 ## Goal
 A recruiter opens one link and sees the assistant work in less than one minute, without WhatsApp. An engineering manager can then see how it works and how it is tested.
 
-First sentence of the page: "AI customer service that answers from your business rules, collects what your team needs, and knows when a person should take over."
+Title of the page: "AI customer service that knows when to bring in your team".
 
 ## Decisions
 1. **Readers**: both, in layers. The recruiter first, then the engineering manager.
@@ -29,14 +29,16 @@ First sentence of the page: "AI customer service that answers from your business
 - Team inbox
 
 ## Page
-1. First screen: the title, name and role, links (GitHub, LinkedIn, CV), and a phone with an open chat and three ready questions. The layout and the colors are in `docs/design/release-1-ui.html`: green on warm white, with a dark box for the debug mode. The green is not the WhatsApp green, so that the page does not look official.
-2. Debug mode: a switch on the first screen, off by default. When it is on, the chat moves to the center and each reply shows "Behind this reply": Understand, Check, Answer. A line above the messages shows the workflow, the collected data and the handover. `#debug` in the link opens the page with the mode on. It shows only data that the system saved, never "the model's thoughts".
-3. "How I built it": short stories from `docs/explanations/`, about 2 minutes each, with a link to the full page. The stories do not use the name of a real company.
-   - How I test the AI
+The drawings are in `docs/design/release-1-ui.html`: home page, demo chat, flow and design system. Changed on 2026-12-29: the demo is a full-page chat, not a phone on the first screen. Approved on 2026-12-29.
+1. Home page (`/`): a product page in the voice of a real business. The product has a name ("Baton" is a working name). It shows the title, a message box, three suggested questions, and three product parts: each reply is checked, the team steps in, one reply for many messages. The page is neutral. Green is only for actions, and it is not the WhatsApp green, so that the page does not look official. Yellow means that a person takes over.
+   - The page stays honest. It says that Cartwell is a fictional store, that nobody replies in the demo, and that the product is a portfolio project of Thiago Figueredo. No invented customers, reviews, numbers, prices or certificates.
+2. Demo (`/demo`): a full-page chat with a menu (new chat, recent chats of this visit, links to the home page). A message from the home page opens the chat, already sent. Above each reply, "Finished" opens a list of steps: understood the message, checked with code, sent the reply. "Show steps" (the debug mode) keeps the steps open for each reply, and adds a line with the workflow, the collected data and the handover. `/demo#debug` opens the chat with the mode on. It shows only data that the system saved, never "the model's thoughts".
+3. "Engineering notes": short stories from `docs/explanations/`, about 2 minutes each, with a link to the full page. The stories do not use the name of a real company.
+   - How we test every answer
    - The model that answered after 5 minutes
    - The reply that a customer could get twice
    - One reply for many messages
-4. Contact.
+4. Footer (the target of "About"): dark, with the product, who built it, a "Get in touch" button, link columns (Product, Engineering, Connect), and a line that says that this is a portfolio project.
 
 ## Steps
 Each step is test-first, has its own PR and ends with a review gate. Each new flow step writes a log.
@@ -49,27 +51,34 @@ Each step is test-first, has its own PR and ends with a review gate. Each new fl
 - Run the 21 solar cases again. Case 3 (burning smell) and case 4 (system stopped) must still hand over at once.
 - **Review gate**: read the policy and the cases, and the results of the solar cases.
 
-### Step 2: Free model
-- Add Groq as an assistant model, and choose the models with settings.
-- Compare `gpt-oss-120b` and `qwen3.8-27b` on the store cases: passes, reply time and tokens.
-- Remove the chosen model from the judge fallbacks, so that no model judges itself.
-- Confirm the free limits in the Groq console, and turn on zero data retention.
-- **Review gate**: the comparison, and the choice of the model.
+### Step 2: The page
+- `web/` with Next.js: home page, full-page chat, steps of each reply, handover card.
+- Build from the approved drawings in `docs/design/release-1-ui.html`.
+- Use sample replies, clearly marked as samples. Keep the chat data behind one small interface, so that the web channel can replace them in step 3.
+- Check that the `Dockerfile` of the API does not copy `web/`.
+- Check a phone screen, the keyboard and a screen reader.
+- **Review gate**: a person who does not know the project tests it without help.
 
-### Step 3: Removed
-The store answers only in English (decision 10), so the assistant needs no reply language.
-
-### Step 4: Web channel
+### Step 3: Web channel
 - Add a web provider next to Datafy. Choose the provider from `channels.provider`, in the inbound service and in the worker.
 - Endpoints to start a conversation, send a message and read new messages. The page asks for new messages every second. A random session id gives access to one conversation only.
 - Set the reply wait for each channel: 10 s for WhatsApp, 1 s for the web.
 - The worker answers several conversations at the same time, with a limit.
 - **Review gate**: a message goes from the endpoint to the saved reply.
 
-### Step 5: Reply details
+### Step 4: Reply details
 - Save with each reply: intent, workflow, handover flag, code corrections, model, fallback, time and tokens.
 - An endpoint returns these details for the conversation of the session.
 - **Review gate**: the saved details match the logs.
+
+### Step 5: Free model and the full eval gate
+- Add Groq as an assistant model, and choose the models with settings.
+- Compare `gpt-oss-120b` and `qwen3.8-27b` on the store cases: passes, reply time and tokens.
+- Remove the chosen model from the judge fallbacks, so that no model judges itself.
+- Confirm the free limits in the Groq console, and turn on zero data retention.
+- Run the full gate for solar and store: 5 runs for each case.
+- Record conversations with the chosen model. They replace the samples on the page.
+- **Review gate**: the comparison, the choice of the model, and the result of the full gate.
 
 ### Step 6: Limits and privacy
 - Limit the messages for each visitor and day (first value: 20), the message length, and the total for each day. Add a bot check.
@@ -78,26 +87,22 @@ The store answers only in English (decision 10), so the assistant needs no reply
 - A notice next to the chat: do not write personal data, and how long the text is kept. It names each service that gets the text, including LangSmith if traces are on.
 - **Review gate**: a test that passes the limit, and the text of the notice.
 
-### Step 7: The page
-- `web/` with Next.js: first screen, chat, "Behind the reply", handover card.
-- Record conversations with the real assistant.
-- Check a phone screen, the keyboard and a screen reader.
-- **Review gate**: a person who does not know the project tests it without help.
-
-### Step 8: Stories and README
+### Step 7: Stories and README
 - Write the four stories. Check each fact against the code and the eval files.
 - New README: what it is, link to the demo, diagram, current eval results with date and model, stories, then the setup.
 - Add a description and a link to the GitHub repo.
 - Replace the name of the solar company in the public files with an invented one, unless the company agrees.
 - **Review gate**: read everything as a recruiter, then as an engineering manager.
 
-### Step 9: Deploy
+### Step 8: Deploy
 - A demo deployment of the same code, with its own database, apart from customers.
 - An uptime check on the page and on one test reply.
 - **Review gate**: the full path works from a phone on a mobile network.
 
 ## Order
-Steps 1 and 2 come first, because the page has no value if the free model fails the cases. Steps 3 to 6 follow in sequence. Step 7 can start after step 5. Step 8 can start after step 2. Step 9 is last.
+Changed on 2026-12-29: the page comes before the change of the store model. The steps follow in sequence. Two rules protect the page:
+- Until step 3, each reply on the page is a sample and says so.
+- The page is not shared as a live demo before step 5 is complete, because it has no value if the free model fails the cases.
 
 ## Done when
 - A visitor gets a useful reply with one click.
@@ -106,4 +111,4 @@ Steps 1 and 2 come first, because the page has no value if the free model fails 
 - Every claim on the page is true and can be checked in the repo.
 
 ## Open questions
-- Domain, and the links to LinkedIn and the CV.
+- Product name, domain, and the links to LinkedIn and the CV.
