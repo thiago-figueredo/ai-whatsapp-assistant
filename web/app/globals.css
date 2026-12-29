@@ -1,0 +1,165 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* The values and names come from docs/design/release-1-ui.html. */
+:root {
+  --paper: #fff;
+  --side: #f4f5f3;
+  --ink: #191c1b;
+  --soft: #575d5a;
+  --line: #dcdfdc;
+  --off: #e4e6e3;
+  --accent: #1f6b4a;
+  --accent-hover: #17523a;
+  --on-accent: #fff;
+  --night: #191c1b;
+  --night-ink: #f4f5f3;
+  --night-soft: #b3bab6;
+  --night-line: #3a403d;
+  --person-soft: #fff6d9;
+  --person-line: #8a6400;
+  --error: #a3291b;
+  --error-soft: #fbeae7;
+
+  --text-s: 14px;
+  --text-m: 16px;
+  --text-l: 20px;
+  --text-xl: 28px;
+  --text-2xl: 40px;
+  --text-3xl: 64px;
+  --corner-s: 4px;
+  --corner-m: 8px;
+  --corner-l: 12px;
+  --corner-xl: 16px;
+  --move: cubic-bezier(0.22, 1, 0.36, 1);
+  --ring: var(--accent);
+}
+
+@theme inline {
+  --breakpoint-*: initial;
+  --breakpoint-wide: 56.3125rem;
+
+  --font-sans: var(--font-schibsted), system-ui, sans-serif;
+  --text-*: initial;
+  /* Tailwind size names, because cn() removes a size that it does not know. */
+  --text-sm: var(--text-s);
+  --text-base: var(--text-m);
+  --text-lg: var(--text-l);
+  --text-xl: var(--text-xl);
+  --text-2xl: var(--text-2xl);
+  --text-3xl: var(--text-3xl);
+  --radius-*: initial;
+  --radius-sm: var(--corner-s);
+  --radius-md: var(--corner-m);
+  --radius-lg: var(--corner-l);
+  --radius-xl: var(--corner-xl);
+  --ease-move: var(--move);
+
+  --color-paper: var(--paper);
+  --color-side: var(--side);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-off: var(--off);
+  --color-night: var(--night);
+  --color-night-ink: var(--night-ink);
+  --color-night-soft: var(--night-soft);
+  --color-night-line: var(--night-line);
+  --color-person-soft: var(--person-soft);
+  --color-person-line: var(--person-line);
+  --color-error: var(--error);
+  --color-error-soft: var(--error-soft);
+  --color-ring: var(--ring);
+
+  /* The names that shadcn/ui parts use. Its "accent" is a hover background, not the green of the design. */
+  --color-primary: var(--accent);
+  --color-primary-hover: var(--accent-hover);
+  --color-primary-foreground: var(--on-accent);
+  --color-background: var(--paper);
+  --color-foreground: var(--ink);
+  --color-popover: var(--paper);
+  --color-popover-foreground: var(--ink);
+  --color-muted: var(--side);
+  --color-muted-foreground: var(--soft);
+  --color-accent: var(--side);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--error);
+  --color-border: var(--line);
+  --color-input: var(--soft);
+}
+
+@layer base {
+  * {
+    @apply border-line;
+  }
+  body {
+    @apply bg-paper font-sans text-base text-ink;
+    line-height: 1.5;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    line-height: 1.15;
+    font-weight: 700;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  a {
+    text-underline-offset: 3px;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@utility arrive {
+  animation: arrive 0.35s var(--move) backwards;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@utility working-dot {
+  animation: working-dot 1.2s infinite ease-in-out;
+}
+
+@keyframes working-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+::view-transition-group(.composer-move) {
+  animation-duration: 0.45s;
+  animation-timing-function: var(--move);
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.25s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
+  }
+}

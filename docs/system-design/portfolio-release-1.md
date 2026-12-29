@@ -23,7 +23,7 @@ Title of the page: "AI customer service that knows when to bring in your team".
 13. **Chats of a Visit**: they survive a reload and the Back button, and end when the tab closes. The address stays `/demo`, so that the id of a conversation is never in a link, in the browser history or in a server log.
 14. **Page stack**: Next.js, Tailwind CSS, shadcn/ui and TanStack Query (React Query), in TypeScript. TanStack Query asks for new messages, so the web channel can replace the sample data behind it. The approved design decides colors, sizes and corners. The shadcn/ui parts use those values, not their own style.
 15. **Movement**: each movement shows what changed: the message box that moves to the chat, new messages, the reply that replaces "Working", and parts that open and close. No scroll effects and no animation library. With reduced motion, nothing moves.
-16. **Contact**: the footer has an email icon and a LinkedIn icon. It has no links to GitHub or a CV.
+16. **Contact**: the footer has an email icon and a LinkedIn icon. It has no links to GitHub or a CV. The addresses are environment variables, and never in the repo.
 
 ## Not in Release 1
 - RAG, sources of an answer, uploaded documents

@@ -22,6 +22,8 @@
 ## Code and tests
 - Run tests with `bun run test`. Do not use `bun test`.
 - Database tests need Postgres: run `bun run db:up` first.
+- The page is its own package in `web/`. Run `bun run test`, `bun run typecheck` and `bun run dev` there. Copy `web/.env.example` to `web/.env.local` for the contact links.
+- `/demo/states` in `bun run dev` shows the chat states that sample replies cannot reach. It does not exist in production.
 - Run `bun run eval` before a PR that changes the prompt, the model or the model SDK. See `evals/cases.md`.
 - After every run of the evals, with Jev or with an LLM judge, always update the eval docs in the same change: the results in `docs/explanations/evals.html` (`bun run eval:export`, `bun run eval:show`, then `/explanation-viewer`), and `evals/cases.md` when a case, a scorer or a judge changed. The results must say which model judged each reply.
 - Write tests first. Keep each step small enough to review.
